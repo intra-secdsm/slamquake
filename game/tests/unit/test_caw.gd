@@ -68,10 +68,10 @@ func test_new_wrestler_is_edited_and_saved() -> void:
 	assert_eq(ed._look.feminine, 1.0)
 	_step("Height", 1)
 	assert_gt(ed._look.height, 1.0)
-	ed._set_tab(2)
+	ed._set_tab(3)
 	_step("Hair:", 1)
 	assert_ne(ed._look.hair_style, "mullet")
-	ed._set_tab(4)
+	ed._set_tab(5)
 	_step("Kick", 1)
 	assert_eq(ed._entry["moves"]["kick"], Movesets.options("kick")[1])
 	_press("★  SAVE")
@@ -83,9 +83,18 @@ func test_new_wrestler_is_edited_and_saved() -> void:
 	assert_eq(e["moves"]["kick"], Movesets.options("kick")[1])
 
 
+func test_face_tab_shapes_the_face() -> void:
+	_press("★  NEW WRESTLER")
+	ed._set_tab(CawEditor.TABS.find("FACE"))
+	_step("Jaw", 1)
+	assert_gt(ed._look.face_jaw, 0.0)
+	_step("Nose", -1)
+	assert_lt(ed._look.face_nose, 0.0)
+
+
 func test_stats_never_exceed_the_budget() -> void:
 	_press("★  NEW WRESTLER")
-	ed._set_tab(5)
+	ed._set_tab(6)
 	assert_eq(Stats.total(ed._entry["stats"]), Stats.BUDGET)
 	_step("Power", 1)
 	assert_eq(ed._entry["stats"]["power"], 3, "no points left")
@@ -192,7 +201,7 @@ func test_feminine_body_always_covers_the_chest() -> void:
 	ed._set_tab(1)
 	_step("Body type", 1)
 	assert_true(ed._look.top, "switching to feminine puts a top on")
-	ed._set_tab(3)
+	ed._set_tab(4)
 	_step("Top:", 1)
 	assert_true(ed._look.top, "no top-less feminine body")
 	_step("Singlet", 1)
@@ -202,13 +211,13 @@ func test_feminine_body_always_covers_the_chest() -> void:
 
 func test_colour_rows_put_their_item_on() -> void:
 	_press("★  NEW WRESTLER")
-	ed._set_tab(3)
+	ed._set_tab(4)
 	assert_false(ed._look.tights)
 	_step("Tights:", 1)
 	assert_true(ed._look.tights)
 	_step("Pattern colour", 1)
 	assert_ne(ed._look.pattern, "none")
-	ed._set_tab(2)
+	ed._set_tab(3)
 	_step("Mask colour", 1)
 	assert_ne(ed._look.mask, "none")
 

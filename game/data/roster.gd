@@ -145,6 +145,7 @@ static func alt_look(base: WrestlerLook) -> WrestlerLook:
 
 static func referee_look() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, -0.3, -0.4, 0.4, -0.4, 0.5, 0.2, 0.0)
 	l.mass = -0.3
 	l.muscle = 0.0
 	l.gut = 0.25
@@ -167,6 +168,7 @@ static func referee_look() -> WrestlerLook:
 
 static func _thunder_mack() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, 0.5, 0.4, 0.1, 0.2, 0.0, 0.0, 0.0)
 	l.muscle = 0.6
 	l.hair_style = "mullet"
 	l.hair_color = Color(0.55, 0.38, 0.18)
@@ -175,6 +177,7 @@ static func _thunder_mack() -> WrestlerLook:
 
 static func _zip_volta() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, -0.5, -0.2, -0.3, -0.2, -0.5, 0.3, 0.1)
 	l.mass = -0.6
 	l.muscle = 0.2
 	l.height = 0.95
@@ -194,6 +197,7 @@ static func _zip_volta() -> WrestlerLook:
 
 static func _bruno() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, 0.9, 0.2, 0.7, 0.9, 0.8, -0.6, -0.3)
 	l.mass = 1.0
 	l.gut = 0.6
 	l.muscle = 0.3
@@ -210,6 +214,7 @@ static func _bruno() -> WrestlerLook:
 
 static func _quetzal() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, -0.2, -0.3, -0.2, 0.0, -0.2, 0.2, 0.2)
 	l.mass = -0.5
 	l.muscle = 0.35
 	l.height = 0.96
@@ -231,6 +236,7 @@ static func _quetzal() -> WrestlerLook:
 
 static func _silas() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, -0.2, 0.6, 0.5, -0.2, -0.6, -0.3, -0.4)
 	l.muscle = 0.4
 	l.height = 1.0
 	l.skin_color = Color(0.86, 0.64, 0.5)
@@ -251,6 +257,7 @@ static func _silas() -> WrestlerLook:
 
 static func _kai() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, 0.1, 0.1, -0.2, -0.5, 0.2, 0.4, 0.4)
 	l.mass = -0.15
 	l.muscle = 0.45
 	l.skin_color = Color(0.78, 0.55, 0.38)
@@ -270,6 +277,7 @@ static func _kai() -> WrestlerLook:
 
 static func _roxy() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, 0.15, 0.0, 0.1, 0.15, -0.25, -0.3, 0.3)
 	l.feminine = 1.0
 	l.mass = 0.1
 	l.muscle = 0.6
@@ -297,6 +305,7 @@ static func _roxy() -> WrestlerLook:
 
 static func _midnight() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, 0.4, 0.5, 0.4, 0.5, 0.1, -0.1, 0.0)
 	l.mass = 0.3
 	l.muscle = 0.7
 	l.height = 1.05
@@ -318,6 +327,7 @@ static func _midnight() -> WrestlerLook:
 
 static func _overclock() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, 0.7, 0.8, -0.1, 0.3, -0.7, -0.5, -0.6)
 	l.mass = 0.4
 	l.muscle = 0.85
 	l.height = 1.04
@@ -340,6 +350,7 @@ static func _overclock() -> WrestlerLook:
 
 static func _nova() -> WrestlerLook:
 	var l := WrestlerLook.new()
+	_face(l, -0.4, -0.3, -0.4, -0.5, 0.5, 0.7, 0.5)
 	l.feminine = 1.0
 	l.mass = -0.35
 	l.muscle = 0.35
@@ -358,3 +369,16 @@ static func _nova() -> WrestlerLook:
 	l.pads_color = Color("ffd400")
 	l.boots_color = Color(0.95, 0.95, 0.95)
 	return l
+
+
+## Gives a look its face: each value runs from -1 to +1 around the average face
+## (WrestlerLook.face_*). Every wrestler gets a different one.
+static func _face(l: WrestlerLook, jaw: float, chin: float, nose: float, brow: float, cheeks: float, eyes: float,
+		lips: float) -> void:
+	l.face_jaw = jaw
+	l.face_chin = chin
+	l.face_nose = nose
+	l.face_brow = brow
+	l.face_cheeks = cheeks
+	l.face_eyes = eyes
+	l.face_lips = lips

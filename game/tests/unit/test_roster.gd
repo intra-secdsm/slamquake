@@ -203,3 +203,13 @@ func test_pause_menu_move_list() -> void:
 	assert_true(m._pause_menu.visible)
 	m._toggle_pause()
 	assert_false(get_tree().paused)
+
+
+func test_every_wrestler_has_a_face_of_their_own() -> void:
+	var seen := {}
+	for e in Roster.builtin() + Roster.hidden():
+		var l: WrestlerLook = e["look"]
+		var face: Array = WrestlerLook.FACE_SHAPES.map(func(shape: String) -> float: return l.get(shape))
+		assert_false(seen.has(face), "%s shares a face with %s" % [e["id"], seen.get(face, "")])
+		assert_true(face.any(func(v: float) -> bool: return v != 0.0), "%s has a face of its own" % e["id"])
+		seen[face] = e["id"]

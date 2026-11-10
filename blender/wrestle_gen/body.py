@@ -15,7 +15,8 @@ import bpy
 import numpy as np
 
 from . import rig
-from .sdf import Prim, Shape, ellipsoid, half_space, polygonize, round_cone, sphere
+from .sdf import (Prim, Shape, _frame, ellipsoid, eye_slot, half_space, polygonize, rbox, round_cone, slab,
+                  sphere)
 
 BASE_PARAMS = dict(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0)
 # Blend shape name -> parameter overrides relative to BASE_PARAMS.
@@ -26,8 +27,24 @@ BLEND_SHAPES = {
     "gut": dict(gut=1.0),
     "kneepads": dict(kneepads=1.0),
     "fem": dict(fem=1.0),
+    "barefoot": dict(barefoot=1.0),
 }
+# Face shapes: one blend shape per feature, built at +1 and driven from -1 to +1 in the game
+# (a negative weight runs the same change backwards). They only move the face, so the hair
+# still fits; the facial-hair meshes carry the same shapes and follow the jaw, chin and lips.
+FACE_SHAPES = {
+    "face_jaw": dict(jaw=1.0),          # + wide and square, - narrow and tapered
+    "face_chin": dict(chin=1.0),        # + long and jutting, - short
+    "face_nose": dict(nose=1.0),        # + big and broad, - small
+    "face_brow": dict(brow=1.0),        # + heavy ridge over deep-set eyes, - smooth
+    "face_cheeks": dict(cheeks=1.0),    # + full, - gaunt
+    "face_eyes": dict(eyes=1.0),        # + wide open, - narrow
+    "face_lips": dict(lips=1.0),        # + full, - thin
+}
+BLEND_SHAPES.update(FACE_SHAPES)
+FACE_FLOOR = 1.6        # the face shapes change nothing below this height
 
+BODY_BOUNDS = ((-0.95, -0.42, -0.03), (0.95, 0.3, 2.0))
 ARM_CHAIN = ["upper_arm", "forearm", "hand", "fingers"]
 LEG_CHAIN = ["thigh", "shin", "foot", "toe"]
 
@@ -42,31 +59,82 @@ def _dir(bone):
 
 # ------------------------------------------------------------------ shapes
 
-def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0):
+def _unit(v):
+    v = np.asarray(v, np.float64)
+    return v / np.linalg.norm(v)
+
+
+def _surface_y(shape, x, z, front=True):
+    """Depth (y) of a shape's surface at (x, z), found by marching in from the front or the back."""
+    ys = np.arange(-0.3, 0.3, 0.0005, dtype=np.float32)
+    if not front:
+        ys = ys[::-1]
+    d = shape.eval(np.stack([np.full_like(ys, x), ys, np.full_like(ys, z)], 1))
+    return float(ys[np.argmax(d < 0)])
+
+
+def _hand_frame(side):
+    """Wrist position and the hand's axes: along the hand, across it towards the little
+    finger, and out of the palm."""
+    s = rig.side_sign(side)
+    wrist = np.array(rig.head(f"hand.{side}"))
+    along = _unit(rig.tail(f"hand.{side}") - rig.head(f"hand.{side}"))
+    palm = np.array([-s * 0.64, 0.0, -0.76])
+    palm = _unit(palm - along * (along @ palm))
+    return wrist, along, np.cross(along, palm) * s, palm
+
+
+# Fingers from the index to the little finger: (offset across the hand, how far the knuckle
+# sits back from the middle one, length, radius, splay in degrees).
+FINGERS = [(-0.0345, 0.004, 0.082, 0.0122, -3.0), (-0.0115, 0.0, 0.091, 0.0125, -0.5),
+           (0.0115, 0.003, 0.085, 0.012, 2.0), (0.0338, 0.011, 0.068, 0.0108, 5.0)]
+# Each finger's three joints: (share of its length, bend towards the palm at rest in degrees).
+PHALANGES = [(0.45, 7.0), (0.30, 20.0), (0.25, 32.0)]
+
+EYE = (0.032, -0.0785, 1.79)
+EYE_RADIUS = 0.0135
+
+
+def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.0,
+               jaw=0.0, chin=0.0, nose=0.0, brow=0.0, cheeks=0.0, eyes=0.0, lips=0.0):
     """fem 0..1 morphs to a feminine build on the same skeleton: narrower shoulders and
     ribcage, slimmer neck and arms, a defined waist above wider hips, fuller thighs and
-    glutes, a bust, smaller hands and feet, and a softer jaw and brow."""
+    glutes, a bust, smaller hands and feet, and a feminine face: a narrow jaw and small chin,
+    a smooth brow, a small nose, fuller lips and cheeks, and larger eyes tilted up at the outer
+    corners. barefoot 0..1 swaps the wrestling boots for bare feet. jaw, chin, nose, brow,
+    cheeks, eyes and lips (-1..1) vary the face from one wrestler to the next (FACE_SHAPES)."""
     mt = 1 + (0.22 if mass > 0 else 0.15) * mass   # torso girth
     ml = 1 + (0.17 if mass > 0 else 0.14) * mass   # limb girth
     mu = 0.55 + 0.75 * muscle                      # muscle bulk
     fs = 1 - 0.12 * fem                            # shoulder, ribcage and upper back width
     fg = 1 - 0.14 * fem                            # neck and arm girth
     fx = 1 - 0.08 * fem                            # hands and feet
+    # how sharply the muscles are cut: lean and muscular bodies are, heavy and soft ones aren't
+    cut = float(np.clip(0.45 + 0.75 * muscle - 0.9 * max(mass, 0.0) - gut - 0.3 * fem, 0.0, 1.3))
+    boot = 1.0 - barefoot
+    V = rig.Vector
     P = []
 
     def add(fn, bone, k=0.03, **kw):
         P.append(Prim(fn, bone, k, **kw))
 
-    def boot_cone(bone, a, b, r1, r2):
-        """A foot part shrunk by fx about its underside, so the sole stays on the floor."""
-        add(round_cone, bone, 0.03, a=_t(a - rig.Vector((0, 0, r1 * (1 - fx)))),
-            b=_t(b - rig.Vector((0, 0, r2 * (1 - fx)))), r1=r1 * fx, r2=r2 * fx)
+    def sub(fn, bone, k=0.01, **kw):
+        P.append(Prim(fn, bone, k, op="sub", **kw))
 
-    # torso
+    def front(x, z):
+        return _surface_y(Shape(P), x, z)
+
+    def back(x, z):
+        return _surface_y(Shape(P), x, z, front=False)
+
+    # ---------------------------------------------------------------- torso masses
     add(ellipsoid, "hips", 0.04, c=(0, 0.015, 1.00),
-        radii=((0.165 + 0.03 * fem) * mt, (0.12 + 0.008 * fem) * mt, 0.125))
+        radii=((0.158 + 0.037 * fem) * mt, (0.12 + 0.008 * fem) * mt, 0.125))
     add(ellipsoid, "spine", 0.05, c=(0, 0.005, 1.16),
-        radii=(0.15 * mt * (1 - 0.16 * fem), 0.11 * mt * (1 - 0.06 * fem), 0.15))
+        radii=(0.148 * mt * (1 - 0.17 * fem), 0.108 * mt * (1 - 0.06 * fem), 0.15))
+    # the flanks: a man's waist runs almost straight down into the hips
+    add(ellipsoid, "spine", 0.05, c=(0, 0.008, 1.085),
+        radii=(0.153 * mt * (1 - 0.2 * fem), 0.104 * mt * (1 - 0.1 * fem), 0.11))
     add(ellipsoid, "chest", 0.05, c=(0, 0.0, 1.36), radii=(0.18 * mt * fs, 0.125 * mt * fs, 0.17))
     add(ellipsoid, "chest", 0.04, c=(0, 0.005, 1.465),
         radii=((0.2 * mt + 0.02 * muscle) * fs, 0.115 * mt, 0.10))
@@ -74,104 +142,277 @@ def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0):
     if gut > 0:
         add(ellipsoid, "spine", 0.07, c=(0, -0.05 - 0.06 * gut, 1.14),
             radii=(0.15 + 0.03 * gut, 0.08 + 0.07 * gut, 0.13 + 0.04 * gut))
-    add(round_cone, "neck", 0.04, a=(0, 0.015, 1.49), b=(0, 0.0, 1.71),
-        r1=0.078 * (1 + 0.3 * muscle) * ml * fg, r2=0.066 * ml * (1 - 0.1 * fem))
+    add(round_cone, "neck", 0.04, a=(0, 0.018, 1.49), b=(0, 0.006, 1.71),
+        r1=0.078 * (1 + 0.3 * muscle) * ml * (1 - 0.2 * fem), r2=0.063 * ml * (1 - 0.17 * fem))
 
-    # head
-    add(ellipsoid, "head", 0.03, c=(0, 0.012, 1.80), radii=(0.083, 0.098, 0.10))
-    add(ellipsoid, "head", 0.03, c=(0, -0.035, 1.745), radii=(0.07, 0.07, 0.08))
-    add(ellipsoid, "head", 0.02, c=(0, -0.083, 1.69),
-        radii=(0.032 - 0.006 * fem, 0.022 - 0.003 * fem, 0.028 - 0.004 * fem))
-    add(ellipsoid, "head", 0.02, c=(0, -0.086 + 0.003 * fem, 1.814),
-        radii=(0.07, 0.024 - 0.003 * fem, 0.019 - 0.002 * fem))
-    add(round_cone, "head", 0.012, a=(0, -0.092, 1.80), b=(0, -0.112, 1.758), r1=0.010, r2=0.016)
-    add(ellipsoid, "head", 0.01, c=(0, -0.092, 1.727), radii=(0.026, 0.012, 0.010))
+    for s in (1.0, -1.0):
+        side = "L" if s > 0 else "R"
+        # glutes, lats, the shoulder girdle and the slope of the traps up to the neck
+        add(ellipsoid, "hips", 0.035, c=(s * (0.078 + 0.01 * fem), 0.072 + 0.008 * fem, 0.935),
+            radii=((0.086 + 0.012 * fem) * ml, (0.078 + 0.014 * fem) * mt, 0.097 + 0.01 * fem))
+        add(round_cone, "chest", 0.04, a=(s * 0.15 * mt * fs, 0.04, 1.42), b=(s * 0.105 * mt, 0.05, 1.17),
+            r1=0.062 * (0.5 + 0.5 * mu) * fs, r2=0.03)
+        add(ellipsoid, "chest", 0.04, c=(s * 0.135 * mt * fs, 0.01, 1.37), radii=(0.05 * fs, 0.085 * fs, 0.1))
+        add(ellipsoid, f"clavicle.{side}", 0.05, c=(s * 0.07, 0.035, 1.53),
+            radii=(0.10 * mu * fg, 0.06 * mu * fg, 0.06 * mu * fg))
+        add(round_cone, f"clavicle.{side}", 0.035, a=(s * 0.05, 0.035, 1.585), b=(s * 0.165 * fs, 0.04, 1.54),
+            r1=0.036 * (0.7 + 0.5 * mu) * fg, r2=0.034 * (0.7 + 0.5 * mu) * fg)
+        # shoulder blades and the flanks above the hips
+        add(ellipsoid, "chest", 0.035, c=(s * 0.098 * fs, 0.088 * mt, 1.425),
+            radii=(0.062 * fs, 0.03 * mu, 0.07))
 
-    for side in rig.SIDES:
-        s = rig.side_sign(side)
-        b = lambda name: f"{name}.{side}"  # noqa: E731
-
-        # torso muscles
-        add(ellipsoid, "hips", 0.04, c=(s * (0.075 + 0.01 * fem), 0.07 + 0.008 * fem, 0.935),
-            radii=((0.085 + 0.012 * fem) * ml, (0.075 + 0.014 * fem) * mt, 0.095 + 0.01 * fem))
-        add(ellipsoid, "chest", 0.04, c=(s * 0.08, -0.075 * mt, 1.42),
-            radii=(0.085 * mu, 0.045 * mu, 0.06 * mu))
+    # ---------------------------------------------------------------- chest and stomach
+    for s in (1.0, -1.0):
+        side = "L" if s > 0 else "R"
+        # pecs: a slab over the ribs that sweeps out into the armpit
+        add(ellipsoid, "chest", 0.016, c=(s * 0.09 * fs, -0.086 * mt, 1.416),
+            radii=(0.1 * mu * fs, 0.05 * mu, 0.07 * mu), frame=_frame((1.0, 0.12 * s, 0.2 * s)))
+        add(round_cone, "chest", 0.03, a=(s * 0.10 * fs, -0.07 * mt, 1.44), b=(s * 0.185 * fs, -0.012, 1.485),
+            r1=0.05 * mu, r2=0.036 * mu)
         if fem > 0:
             # bust: a teardrop from the upper chest to a fuller lower curve, rising out
             # of the chest as fem grows
             add(round_cone, "chest", 0.05, a=(s * 0.07, -0.02 - 0.03 * fem, 1.45),
                 b=(s * 0.085, -0.04 - 0.055 * fem, 1.36), r1=0.04, r2=0.05)
-        add(ellipsoid, "chest", 0.05, c=(s * 0.13 * mt * fs, 0.03, 1.33),
-            radii=(0.06 * mu * fs, 0.08 * fs, 0.12))
-        add(ellipsoid, b("clavicle"), 0.05, c=(s * 0.07, 0.035, 1.53),
-            radii=(0.10 * mu * fg, 0.06 * mu * fg, 0.06 * mu * fg))
+        # collarbone
+        add(round_cone, f"clavicle.{side}", 0.014,
+            a=(s * 0.022, -0.066 * mt, 1.512), b=(s * 0.165 * fs, -0.022, 1.538), r1=0.0105, r2=0.0095)
+    if cut > 0.05:
+        # six-pack: four rows of blocks standing a little out of the stomach wall
+        for i, (z, rz) in enumerate(((1.300, 0.027), (1.242, 0.027), (1.184, 0.027), (1.117, 0.036))):
+            for s in (1.0, -1.0):
+                x, rx, ry = s * (0.036 - 0.002 * i), 0.034 - 0.002 * i, 0.012
+                add(ellipsoid, "spine", 0.016, c=(x, front(x, z) + ry * (1.0 - 0.36 * cut), z), radii=(rx, ry, rz))
+        # the furrow down the spine
+        zs = (1.06, 1.14, 1.22, 1.30, 1.38, 1.46, 1.52)
+        pts = [(0.0, back(0, z) + 0.0125, z) for z in zs]
+        for a, b in zip(pts, pts[1:]):
+            sub(round_cone, "spine" if b[2] <= 1.30 else "chest", 0.03, a=a, b=b,
+                r1=0.016 + 0.004 * cut, r2=0.016 + 0.004 * cut)
+    if gut < 0.5:
+        sub(sphere, "spine", 0.008, c=(0, front(0, 1.107) - 0.002, 1.107), r=0.0065)
 
-        # face details
-        add(ellipsoid, "head", 0.025, c=(s * (0.048 - 0.004 * fem), -0.025, 1.705 + 0.003 * fem),
-            radii=(0.032 - 0.004 * fem, 0.045, 0.03 - 0.003 * fem))
-        add(ellipsoid, "head", 0.02, c=(s * 0.045, -0.072, 1.765), radii=(0.028, 0.02, 0.02))
-        add(ellipsoid, "head", 0.01, c=(s * 0.085, 0.008, 1.775), radii=(0.012, 0.024, 0.033))
-        add(ellipsoid, "head", 0.006, c=(s * 0.032, -0.083, 1.797), radii=(0.019, 0.012, 0.009))
+    # ---------------------------------------------------------------- neck
+    for s in (1.0, -1.0):
+        # the strap muscles from behind the ears down to the collarbones
+        add(round_cone, "neck", 0.02, a=(s * 0.016, -0.058 * (0.9 + 0.1 * mt), 1.525),
+            b=(s * 0.066, 0.012, 1.70), r1=0.017 * fg, r2=0.015 * fg)
+    if fem < 1.0:
+        add(ellipsoid, "neck", 0.015, c=(0, front(0, 1.612) + 0.009 + 0.004 * fem, 1.612), radii=(0.01, 0.011, 0.016))
 
-        # arm
+    # ---------------------------------------------------------------- head
+    # The skull stays the same for everyone (the hair is built on it); the face is what varies.
+    add(ellipsoid, "head", 0.03, c=(0, 0.012, 1.80), radii=(0.083, 0.098, 0.10))
+    add(ellipsoid, "head", 0.03, c=(0, -0.035, 1.745),
+        radii=(0.066 - 0.011 * fem + 0.003 * cheeks, 0.07 - 0.002 * fem, 0.08 - 0.004 * fem))
+    # chin and muzzle
+    chin_y, chin_z = -0.087 + 0.003 * fem - 0.005 * chin, 1.686 + 0.005 * fem - 0.006 * chin
+    add(ellipsoid, "head", 0.018, c=(0, chin_y, chin_z),
+        radii=(0.029 - 0.012 * fem + 0.004 * jaw + 0.002 * chin, 0.021 - 0.004 * fem + 0.004 * chin,
+               0.022 - 0.005 * fem + 0.005 * chin))
+    add(ellipsoid, "head", 0.02, c=(0, -0.078 + 0.003 * fem, 1.730), radii=(0.034 - 0.004 * fem, 0.022, 0.024 - 0.002 * fem))
+    # the bridge between the brows, and a rounder forehead on a feminine face
+    add(ellipsoid, "head", 0.02, c=(0, -0.089 + 0.009 * fem - 0.003 * brow, 1.810 - 0.001 * brow),
+        radii=(0.02, 0.016 - 0.003 * fem + 0.002 * brow, 0.015))
+    if fem > 0:
+        add(ellipsoid, "head", 0.03, c=(0, -0.072, 1.826), radii=(0.056, 0.012 + 0.008 * fem, 0.02))
+    for s in (1.0, -1.0):
+        # jaw: from under the ear to the chin, and the cheek over it
+        jr = 0.0165 - 0.0065 * fem + 0.003 * jaw
+        add(round_cone, "head", 0.02, a=(s * (0.054 - 0.016 * fem + 0.007 * jaw), 0.004, 1.722 + 0.005 * fem - 0.004 * jaw),
+            b=(s * (0.024 - 0.009 * fem + 0.006 * jaw), chin_y + 0.011, chin_z - 0.004), r1=jr, r2=jr)
+        add(ellipsoid, "head", 0.025, c=(s * (0.04 - 0.006 * fem + 0.004 * jaw), -0.036, 1.716 + 0.004 * fem),
+            radii=(0.025 - 0.005 * fem + 0.003 * jaw + 0.003 * cheeks, 0.04, 0.025 - 0.004 * fem + 0.002 * jaw))
+        # cheekbone, and the flesh of the cheek under it
+        add(ellipsoid, "head", 0.02, c=(s * 0.049, -0.069, 1.762 + 0.003 * fem),
+            radii=(0.026 + 0.001 * fem - 0.002 * cheeks, 0.02 + 0.002 * fem, 0.018 + 0.002 * fem))
+        add(ellipsoid, "head", 0.022, c=(s * (0.043 - 0.002 * fem), -0.064 - 0.002 * fem, 1.741),
+            radii=(0.02 + 0.006 * fem + 0.007 * cheeks, 0.017 + 0.006 * fem + 0.007 * cheeks, 0.021 + 0.004 * cheeks))
+        # brow bone: an arch from the bridge of the nose out to the temple, under the painted brow
+        arch = [(s * 0.006, -0.091, 1.8095, 0.0095), (s * 0.034, -0.0885, 1.8175, 0.0105),
+                (s * 0.062, -0.071, 1.810, 0.008)]
+        by, bz, br = 0.012 * fem - 0.0035 * brow, 0.003 * fem - 0.002 * brow, -0.005 * fem + 0.0025 * brow
+        for (x0, y0, z0, r0), (x1, y1, z1, r1) in zip(arch, arch[1:]):
+            add(round_cone, "head", 0.022, a=(x0, y0 + by, z0 + bz), b=(x1, y1 + by, z1 + bz), r1=r0 + br, r2=r1 + br)
+    # nose: bridge, tip, wings and nostrils
+    nf = 1 - 0.22 * fem + 0.16 * nose
+    tip_y, tip_z = -0.1165 * (0.6 + 0.4 * nf) - 0.002, 1.7575 + 0.0025 * fem - 0.0015 * nose
+    add(round_cone, "head", 0.012, a=(0, -0.093 + 0.003 * fem - 0.002 * nose, 1.800), b=(0, tip_y + 0.003, tip_z + 0.0065),
+        r1=0.0085 - 0.002 * fem + 0.002 * nose, r2=0.0105 * nf)
+    add(sphere, "head", 0.008, c=(0, tip_y, tip_z), r=0.0118 * nf)
+    for s in (1.0, -1.0):
+        add(ellipsoid, "head", 0.006, c=(s * 0.0142 * nf, -0.1025, tip_z - 0.003), radii=(0.0092 * nf, 0.0115, 0.0082 * nf))
+        sub(ellipsoid, "head", 0.003, c=(s * 0.0075 * nf, -0.109, tip_z - 0.01), radii=(0.0042 * nf, 0.0075, 0.0036))
+    # lips, parted along the line the shader paints (it dips at the corners)
+    lf = 1 + 0.7 * fem + 0.35 * lips
+    add(ellipsoid, "head", 0.006, c=(0, -0.0975 - 0.002 * (lf - 1), 1.7318 + 0.0008 * (lf - 1)),
+        radii=(0.022, 0.0085, 0.0048 * lf))
+    add(ellipsoid, "head", 0.006, c=(0, -0.0962 - 0.0025 * (lf - 1), 1.7222 - 0.0008 * (lf - 1)),
+        radii=(0.019, 0.009, 0.0056 * lf))
+    mouth = Shape(P)
+    for s in (1.0, -1.0):
+        line = [(s * x, 1.7275 - 0.006 * (x / 0.024) ** 2) for x in (0.0, 0.009, 0.018, 0.027)]
+        pts = [(x, _surface_y(mouth, x, z) - 0.0012, z) for x, z in line]
+        for a, b in zip(pts, pts[1:]):
+            sub(round_cone, "head", 0.003, a=a, b=b, r1=0.0021, r2=0.0021)
+    for s in (1.0, -1.0):
+        # eyes: a hollow under the brow, lids round the eyeball and the opening between them
+        ex, ey, ez = s * EYE[0], EYE[1], EYE[2]
+        sub(ellipsoid, None, 0.014, c=(s * 0.034, -0.104 - 0.004 * fem + 0.0015 * brow, 1.7915),
+            radii=(0.023, 0.016, 0.0145))
+        add(sphere, "head", 0.005, c=(ex, ey, ez), r=EYE_RADIUS + 0.0019)
+        sub(eye_slot, None, 0.0025, c=(ex, ey, ez), half_w=0.0138, up=0.0066 + 0.0022 * fem + 0.0013 * eyes,
+            down=0.0055 + 0.0012 * fem + 0.001 * eyes, tilt=s * (0.06 + 0.1 * fem))
+        # ears: a shell tilted out from the head, hollowed, with a lobe
+        ear = _frame((s * 0.94, 0.34, 0.0))
+        add(ellipsoid, "head", 0.008, c=(s * 0.0865, 0.010, 1.775), radii=(0.0075, 0.0185, 0.031), frame=ear)
+        sub(ellipsoid, "head", 0.006, c=(s * 0.094, 0.006, 1.777), radii=(0.0075, 0.0105, 0.019), frame=ear)
+        add(sphere, "head", 0.005, c=(s * 0.0835, 0.0005, 1.7485), r=0.0078)
+        add(sphere, "head", 0.004, c=(s * 0.0838, -0.0085, 1.772), r=0.0048)
+
+    for side in rig.SIDES:
+        s = rig.side_sign(side)
+        b = lambda name: f"{name}.{side}"  # noqa: E731
+
+        # ------------------------------------------------------------ arm
         sh, el = rig.head(b("upper_arm")), rig.tail(b("upper_arm"))
         wr = rig.tail(b("forearm"))
         ua, fa = _dir(b("upper_arm")), _dir(b("forearm"))
-        add(ellipsoid, b("upper_arm"), 0.04, c=_t(sh + rig.Vector((s * 0.025, 0, -0.02))),
-            radii=(0.075 * mu * ml * fg, 0.08 * mu * fg, 0.075 * mu * fg))
+        top = V((s * 0.643, 0, 0.766))      # the outside of the arm (it hangs at 40 degrees)
+        # deltoid: a cap over the joint running down to a point on the outside of the arm
+        add(ellipsoid, b("upper_arm"), 0.03, c=_t(sh + V((s * 0.022, 0, -0.016))),
+            radii=(0.08 * mu * ml * fg, 0.085 * mu * fg, 0.08 * mu * fg))
+        add(round_cone, b("upper_arm"), 0.016, a=_t(sh + top * 0.02), b=_t(rig.lerp(b("upper_arm"), 0.52) + top * 0.026),
+            r1=0.068 * mu * fg, r2=0.026 * mu * fg)
         add(round_cone, b("upper_arm"), 0.03, a=_t(sh), b=_t(el),
-            r1=0.06 * ml * fg, r2=0.047 * ml * fg)
-        add(ellipsoid, b("upper_arm"), 0.03,
-            c=_t(rig.lerp(b("upper_arm"), 0.55) + rig.Vector((0, -0.022, 0))),
-            radii=(0.09, 0.042 * mu * fg, 0.045 * mu * fg), axis=ua)
-        add(ellipsoid, b("upper_arm"), 0.03,
-            c=_t(rig.lerp(b("upper_arm"), 0.45) + rig.Vector((0, 0.025, 0))),
-            radii=(0.10, 0.04 * mu * fg, 0.045 * mu * fg), axis=ua)
+            r1=0.058 * ml * fg, r2=0.045 * ml * fg)
+        # biceps in front, triceps behind
+        add(ellipsoid, b("upper_arm"), 0.018,
+            c=_t(rig.lerp(b("upper_arm"), 0.56) + V((0, -0.024, 0)) - top * 0.004),
+            radii=(0.092, 0.049 * mu * fg, 0.05 * mu * fg), axis=ua)
+        add(ellipsoid, b("upper_arm"), 0.018,
+            c=_t(rig.lerp(b("upper_arm"), 0.44) + V((0, 0.027, 0)) - top * 0.004),
+            radii=(0.105, 0.046 * mu * fg, 0.05 * mu * fg), axis=ua)
+        add(sphere, b("forearm"), 0.02, c=_t(el + V((0, 0.02, 0))), r=0.03 * ml * fg)
+        # forearm: thick below the elbow, flattening to the wrist
         add(round_cone, b("forearm"), 0.03, a=_t(el), b=_t(wr),
-            r1=0.048 * ml * fg, r2=0.036 * ml * fg)
-        add(ellipsoid, b("forearm"), 0.03, c=_t(rig.lerp(b("forearm"), 0.3)),
-            radii=(0.09, 0.042 * mu * fg, 0.045 * mu * fg), axis=fa)
-        add(ellipsoid, b("hand"), 0.02, c=_t(rig.lerp(b("hand"), 0.5)),
-            radii=(0.05 * fx, 0.045 * fx, 0.024 * fx), axis=_dir(b("hand")))
-        add(ellipsoid, b("fingers"), 0.015, c=_t(rig.lerp(b("fingers"), 0.45)),
-            radii=(0.05 * fx, 0.043 * fx, 0.022 * fx), axis=_dir(b("fingers")))
-        add(round_cone, b("thumb"), 0.012, a=_t(rig.head(b("thumb"))), b=_t(rig.tail(b("thumb"))),
-            r1=0.015 * fx, r2=0.012 * fx)
+            r1=0.046 * ml * fg, r2=0.031 * ml * fg)
+        add(ellipsoid, b("forearm"), 0.02, c=_t(rig.lerp(b("forearm"), 0.27) + top * 0.012 + V((0, -0.008, 0))),
+            radii=(0.095, 0.04 * mu * fg, 0.042 * mu * fg), axis=fa)
+        add(ellipsoid, b("forearm"), 0.02, c=_t(rig.lerp(b("forearm"), 0.3) - top * 0.014 + V((0, 0.006, 0))),
+            radii=(0.10, 0.04 * mu * fg, 0.038 * mu * fg), axis=fa)
 
-        # leg
+        # ------------------------------------------------------------ hand
+        wrist, along, across, palm = _hand_frame(side)
+        hand = np.stack([along, across, palm])
+
+        def at(u, v, q):
+            return _t(wrist + along * u * fx + across * v * fx + palm * q * fx)
+
+        add(ellipsoid, b("forearm"), 0.02, c=at(-0.012, 0, 0), radii=(0.04, 0.034 * ml, 0.025 * ml), frame=hand)
+        add(rbox, b("hand"), 0.012, c=at(0.054, 0.0, 0.0), half=(0.05 * fx, 0.047 * fx, 0.0165 * fx),
+            r=0.014 * fx, frame=hand)
+        # heel of the hand and the pad at the base of the thumb
+        add(ellipsoid, b("hand"), 0.012, c=at(0.03, 0.022, 0.009), radii=(0.03 * fx, 0.02 * fx, 0.012 * fx), frame=hand)
+        add(ellipsoid, b("hand"), 0.012, c=at(0.034, -0.026, 0.01), radii=(0.034 * fx, 0.021 * fx, 0.016 * fx),
+            frame=hand)
+        th0, th1 = np.array(rig.head(b("thumb"))), np.array(rig.tail(b("thumb")))
+        th0 = wrist + (th0 - wrist) * fx
+        th1 = wrist + (th1 - wrist) * fx
+        mid = th0 + (th1 - th0) * 0.62
+        tip = th1 + (th1 - th0) * 0.16 + palm * 0.006 * fx
+        add(round_cone, b("thumb"), 0.006, a=_t(th0), b=_t(mid), r1=0.0145 * fx, r2=0.013 * fx)
+        add(round_cone, b("thumb"), 0.005, a=_t(mid), b=_t(tip), r1=0.013 * fx, r2=0.0115 * fx)
+        for v, setback, length, r, splay in FINGERS:
+            p0 = np.array(at(0.1 - setback, v, 0.0))
+            # a knuckle on the back of the hand
+            add(sphere, b("hand"), 0.008, c=_t(p0 - palm * 0.004 * fx), r=0.0125 * fx)
+            fan = np.radians(splay)
+            fwd = along * np.cos(fan) + across * np.sin(fan)
+            for i, (share, bend) in enumerate(PHALANGES):
+                a = np.radians(bend)
+                p1 = p0 + (fwd * np.cos(a) + palm * np.sin(a)) * length * share * fx
+                r0, r1 = r * (1 - 0.07 * i) * fx, r * (1 - 0.07 * (i + 1)) * fx
+                add(round_cone, b("fingers"), 0.0035 if i == 0 else 0.0025, a=_t(p0), b=_t(p1), r1=r0, r2=r1)
+                p0 = p1
+
+        # ------------------------------------------------------------ leg
         hp, kn, an = rig.head(b("thigh")), rig.tail(b("thigh")), rig.tail(b("shin"))
         th, sn = _dir(b("thigh")), _dir(b("shin"))
         # fem widens the hips from the outside, keeping the gap between the thighs
-        add(round_cone, b("thigh"), 0.03, a=_t(hp + rig.Vector((s * 0.012 * fem, 0, 0))), b=_t(kn),
-            r1=(0.10 + 0.008 * fem) * ml, r2=(0.062 - 0.004 * fem) * ml)
-        add(ellipsoid, b("thigh"), 0.04,
-            c=_t(rig.lerp(b("thigh"), 0.45) + rig.Vector((0, -0.03, 0))),
+        add(round_cone, b("thigh"), 0.03, a=_t(hp + V((s * 0.012 * fem, 0, 0))), b=_t(kn),
+            r1=(0.10 + 0.008 * fem) * ml, r2=(0.06 - 0.004 * fem) * ml)
+        # quads: the outer sweep, the middle and the teardrop above the knee; hamstrings behind
+        add(ellipsoid, b("thigh"), 0.03,
+            c=_t(rig.lerp(b("thigh"), 0.45) + V((0, -0.03, 0))),
             radii=(0.2, 0.065 * mu * ml, 0.06 * mu), axis=th)
+        add(ellipsoid, b("thigh"), 0.022,
+            c=_t(rig.lerp(b("thigh"), 0.47) + V((s * 0.042 * ml, -0.012, 0))),
+            radii=(0.17, 0.05 * mu * ml, 0.056 * mu), axis=th)
+        add(ellipsoid, b("thigh"), 0.018,
+            c=_t(rig.lerp(b("thigh"), 0.8) + V((-s * 0.03 * ml, -0.026, 0))),
+            radii=(0.075, 0.04 * mu * ml, 0.04 * mu), axis=th)
         add(ellipsoid, b("thigh"), 0.04,
-            c=_t(rig.lerp(b("thigh"), 0.5) + rig.Vector((0, 0.03, 0))),
+            c=_t(rig.lerp(b("thigh"), 0.22) + V((-s * 0.028, 0.0, 0))),
+            radii=(0.11, 0.05 * ml, 0.07 * ml), axis=th)
+        add(ellipsoid, b("thigh"), 0.04,
+            c=_t(rig.lerp(b("thigh"), 0.5) + V((0, 0.03, 0))),
             radii=(0.18, (0.06 + 0.006 * fem) * ml, 0.05 * mu), axis=th)
-        add(sphere, b("shin"), 0.03, c=_t(kn + rig.Vector((0, -0.01, 0))), r=0.058 * ml * (1 - 0.06 * fem))
+        # knee and kneecap
+        add(ellipsoid, b("shin"), 0.04, c=_t(kn + V((0, -0.006, 0))),
+            radii=(0.05 * ml * (1 - 0.06 * fem), 0.053 * ml * (1 - 0.06 * fem), 0.06))
+        add(ellipsoid, b("shin"), 0.018, c=_t(kn + V((0, -0.05 * ml, 0.004))),
+            radii=(0.03, 0.017, 0.036))
         if kneepads > 0:
-            add(ellipsoid, b("shin"), 0.015, c=_t(kn + rig.Vector((0, -0.022, 0.005))),
+            add(ellipsoid, b("shin"), 0.015, c=_t(kn + V((0, -0.022, 0.005))),
                 radii=(0.08, 0.072 * ml, 0.06), axis=sn)
         add(round_cone, b("shin"), 0.03, a=_t(kn), b=_t(an),
-            r1=0.055 * ml * (1 - 0.06 * fem), r2=0.047 * fx)
-        add(ellipsoid, b("shin"), 0.04,
-            c=_t(rig.lerp(b("shin"), 0.28) + rig.Vector((0, 0.035, 0))),
-            radii=(0.13, 0.05 * ml, 0.05 * mu), axis=sn)
-        # boot shaft, foot, heel, toe cap
-        add(round_cone, b("shin"), 0.02, a=_t(rig.lerp(b("shin"), 0.62)),
-            b=_t(an + rig.Vector((0, 0, -0.02))), r1=0.056 * fx, r2=0.058 * fx)
-        boot_cone(b("foot"), an + rig.Vector((0, 0, -0.035)),
-                  rig.tail(b("foot")) + rig.Vector((0, 0, 0.005)), 0.056, 0.045)
-        add(sphere, b("foot"), 0.03, c=(s * 0.14, 0.035, 0.05 * fx), r=0.05 * fx)
-        boot_cone(b("toe"), rig.head(b("toe")), rig.tail(b("toe")), 0.045, 0.035)
+            r1=0.054 * ml * (1 - 0.06 * fem), r2=0.043 * fx)
+        # calf: two heads, the inner one lower
+        add(ellipsoid, b("shin"), 0.02,
+            c=_t(rig.lerp(b("shin"), 0.25) + V((s * 0.017, 0.036, 0))),
+            radii=(0.115, 0.04 * ml, 0.05 * (0.5 + 0.5 * mu)), axis=sn)
+        add(ellipsoid, b("shin"), 0.02,
+            c=_t(rig.lerp(b("shin"), 0.29) + V((-s * 0.019, 0.034, 0))),
+            radii=(0.125, 0.04 * ml, 0.05 * (0.5 + 0.5 * mu)), axis=sn)
 
-    # eye sockets, flat soles
-    for side in rig.SIDES:
-        P.append(Prim(sphere, None, 0.012, op="sub",
-                      c=(rig.side_sign(side) * 0.032, -0.1, 1.79), r=0.017))
-    P.append(Prim(half_space, None, 0.006, op="and", normal=(0, 0, 1), offset=0.0))
+        # ------------------------------------------------------------ boot, or a bare foot
+        ball = rig.tail(b("foot"))
+        toe = rig.tail(b("toe"))
+        heel = V((an.x, 0.04, 0.0))
+        grow = 0.004 * boot                 # leather over the foot
+        # shaft / ankle
+        add(round_cone, b("shin"), 0.012 + 0.02 * barefoot, a=_t(rig.lerp(b("shin"), 0.4)),
+            b=_t(an + V((0, 0, -0.02))), r1=(0.047 + 0.012 * boot) * fx, r2=(0.044 + 0.014 * boot) * fx)
+        if barefoot > 0:
+            for dx in (0.034, -0.03):       # ankle bones
+                add(sphere, b("shin"), 0.012, c=_t(an + V((s * dx * fx, 0.004, 0.0))), r=0.017 * fx * barefoot)
+
+        def low(p, r):
+            """A point lowered so that a part of radius r, shrunk by fx, still rests on the floor."""
+            return _t(V(p) - V((0, 0, r * (1 - fx))))
+
+        # heel, instep and toes
+        add(sphere, b("foot"), 0.03, c=(heel.x, 0.036, (0.046 + grow) * fx), r=(0.046 + grow) * fx)
+        add(round_cone, b("foot"), 0.03, a=low(an + V((0, -0.012, -0.03)), 0.05),
+            b=low(ball + V((0, 0, 0.004 + grow)), 0.04), r1=(0.05 + grow) * fx, r2=(0.04 + grow) * fx)
+        add(ellipsoid, b("foot"), 0.02, c=low((ball.x, ball.y + 0.012, 0.03 + grow), 0.03),
+            radii=((0.049 + grow) * fx, 0.05 * fx, (0.03 + grow) * fx))
+        add(round_cone, b("toe"), 0.02, a=low(ball + V((0, 0, grow - 0.003)), 0.036),
+            b=low(toe + V((0, 0.004, 0.004 * boot + 0.001)), 0.03),
+            r1=(0.036 + grow) * fx, r2=(0.027 + 0.006 * boot) * fx)
+        add(ellipsoid, b("toe"), 0.012, c=low((toe.x - s * 0.002, toe.y + 0.02, 0.026 + grow), 0.026),
+            radii=((0.043 + grow) * fx, 0.04 * fx, (0.023 + grow) * fx))
+        if boot > 0:
+            # the sole: a welt standing out round the boot
+            w = 0.006 * boot
+            add(slab, b("foot"), 0.004, a=(heel.x, 0.036), b=(ball.x, ball.y), r1=(0.043 + w) * fx,
+                r2=(0.05 + w) * fx, z0=-0.01, z1=0.019 * boot, r=0.004)
+            add(slab, b("toe"), 0.004, a=(ball.x, ball.y), b=(toe.x - s * 0.002, toe.y + 0.022),
+                r1=(0.05 + w) * fx, r2=(0.043 + w) * fx, z0=-0.01, z1=0.019 * boot, r=0.004)
+
+    # flat soles
+    P.append(Prim(half_space, None, 0.004, op="and", normal=(0, 0, 1), offset=0.0))
     return Shape(P)
 
 
@@ -184,10 +425,11 @@ def _sdf(p, shape, grow=0.0):
     return shape.eval(p) - grow
 
 
-def _head():
-    """The bare head and neck. Short hair and facial hair are layers on its skin. Only the neck
-    changes with build, so this takes the heaviest one: the swelling neck stays under the hair."""
-    big = body_shape(**{**BASE_PARAMS, "mass": 1.0, "muscle": 1.0})
+def _head(**face):
+    """The bare head and neck (with the given face shape). Short hair and facial hair are layers
+    on its skin. Only the neck changes with build, so this takes the heaviest one: the swelling
+    neck stays under the hair."""
+    big = body_shape(**{**BASE_PARAMS, "mass": 1.0, "muscle": 1.0, **face})
     return Shape([p for p in big.prims if p.bone in ("head", "neck")])
 
 
@@ -196,11 +438,12 @@ def _layer(head, thickness):
     return Prim(_sdf, "head", shape=head, grow=thickness)
 
 
-def _combed(p, shape, grow, pole, aim, lines, depth):
+def _combed(p, shape, grow, pole, aim, lines, depth, across=(1, 0, 0)):
     """A layer `grow` thick on `shape` with `lines` comb grooves `depth` deep. They run back from
-    where the line from `pole` along `aim` leaves the face and fade out as they gather at `pole`."""
+    where the line from `pole` along `aim` leaves the face and fade out as they gather at `pole`.
+    `across` is any direction not along `aim`."""
     a = np.asarray(aim, np.float32) / np.linalg.norm(aim)
-    across = np.array([1, 0, 0], np.float32)
+    across = np.asarray(across, np.float32)
     q = p - np.asarray(pole, np.float32)
     u, v = q @ across, q @ np.cross(a, across)
     fade = np.clip((np.hypot(u, v) - 0.015) / 0.04, 0, 1)
@@ -251,30 +494,52 @@ def _puffs(centre, radii, count, r, rise):
     return P
 
 
+def _strands(prims, lines, depth, pole=(0, 0.03, 1.80), aim=(0, 0, 1), across=(1, 0, 0)):
+    """A hair shape with strands combed into it: grooves fanning out round the line from `pole`
+    along `aim` (straight up from the crown, they run down the sides and any hanging length)."""
+    return [Prim(_combed, "head", 0.0, shape=Shape(prims), grow=0.0, pole=pole, aim=aim, lines=lines, depth=depth,
+                 across=across)]
+
+
 def hair_shape(style):
     P = []
     scalp = dict(c=(0, 0.016, 1.805), radii=(0.091, 0.106, 0.106))
     if style == "mullet":
-        P += [Prim(ellipsoid, "head", **scalp),
-              Prim(half_space, None, 0.01, op="and", **HAIR_FRONT),
-              Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.75),
-              Prim(round_cone, "head", 0.04, a=(0, 0.06, 1.79), b=(0, 0.085, 1.58), r1=0.075, r2=0.058)]
+        # short and brushed up on top, long and full down the back of the neck
+        P += _strands([Prim(ellipsoid, "head", **scalp),
+                       Prim(ellipsoid, "head", 0.03, c=(0, -0.012, 1.895), radii=(0.07, 0.075, 0.028)),
+                       Prim(half_space, None, 0.012, op="and", **HAIR_FRONT),
+                       *_ear_gaps(0.012),
+                       Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.75),
+                       Prim(round_cone, "head", 0.04, a=(0, 0.06, 1.79), b=(0, 0.088, 1.6), r1=0.078, r2=0.07),
+                       Prim(round_cone, "head", 0.03, a=(0, 0.088, 1.6), b=(0, 0.082, 1.545), r1=0.07, r2=0.045)],
+                      34, 0.0028)
     elif style == "mohawk":
-        P += [Prim(ellipsoid, "head", c=(0, 0.02, 1.87), radii=(0.022, 0.115, 0.075)),
-              Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.80)]
+        # a tall fan of stiffened hair, its strands spreading from the scalp
+        P += _strands([Prim(ellipsoid, "head", c=(0, 0.02, 1.87), radii=(0.02, 0.118, 0.082)),
+                       Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.80)],
+                      30, 0.0055, pole=(0, 0.02, 1.78), aim=(1, 0, 0), across=(0, 1, 0))
     elif style == "flattop":
-        P += [Prim(ellipsoid, "head", c=(0, 0.012, 1.83), radii=(0.094, 0.108, 0.115)),
-              Prim(half_space, None, 0.008, op="and", normal=(0, 0, -1), offset=-1.95),
-              Prim(half_space, None, 0.01, op="and", **HAIR_FRONT),
-              Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.76)]
+        P += _strands([Prim(ellipsoid, "head", c=(0, 0.012, 1.83), radii=(0.094, 0.108, 0.115)),
+                       Prim(half_space, None, 0.008, op="and", normal=(0, 0, -1), offset=-1.95),
+                       Prim(half_space, None, 0.01, op="and", **HAIR_FRONT),
+                       *_ear_gaps(0.01),
+                       Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.76)],
+                      44, 0.002)
     elif style == "long":
-        P += [Prim(ellipsoid, "head", **scalp),
-              Prim(half_space, None, 0.01, op="and", **HAIR_FRONT),
-              Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.74)]
+        # parted at the crown and hanging past the shoulders in three heavy falls
+        Q = [Prim(ellipsoid, "head", **scalp),
+             Prim(ellipsoid, "head", 0.03, c=(0, 0.0, 1.9), radii=(0.075, 0.085, 0.022)),
+             Prim(half_space, None, 0.01, op="and", **HAIR_FRONT),
+             Prim(half_space, None, 0.01, op="and", normal=(0, 0, 1), offset=1.74)]
         for s in (1, -1):
-            P.append(Prim(round_cone, "head", 0.04, a=(s * 0.07, 0.03, 1.79),
-                          b=(s * 0.085, 0.06, 1.52), r1=0.04, r2=0.045))
-        P.append(Prim(round_cone, "head", 0.04, a=(0, 0.07, 1.79), b=(0, 0.09, 1.50), r1=0.07, r2=0.07))
+            Q.append(Prim(round_cone, "head", 0.04, a=(s * 0.072, 0.03, 1.79),
+                          b=(s * 0.09, 0.062, 1.52), r1=0.042, r2=0.046))
+            Q.append(Prim(round_cone, "head", 0.03, a=(s * 0.09, 0.062, 1.52),
+                          b=(s * 0.086, 0.066, 1.47), r1=0.046, r2=0.026))
+        Q.append(Prim(round_cone, "head", 0.04, a=(0, 0.07, 1.79), b=(0, 0.092, 1.50), r1=0.072, r2=0.072))
+        Q.append(Prim(round_cone, "head", 0.03, a=(0, 0.092, 1.50), b=(0, 0.09, 1.44), r1=0.072, r2=0.04))
+        P += _strands(Q, 36, 0.003)
     elif style == "ponytail":
         # pulled back tight, gathered at the back of the head, then a thick tail
         P += [Prim(_combed, "head", shape=_head(), grow=0.005, pole=(0, 0.11, 1.815), aim=(0, -1, 0.05),
@@ -348,16 +613,20 @@ def _stroke(head, points, k=0.004):
     return P
 
 
-def facial_hair_shape(style):
-    head = _head()
+def facial_hair_shape(style, **face):
+    """Facial hair lying on a head with the given face shape (see FACE_SHAPES)."""
+    head = _head(**face)
+    # the chin's own parts go where the chin goes
+    cy, cz = -0.005 * face.get("chin", 0.0), -0.006 * face.get("chin", 0.0)
     P = []
     if style == "moustache":
         P += _stroke(head, MOUSTACHE)
     elif style == "goatee":
         # chin patch with a point, joined to a lighter moustache round the mouth
         P += [_layer(head, 0.0055),
-              Prim(ellipsoid, None, 0.006, op="and", c=(0, -0.1, 1.684), radii=(0.027, 0.04, 0.028)),
-              Prim(round_cone, "head", 0.01, a=(0, -0.097, 1.672), b=(0, -0.094, 1.652), r1=0.008, r2=0.005)]
+              Prim(ellipsoid, None, 0.006, op="and", c=(0, -0.1 + cy, 1.684 + cz), radii=(0.027, 0.04, 0.028)),
+              Prim(round_cone, "head", 0.01, a=(0, -0.097 + cy, 1.672 + cz), b=(0, -0.094 + cy, 1.652 + cz),
+                   r1=0.008, r2=0.005)]
         P += _stroke(head, [(x, z, r * 0.8) for x, z, r in MOUSTACHE[:-1]])
         P += _stroke(head, [(0.031, 1.731, 0.0048), (0.033, 1.718, 0.0046), (0.027, 1.704, 0.005)])
     elif style == "beard":
@@ -367,9 +636,10 @@ def facial_hair_shape(style):
               # below a line from the mouth corners up to the sideburns, in front of the ears
               Prim(_sdf, None, 0.008, op="and", shape=cheeks),
               Prim(half_space, None, 0.008, op="and", normal=(0, -1, -0.32), offset=-0.5476 / np.hypot(1, 0.32)),
-              Prim(half_space, None, 0.008, op="and", normal=(0, -0.333, 1), offset=1.685 / np.hypot(0.333, 1)),
+              Prim(half_space, None, 0.008, op="and", normal=(0, -0.333, 1), offset=(1.685 + cz) / np.hypot(0.333, 1)),
               Prim(ellipsoid, None, 0.006, op="sub", c=(0, -0.105, 1.7245), radii=(0.03, 0.03, 0.0105)),
-              Prim(ellipsoid, "head", 0.02, c=(0, -0.088, 1.674), radii=(0.038, 0.028, 0.025))]
+              Prim(ellipsoid, "head", 0.02, c=(0, -0.088 + cy, 1.674 + cz),
+                   radii=(0.038 + 0.004 * face.get("jaw", 0.0), 0.028, 0.025))]
         P += _stroke(head, MOUSTACHE)
     elif style == "horseshoe":
         # a heavy moustache whose ends run down past the chin
@@ -378,7 +648,7 @@ def facial_hair_shape(style):
                             (0.032, 1.684, 0.0052)])
         for s in (1, -1):
             end = _on_face(head, s * 0.032, 1.684)
-            P.append(Prim(round_cone, "head", 0.004, a=end, b=(end[0], end[1] - 0.003, 1.664), r1=0.0052, r2=0.0045))
+            P.append(Prim(round_cone, "head", 0.004, a=end, b=(end[0], end[1] - 0.003, 1.664 + cz), r1=0.0052, r2=0.0045))
     else:
         raise ValueError(style)
     return Shape(P)
@@ -388,28 +658,35 @@ FACIAL_HAIR = ["moustache", "goatee", "beard", "horseshoe"]
 
 # ------------------------------------------------------------------ meshing helpers
 
-def _mesh_from_shape(name, shape, bmin, bmax, h, target_tris):
+def _mesh_from_shape(name, shape, bmin, bmax, h, target_tris, detail=None):
+    """Polygonize a shape on an h grid and decimate it to about target_tris triangles.
+
+    `detail` = (mask function of vertex positions, triangle count) gives the masked part of the
+    mesh (a face, the hands) its own budget on top of target_tris, so that the decimator doesn't
+    spend those triangles wherever the surface happens to curve most.
+    """
     verts, quads = polygonize(shape, bmin, bmax, h)
     me = bpy.data.meshes.new(name)
-    me.from_pydata(verts.tolist(), [], quads.tolist())
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me)
-    bm.free()
+    me.vertices.add(len(verts))
+    me.vertices.foreach_set("co", verts.ravel())
+    me.loops.add(len(quads) * 4)
+    me.loops.foreach_set("vertex_index", quads.ravel())
+    me.polygons.add(len(quads))
+    me.polygons.foreach_set("loop_start", np.arange(0, len(quads) * 4, 4))
+    me.polygons.foreach_set("loop_total", np.full(len(quads), 4))
+    me.update(calc_edges=True)
+    me.validate()
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
 
-    tris = len(quads) * 2
-    if tris > target_tris:
-        mod = ob.modifiers.new("decimate", "DECIMATE")
-        mod.ratio = target_tris / tris
-        dg = bpy.context.evaluated_depsgraph_get()
-        new_me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
-        ob.modifiers.clear()
-        ob.data = new_me
-        bpy.data.meshes.remove(me)
-        me = new_me
+    if detail is None:
+        _decimate(ob, target_tris)
+    else:
+        # one part at a time, the other held still
+        mask, detail_tris = detail
+        _decimate(ob, target_tris, keep=mask)
+        _decimate(ob, detail_tris, keep=lambda co: ~mask(co))
+    me = ob.data
 
     # snap decimated vertices back onto the exact surface
     co = _get_co(me)
@@ -418,6 +695,49 @@ def _mesh_from_shape(name, shape, bmin, bmax, h, target_tris):
         poly.use_smooth = True
     me.update()
     return ob
+
+
+def _triangles(me, vertex_mask=None):
+    """Triangle count of a mesh of triangles and quads; with a mask, of the faces that have a
+    masked vertex."""
+    total = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get("loop_total", total)
+    if vertex_mask is None:
+        return int((total - 2).sum())
+    loops = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get("vertex_index", loops)
+    start = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get("loop_start", start)
+    hit = np.logical_or.reduceat(vertex_mask[loops], start)
+    return int((total - 2)[hit].sum())
+
+
+def _decimate(ob, target_tris, keep=None):
+    """Collapse-decimate a mesh object down to target_tris triangles. With `keep` (a mask
+    function of vertex positions), the masked vertices stay as they are and target_tris counts
+    the rest of the mesh."""
+    me = ob.data
+    tris = _triangles(me)
+    kept = 0
+    if keep is not None:
+        frozen = keep(_get_co(me))
+        kept = _triangles(me, frozen)
+        group = ob.vertex_groups.new(name="decimate")
+        group.add(np.nonzero(~frozen)[0].tolist(), 1.0, "REPLACE")
+        group.add(np.nonzero(frozen)[0].tolist(), 0.0, "REPLACE")
+    if tris - kept > target_tris:
+        mod = ob.modifiers.new("decimate", "DECIMATE")
+        mod.ratio = (target_tris + kept) / tris
+        if keep is not None:
+            mod.vertex_group = "decimate"
+            mod.vertex_group_factor = 1000.0
+        dg = bpy.context.evaluated_depsgraph_get()
+        new_me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        ob.modifiers.clear()
+        ob.data = new_me
+        bpy.data.meshes.remove(me)
+    if keep is not None:
+        ob.vertex_groups.remove(ob.vertex_groups["decimate"])
 
 
 def _get_co(me):
@@ -445,16 +765,38 @@ def _set_weights(ob, weights):
             vg.add([int(i)], float(w[i]), "REPLACE")
 
 
+# How far each bone's pull reaches past its own flesh (metres). The shoulder gets a wide, soft
+# blend so that the chest and the deltoid stretch into each other when an arm comes up;
+# everywhere else bones meet in a tight joint.
+SKIN_REACH = {"upper_arm": 0.026, "clavicle": 0.02, "chest": 0.02}
+
+
 def _skin_weights(dists, sigma=0.012, max_influences=4):
     names = list(dists)
     D = np.stack([dists[n] for n in names], 1)            # (N, B)
     dmin = D.min(1, keepdims=True)
-    W = np.exp(-(D - dmin) / sigma)
+    reach = np.array([SKIN_REACH.get(n.split(".")[0], sigma) for n in names], np.float32)
+    W = np.exp(-(D - dmin) / reach)
     if W.shape[1] > max_influences:
         cut = np.partition(W, -max_influences, axis=1)[:, -max_influences][:, None]
         W = np.where(W >= cut, W, 0)
     W /= W.sum(1, keepdims=True)
     return {n: W[:, i] for i, n in enumerate(names)}
+
+
+def _prewarp(co, weights, params):
+    """Base vertices moved rigidly to where a body variant has the same part, as a starting
+    point for settling them on its surface: fem scales the hands about the wrists, which moves
+    the fingertips further than a finger is thick."""
+    fem = params.get("fem", 0.0)
+    if not fem:
+        return co.copy()
+    p = co.copy()
+    for side in rig.SIDES:
+        w = sum(weights.get(f"{b}.{side}", 0.0) for b in ("hand", "fingers", "thumb"))
+        wrist = np.array(rig.head(f"hand.{side}"), np.float32)
+        p += (np.clip(w, 0, 1) * -0.08 * fem)[:, None] * (co - wrist)
+    return p
 
 
 def _chain_t(co, weights, chain_names):
@@ -517,11 +859,17 @@ def _bind(ob, armature):
 
 # ------------------------------------------------------------------ builders
 
+def _fine_parts(co):
+    """The parts of the body that are looked at closely: the head and the hands (rest pose)."""
+    return (co[:, 2] > 1.635) | (np.abs(co[:, 0]) > 0.648)
+
+
 def build_body(armature, quick=False):
-    h = 0.016 if quick else 0.008
-    target = 8000 if quick else 26000
     base = body_shape(**BASE_PARAMS)
-    ob = _mesh_from_shape("body", base, (-0.95, -0.42, -0.03), (0.95, 0.3, 2.0), h, target)
+    if quick:
+        ob = _mesh_from_shape("body", base, *BODY_BOUNDS, 0.012, 9000)
+    else:
+        ob = _mesh_from_shape("body", base, *BODY_BOUNDS, 0.0025, 30000, detail=(_fine_parts, 26000))
     me = ob.data
     co = _get_co(me)
 
@@ -531,19 +879,19 @@ def build_body(armature, quick=False):
     _write_attributes(me, co, weights)
     me.materials.append(_material("body", (0.8, 0.55, 0.42)))
 
-    # blend shapes: each vertex moves along its normal onto the variant surface. A few
-    # vertices next to decimation slivers have skewed normals and would slide along the
-    # surface into spikes; those move along the field gradient (the true normal) instead.
+    # blend shapes: each vertex settles onto the variant surface along that surface's own field
+    # lines. These never cross, so creases in the base (between muscles, fingers, lips) can't
+    # fold over each other the way they do when vertices travel along their own normals.
     ob.shape_key_add(name="Basis", from_mix=False)
-    nrm = _normals(me)
-    grad = base.gradient(co)
-    grad /= np.maximum(np.linalg.norm(grad, axis=1, keepdims=True), 1e-8)
-    nrm = np.where(np.einsum("ij,ij->i", nrm, grad)[:, None] < 0.7, grad, nrm)
+    face = co[:, 2] > FACE_FLOOR
     for key, overrides in BLEND_SHAPES.items():
         variant = body_shape(**{**BASE_PARAMS, **overrides})
-        p = co.copy()
-        for _ in range(5):
-            p -= nrm * variant.eval(p)[:, None]
+        if key in FACE_SHAPES:
+            # nothing below the jaw moves
+            p = co.copy()
+            p[face] = variant.project(co[face], iters=6)
+        else:
+            p = variant.project(_prewarp(co, weights, overrides), iters=8)
         sk = ob.shape_key_add(name=key, from_mix=False)
         sk.data.foreach_set("co", p.astype(np.float32).ravel())
 
@@ -552,13 +900,20 @@ def build_body(armature, quick=False):
 
 
 def build_hair(armature, style, quick=False):
-    return _hair_mesh(armature, f"hair_{style}", hair_shape(style), (-0.2, -0.14, 1.45), (0.2, 0.23, 2.03),
-                      0.008 if quick else 0.0045, 2500 if quick else 6000)
+    return _hair_mesh(armature, f"hair_{style}", hair_shape(style), (-0.2, -0.15, 1.38), (0.2, 0.24, 2.03),
+                      0.008 if quick else 0.003, 2500 if quick else 8000)
 
 
 def build_facial_hair(armature, style, quick=False):
-    return _hair_mesh(armature, f"facial_{style}", facial_hair_shape(style), (-0.12, -0.16, 1.6),
-                      (0.12, 0.05, 1.82), 0.005 if quick else 0.003, 1200 if quick else 2500)
+    """Facial hair, with the face shapes of the body so that it stays on the face it is worn on."""
+    ob = _hair_mesh(armature, f"facial_{style}", facial_hair_shape(style), (-0.12, -0.17, 1.58),
+                    (0.12, 0.05, 1.82), 0.005 if quick else 0.003, 1200 if quick else 2500)
+    co = _get_co(ob.data)
+    ob.shape_key_add(name="Basis", from_mix=False)
+    for key, face in FACE_SHAPES.items():
+        p = facial_hair_shape(style, **face).project(co, iters=6)
+        ob.shape_key_add(name=key, from_mix=False).data.foreach_set("co", p.astype(np.float32).ravel())
+    return ob
 
 
 def _hair_mesh(armature, name, shape, bmin, bmax, h, target_tris):
@@ -578,8 +933,8 @@ def build_eyes(armature):
     from mathutils import Matrix
     for side in rig.SIDES:
         s = rig.side_sign(side)
-        m = Matrix.Translation((s * 0.032, -0.079, 1.79)) @ Matrix.Rotation(np.pi / 2, 4, "X")
-        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=0.0128, matrix=m)
+        m = Matrix.Translation((s * EYE[0], EYE[1], EYE[2])) @ Matrix.Rotation(np.pi / 2, 4, "X")
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=EYE_RADIUS, matrix=m)
     bm.to_mesh(me)
     bm.free()
     ob = bpy.data.objects.new("eyes", me)
@@ -587,7 +942,7 @@ def build_eyes(armature):
 
     # Point colors (corner colors export in a non-deterministic order).
     co = _get_co(me)
-    centre = np.array([[0.032, -0.079, 1.79]], np.float32) * np.where(co[:, :1] > 0, 1, [[-1, 1, 1]])
+    centre = np.array([EYE], np.float32) * np.where(co[:, :1] > 0, 1, [[-1, 1, 1]])
     local = co - centre
     fwd = -local[:, 1] / np.maximum(np.linalg.norm(local, axis=1), 1e-6)
     data = np.zeros((len(co), 4), np.float32)

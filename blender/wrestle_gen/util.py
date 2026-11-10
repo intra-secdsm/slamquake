@@ -67,48 +67,79 @@ def _read_glb(path):
     return json.loads(data[20:20 + json_len]), data[20 + json_len + 8:]
 
 
-def canonical_triangles(tris):
-    """Triangles (N x 3 indices) in a canonical order that keeps their winding.
+_GLTF_DTYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+_GLTF_WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+# Blender's normals come out a little differently run to run on flat fans of triangles.
+_NORMAL_TOLERANCE = 2e-3
 
-    Each triangle is rotated (never reflected) to its lexicographically smallest
-    rotation, so [1,2,0] matches [0,1,2] but [0,2,1] does not, then the rows are sorted.
-    """
+
+def _accessor(gltf, binary, index):
+    """An accessor's data as an (N, width) array."""
     import numpy as np
-    best = tris
+    acc = gltf["accessors"][index]
+    view = gltf["bufferViews"][acc["bufferView"]]
+    width = _GLTF_WIDTHS[acc["type"]]
+    start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    return np.frombuffer(binary, _GLTF_DTYPES[acc["componentType"]], acc["count"] * width, start).reshape(-1, width)
+
+
+def _triangle_soup(gltf, binary, prim):
+    """A primitive as per-corner data that doesn't depend on how its vertices and triangles are
+    numbered: {attribute: (triangles, 3, width)}, each triangle turned (never flipped) to start
+    at its smallest position and the triangles sorted by their positions."""
+    import numpy as np
+    index = _accessor(gltf, binary, prim["indices"]).reshape(-1, 3).astype(np.int64)
+    names = {name: acc for name, acc in prim["attributes"].items()}
+    for t, target in enumerate(prim.get("targets", [])):
+        names.update({f"{name}#{t}": acc for name, acc in target.items()})
+    pos = _accessor(gltf, binary, prim["attributes"]["POSITION"])[index]            # (T, 3, 3)
+    # the rotation that puts the lexicographically smallest corner first
+    first = np.zeros(len(index), np.int64)
     for k in (1, 2):
-        rot = np.roll(tris, -k, axis=1)
-        a, b = rot.T, best.T
-        smaller = (a[0] < b[0]) | ((a[0] == b[0]) & ((a[1] < b[1]) | ((a[1] == b[1]) & (a[2] < b[2]))))
-        best = np.where(smaller[:, None], rot, best)
-    return best[np.lexsort(best.T[::-1])]
+        a, b = pos[np.arange(len(index)), k], pos[np.arange(len(index)), first]
+        less = np.zeros(len(index), bool)
+        equal = np.ones(len(index), bool)
+        for c in range(3):
+            less |= equal & (a[:, c] < b[:, c])
+            equal &= a[:, c] == b[:, c]
+        first = np.where(less, k, first)
+    index = np.take_along_axis(index, (first[:, None] + np.arange(3)[None]) % 3, 1)
+    pos = _accessor(gltf, binary, prim["attributes"]["POSITION"])[index].reshape(len(index), 9)
+    order = np.lexsort(pos.T[::-1])
+    return {name: _accessor(gltf, binary, acc)[index[order]] for name, acc in sorted(names.items())}
 
 
 def glb_equivalent(a, b):
-    """True if two GLBs differ at most in triangle order within index buffers.
+    """True if two GLBs hold the same meshes, give or take how their vertices and triangles are
+    numbered and a rounding error in their normals.
 
-    Blender's exporter occasionally emits the same triangles in a different order, or
-    starts a triangle at a different corner; treating that as unchanged keeps regenerated
-    assets stable in Git LFS. A reversed winding is a real change and is kept.
+    Blender's exporter numbers the same vertices and triangles differently from run to run;
+    treating that as unchanged keeps regenerated assets stable in Git LFS. A reversed winding,
+    a moved vertex or a changed weight is a real change and is kept.
     """
     import numpy as np
     ja, ba = _read_glb(a)
     jb, bb = _read_glb(b)
     if ja != jb:
         return False
-    index_views = {ja["accessors"][p["indices"]]["bufferView"]: ja["accessors"][p["indices"]]
-                   for m in ja.get("meshes", []) for p in m["primitives"] if "indices" in p}
+    meshed = set()      # buffer views compared as geometry
+    for mesh in ja.get("meshes", []):
+        for prim in mesh["primitives"]:
+            if "indices" not in prim or prim.get("mode", 4) != 4:
+                continue
+            sa, sb = _triangle_soup(ja, ba, prim), _triangle_soup(jb, bb, prim)
+            for name in sa:
+                if name.split("#")[0] == "NORMAL":
+                    if not np.allclose(sa[name], sb[name], rtol=0, atol=_NORMAL_TOLERANCE):
+                        return False
+                elif not np.array_equal(sa[name], sb[name]):
+                    return False
+            accessors = [prim["indices"], *prim["attributes"].values()]
+            accessors += [acc for target in prim.get("targets", []) for acc in target.values()]
+            meshed.update(ja["accessors"][i]["bufferView"] for i in accessors)
     for i, view in enumerate(ja["bufferViews"]):
         off, n = view.get("byteOffset", 0), view["byteLength"]
-        va, vb = ba[off:off + n], bb[off:off + n]
-        if va == vb:
-            continue
-        acc = index_views.get(i)
-        if acc is None:
-            return False
-        dtype = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32}[acc["componentType"]]
-        ta = canonical_triangles(np.frombuffer(va, dtype).reshape(-1, 3))
-        tb = canonical_triangles(np.frombuffer(vb, dtype).reshape(-1, 3))
-        if not np.array_equal(ta, tb):
+        if i not in meshed and ba[off:off + n] != bb[off:off + n]:
             return False
     return True
 

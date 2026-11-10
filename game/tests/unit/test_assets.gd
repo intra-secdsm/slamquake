@@ -50,6 +50,22 @@ func test_look_drives_blend_shapes_and_hair() -> void:
 		assert_eq(hair.visible, hair.name == &"hair_mohawk", String(hair.name))
 
 
+func test_look_drives_the_face_and_the_facial_hair_on_it() -> void:
+	var look := WrestlerLook.new()
+	look.facial_hair = "beard"
+	look.face_jaw = 0.75
+	look.face_nose = -0.5
+	model.look = look
+	assert_eq(model.body.get_blend_shape_value(model.body.find_blend_shape_by_name("face_jaw")), 0.75)
+	assert_eq(model.body.get_blend_shape_value(model.body.find_blend_shape_by_name("face_nose")), -0.5,
+		"a negative amount runs the shape backwards")
+	for shape in WrestlerLook.FACE_SHAPES:
+		assert_gt(model.body.find_blend_shape_by_name(shape), -1, "body has %s" % shape)
+	var beard := model.skeleton.find_child("facial_beard*", true, false) as MeshInstance3D
+	assert_eq(beard.get_blend_shape_value(beard.find_blend_shape_by_name("face_jaw")), 0.75,
+		"the beard follows the jaw")
+
+
 func test_bald_hides_all_hair() -> void:
 	var look := WrestlerLook.new()
 	look.hair_style = "bald"

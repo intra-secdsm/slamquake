@@ -2,8 +2,8 @@ shader_type spatial;
 // Eyeballs. Vertex color R = angle from the eye's forward axis / 90 degrees.
 
 uniform vec3 iris_color : source_color = vec3(0.25, 0.4, 0.6);
-uniform float iris_size = 0.38;
-uniform float pupil_size = 0.15;
+uniform float iris_size = 0.34;
+uniform float pupil_size = 0.14;
 
 void fragment() {
 	float a = COLOR.r;

@@ -1,6 +1,7 @@
 extends Node3D
 ## M1 pipeline showcase: ring, lighting and a few differently-built wrestlers.
-## Camera presets via DevTools: --cam=wide|body|face|back
+## Camera presets via DevTools: --cam=wide|body|face|back|side|arena|stage, or a free camera with
+## --cam_pos=x,y,z --cam_look=x,y,z [--cam_fov=40]
 
 var wrestlers: Array[WrestlerModel] = []
 
@@ -29,6 +30,19 @@ func _ready() -> void:
 				w.anim_player.pause()
 		wrestlers.append(w)
 
+	if DevTools.has_arg("props"):
+		# --props=1: the ringside table and chair, where a match puts them
+		var ch := Ring.canvas_half()
+		var table := FoldingTable.new()
+		add_child(table)
+		table.global_position = Vector3(ch + 1.1, 0.03, 0.0)
+		table.rotation.y = PI / 2
+		var chair := Chair.new()
+		add_child(chair)
+		chair.freeze = true
+		chair.global_position = Vector3(-(ch + 1.0), 0.03, 1.6)
+		chair.rotation.y = 2.4
+
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 40
@@ -50,6 +64,12 @@ func _ready() -> void:
 			cam.look_at_from_position(Vector3(0.5, y + 1.6, -4.2), Vector3(0, y + 0.95, 0.4))
 		_:
 			cam.look_at_from_position(Vector3(0, 5.2, 11.5), Vector3(0, 1.6, 0))
+	# a free camera for looking at any part of the set: --cam_pos=x,y,z --cam_look=x,y,z [--cam_fov=40]
+	if DevTools.has_arg("cam_pos"):
+		var from := DevTools.get_arg("cam_pos").split_floats(",")
+		var to := DevTools.get_arg("cam_look", "0,1.5,0").split_floats(",")
+		cam.fov = float(DevTools.get_arg("cam_fov", "40"))
+		cam.look_at_from_position(Vector3(from[0], from[1], from[2]), Vector3(to[0], to[1], to[2]))
 
 
 func _look_brawler() -> WrestlerLook:
