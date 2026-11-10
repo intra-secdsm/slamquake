@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.02 (2026-11-10)
+
+A new look and a round of bug fixes. Controls are unchanged, and 1.01 career and Create-a-Wrestler
+saves carry over as they are: created wrestlers have an average face until you edit them.
+
+### New look
+- **Wrestlers are remodelled.** Defined muscles, hands with fingers, boots with soles (and bare feet
+  for barefoot wrestlers), and faces with eyelids, brows, noses, lips and ears. Mullet, mohawk,
+  flattop and long hair have combed strands.
+- **Everyone has their own face.** Each wrestler on the roster has a different jaw, chin, nose,
+  brow, cheeks, eyes and lips, and the feminine body type now has a feminine face.
+- **The ring is rebuilt.** Padded turnbuckles, lettering on the apron, a logo on the canvas, steel
+  steps, tiled floor mats and a sectioned barricade.
+- **New chair and table.** A tubular folding chair, and a table that breaks into jagged pieces.
+- **The arena is rebuilt.** A stage with LED columns and a curtained entrance, a lit ramp, a
+  lighting truss with moving lights, banners, railings, a commentary desk and a timekeeper's table.
+
+### Matches
+- **Skipping an entrance can no longer lock up a tag match.** If the entrance was skipped while a
+  partner was climbing onto the apron, that partner's first tag-in sent them straight back out. A
+  CPU then never came in, and the match could not end.
+- **The final bell stops everyone.** A partner stepping through the ropes as the match ended kept
+  walking on the last input, out of the ring and into the barricade, and a winner in that spot
+  never celebrated.
+- **A stomp on a falling opponent no longer gets them up early.** Hitting someone before they
+  reached the mat left them down for a fraction of a second instead of the full time.
+- **A running attack gives up the wake-up protection**, like every other attack.
+- **A reversed finisher gets no finisher treatment.** The slow motion, flash and crowd pop played in
+  the middle of the counter.
+- **Menu buttons are not moves.** Closing the pause menu with pad B made the wrestler sprint off,
+  and skipped an entrance in progress. The button that skipped an entrance was performed at the
+  bell.
+- **Nobody acts before the bell.** A CPU wrestler could taunt for momentum and wander off in a
+  short gap after rolling into the ring.
+- **The CPU drops a chair when its opponent is down.** It could hold on to it and wander.
+- **Ringside double teams stand clear of the apron on every side**, not only one.
+- **The referee stands still at the ropes during a count-out**, instead of walking on the spot.
+
+### Career
+- **Unlocks are no longer lost.** If the unlocks file couldn't be written, the game announced the
+  unlock anyway and it was gone after a restart. It is now saved as soon as it can be, and the
+  title unlocks go to whoever holds the belt.
+- **A lost unlock no longer breaks a career.** A career that includes a hidden wrestler, or is
+  played as one, unlocks them again when it loads.
+- **Saves are written safely.** Career, created-wrestler and unlock saves are replaced only once
+  the new file is complete, so a failed write leaves the old save whole.
+- **The failed-save warning stays** after going to the ring and back, with its **Retry save** row.
+- **The victory jingle plays on the results page.** It was silent if the jingle had already finished.
+
+### Create-a-Wrestler
+- **A new FACE tab** shapes the jaw, chin, nose, brow, cheeks, eyes and lips.
+- **Backspace on a full name removes the last letter**, not the one before it.
+- **The hub shows only the current lineup.** Wrestlers left over from a tag lineup could reappear,
+  one standing inside another.
+
+### Sound and graphics
+- **Crowd pops keep their burst of camera flashes.** It was cut off after one frame.
+- **Changing an option no longer un-maximizes the window.**
+
+### For developers
+- The wrestler is meshed on a 2.5 mm grid (sparse, multi-threaded) with separate triangle budgets
+  for the head and hands. `wrestler.glb` is about 22 MB and a full asset build takes about 2 minutes.
+- `blender/preview.py` renders clay views of the body; the showcase scene has a free camera and can
+  show the ringside props.
+- The regenerated-model check compares meshes as geometry, so Blender renumbering vertices no
+  longer rewrites the assets. An existing model that can't be read is replaced instead of failing
+  the build.
+- `tools/test.sh` fails when a script can't be loaded. A test file that didn't parse used to be
+  skipped while the run still reported success.
+- 28 new tests cover the fixes above, face shapes and the FACE tab.
+
 ## 1.01 (2026-11-06)
 
 A bug-fix release. Controls and save files are unchanged: 1.0 career and Create-a-Wrestler saves
