@@ -36,9 +36,10 @@ var _words: Label
 var _typing: Tween
 # results waiting to be shown after the story scenes
 var _report := {}
-# the in-memory career is ahead of the (unwritable) save file: the screen reports it,
-# offers a retry, and an explicit discard is required before the career can go away
-var _save_failed := false
+# When the in-memory career is ahead of the (unwritable) save file (career.unsaved), the
+# screen reports it, offers a retry, and an explicit discard is required before the career
+# can go away. The career carries that state itself, so it survives a trip to the ring and
+# back (a new instance of this screen).
 
 
 func _ready() -> void:
@@ -65,10 +66,7 @@ func _ready() -> void:
 		var result := GameState.career_result
 		GameState.career_result = ""
 		GameState.end_career_match()
-		var report := career.record(result)
-		if not report.get("saved", true):
-			_save_failed = true
-		_show_results(report)
+		_show_results(career.record(result))
 	elif career:
 		GameState.end_career_match()
 		_show_hub()
@@ -150,13 +148,11 @@ func _start_career() -> void:
 	if career.save():
 		_show_hub()
 	else:
-		_save_failed = true
 		_show_save_failed()
 
 
 func _retry_save() -> void:
 	if career.save():
-		_save_failed = false
 		_show_hub()
 	elif _page != "save_failed":
 		_show_save_failed()
@@ -167,7 +163,6 @@ func _retry_save() -> void:
 func _discard_career() -> void:
 	career = null
 	GameState.career = null
-	_save_failed = false
 	_confirm = ""
 	_show_start()
 
@@ -208,7 +203,7 @@ func _show_hub() -> void:
 	var us: Array = [career.you] + ([card["partner"]] if card["partner"] != "" else [])
 	var lines := "[color=#ffd400]TONIGHT: %s[/color]\n[b]%s[/b]\n[i]vs[/i]\n[b]%s[/b]\n\n%s" % [card["label"],
 		" & ".join(us.map(_who)), " & ".join((card["opponents"] as Array).map(_who)), _standing(career)]
-	if _save_failed:
+	if career.unsaved:
 		lines += "\n[color=#ff3b4e]⚠ THE LAST SAVE FAILED — your progress is not in the file yet.[/color]"
 	_body.text = lines
 	var looks := []
@@ -219,7 +214,7 @@ func _show_hub() -> void:
 		belts.append(belt_of.get(id, 0))
 	_stage.show_lineup(looks, belts)
 	var hub_rows: Array[Dictionary] = [{"text": "★  TO THE RING  ★", "press": _play_match}]
-	if _save_failed:
+	if career.unsaved:
 		hub_rows.append({"text": "Retry save", "press": _retry_save})
 	hub_rows.append({"text": "Rankings & titles", "press": _show_rankings})
 	hub_rows.append({"text": "Record & unlocks", "press": _show_record})
@@ -232,7 +227,6 @@ func _save_quit() -> void:
 	if career.save():
 		_to_menu()
 	else:
-		_save_failed = true
 		_show_save_failed()
 
 
@@ -327,7 +321,7 @@ func _show_results(report: Dictionary) -> void:
 	for line in report["results"]:
 		t += "%s\n" % line
 	t += "\n" + _standing(career)
-	if _save_failed:
+	if career.unsaved:
 		t += "\n\n[color=#ff3b4e]⚠ THIS SHOW COULDN'T BE SAVED — retry from the hub.[/color]"
 	_body.text = t
 	_stage.show_lineup([career.entry(career.you)["look"]], [career.belts().get(career.you, 0)])

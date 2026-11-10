@@ -17,6 +17,7 @@ static var path: String:
 		ProjectSettings.set_setting("wrestle/unlocks_path", value)
 static var _have := {}
 static var _loaded := false
+static var _unsaved := false     # something was earned that the file doesn't hold yet
 
 
 static func has(id: String) -> bool:
@@ -27,20 +28,35 @@ static func has(id: String) -> bool:
 
 ## Earn an unlock and save; true if it's new.
 static func unlock(id: String) -> bool:
-	if has(id) or not ITEMS.has(id):
+	if not ITEMS.has(id):
+		return false
+	if has(id):
+		if _unsaved:
+			save()
 		return false
 	_have[id] = true
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		push_warning("Unlocks: can't write %s" % path)
-	else:
-		f.store_string(JSON.stringify({"unlocked": _have.keys()}, "\t"))
+	save()
 	return true
+
+
+## Write the unlocks; false if the file can't be written. What was earned stays earned for
+## this run, and pending() stays true until a later save() works: every further unlock and
+## every career save tries again.
+static func save() -> bool:
+	_unsaved = not SaveFile.write(path, JSON.stringify({"unlocked": _have.keys()}, "\t"), "Unlocks")
+	return not _unsaved
+
+
+## True while something earned has not reached the file.
+static func pending() -> bool:
+	return _unsaved
 
 
 static func reload() -> void:
 	_loaded = true
+	_unsaved = false
 	_have.clear()
+	SaveFile.recover(path)
 	if not FileAccess.file_exists(path):
 		return
 	var json := JSON.new()

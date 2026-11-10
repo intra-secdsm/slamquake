@@ -14,6 +14,14 @@ func before_each() -> void:
 	await wait_physics_frames(3)
 
 
+## Whatever a test pressed or paused is let go again, even if it failed part-way.
+func after_each() -> void:
+	for a in ["p1_run", "p1_grapple"]:
+		Input.action_release(a)
+	get_tree().paused = false
+	Settings.entrances = false
+
+
 func test_three_count_wins_the_match() -> void:
 	var a := m.wrestlers[0]
 	var b := m.wrestlers[1]
@@ -131,3 +139,70 @@ func test_referee_keeps_a_few_paces_from_the_action_anywhere() -> void:
 		for w in [a, b]:
 			var d := Vector2(m.referee.global_position.x - w.global_position.x, m.referee.global_position.z - w.global_position.z).length()
 			assert_gt(d, 1.8, "action at %s: ref %.1f m from %s" % [spot, d, w.display_name])
+
+
+func test_referee_stands_still_at_the_ropes_during_a_count_out() -> void:
+	var b := m.wrestlers[1]
+	b.global_position = Vector3(Ring.canvas_half() + 1.0, 0.02, 0.5)
+	b.outside = true
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	m.referee.watch_outside(b)
+	var last := Vector3.INF
+	var still := 0
+	for i in 600:
+		still = still + 1 if m.referee.global_position.is_equal_approx(last) else 0
+		last = m.referee.global_position
+		if still >= 20:
+			break
+		await wait_physics_frames(1)
+	assert_gte(still, 20, "the referee reached the ropes")
+	assert_eq(m.referee.mode, Referee.Mode.WATCH_OUTSIDE)
+	assert_eq(m.referee._anim, "idle", "and stands there, not walking on the spot")
+
+
+func _pad_b() -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.device = 0
+	ev.button_index = JOY_BUTTON_B
+	ev.pressed = true
+	return ev
+
+
+func test_the_button_that_closes_the_pause_menu_is_not_a_move() -> void:
+	# pad B backs out of menus and is also "run"
+	var w := m.wrestlers[0]
+	w.controller = PlayerController.new(0)
+	m._toggle_pause()
+	assert_true(get_tree().paused)
+	Input.action_press("p1_run")
+	m._unhandled_input(_pad_b())
+	assert_false(get_tree().paused, "B closes the pause menu")
+	for i in 20:
+		await wait_physics_frames(1)
+		assert_ne(w.state, Wrestler.State.RUN, "and the wrestler does not sprint off")
+	# let go and press again: now it is the run button
+	Input.action_release("p1_run")
+	await wait_physics_frames(2)
+	Input.action_press("p1_run")
+	await wait_physics_frames(3)
+	assert_eq(w.state, Wrestler.State.RUN)
+	Input.action_release("p1_run")
+
+
+func test_cpu_drops_the_chair_when_the_opponent_is_down() -> void:
+	var w := m.wrestlers[0]
+	var t := m.wrestlers[1]
+	var cpu := CpuController.new(1)
+	t.infinite_health = false
+	t.health = 0.0
+	t._go_down(30.0)
+	w.held_item = m.chairs[0]
+	cpu._think = 0.5        # still thinking about its last decision when it gets here
+	var asked := false
+	for i in 120:           # two seconds of decisions
+		cpu.update(w, 1.0 / 60.0)
+		asked = asked or cpu.grapple
+	w.held_item = null
+	assert_true(asked, "it lets go of the chair to get on with the ground game")

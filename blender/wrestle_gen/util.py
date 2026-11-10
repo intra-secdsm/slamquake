@@ -52,12 +52,23 @@ def export_glb(path, objects, animations=False):
         export_def_bones=False,
         export_leaf_bone=False,
     )
-    if path.exists() and glb_equivalent(path, tmp):
+    if path.exists() and _unchanged(path, tmp):
         tmp.unlink()
         print(f"unchanged {path.relative_to(ROOT)}")
     else:
         tmp.replace(path)
         print(f"exported {path.relative_to(ROOT)}")
+
+
+def _unchanged(old, new):
+    """glb_equivalent, for an existing file that may not be a GLB at all (a Git LFS pointer in
+    a checkout without LFS, a truncated file): such a file is simply replaced."""
+    import struct
+    try:
+        return glb_equivalent(old, new)
+    except (ValueError, KeyError, IndexError, struct.error) as err:
+        print(f"replacing {old.relative_to(ROOT)}: it is not a readable GLB ({type(err).__name__})")
+        return False
 
 
 def _read_glb(path):

@@ -55,14 +55,26 @@ func apply() -> void:
 	_bus("SFX", sfx_volume)
 	_bus("Crowd", crowd_volume)
 	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen
-			else DisplayServer.WINDOW_MODE_WINDOWED)
+		var now := DisplayServer.window_get_mode()
+		var mode := window_mode_for(now, fullscreen)
+		if mode != now:
+			DisplayServer.window_set_mode(mode)
 		# low quality: no MSAA, and the 3D picture drawn at 3/4 size and upscaled (FSR)
 		var root := get_tree().root
 		root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
 		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else Viewport.SCALING_3D_MODE_FSR
 		root.scaling_3d_scale = 1.0 if high_quality else 0.75
 	changed.emit()
+
+
+## The window mode the fullscreen option asks for, given the mode the window is in. Only
+## going into or out of fullscreen changes it: a window the player maximized stays maximized
+## when some other option is changed (apply() runs on every change).
+static func window_mode_for(now: DisplayServer.WindowMode, want_fullscreen: bool) -> DisplayServer.WindowMode:
+	var is_fullscreen := now in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if want_fullscreen:
+		return now if is_fullscreen else DisplayServer.WINDOW_MODE_FULLSCREEN
+	return DisplayServer.WINDOW_MODE_WINDOWED if is_fullscreen else now
 
 
 func _keys() -> Array[String]:

@@ -12,6 +12,14 @@ func before_each() -> void:
 	]
 
 
+## Whatever a test pressed or paused is let go again, even if it failed part-way.
+func after_each() -> void:
+	for a in ["p1_run", "p1_grapple"]:
+		Input.action_release(a)
+	get_tree().paused = false
+	Settings.entrances = false
+
+
 func _start_match() -> void:
 	m = load("res://match/match.tscn").instantiate()
 	add_child_autofree(m)
@@ -113,3 +121,85 @@ func test_replay_records_and_restores() -> void:
 	await wait_for_signal(m.replay.done, 5.0)
 	assert_almost_eq(w.global_position.x, end_pos.x, 0.01, "back to the present")
 	assert_true(w.is_physics_processing())
+
+
+func test_a_crowd_pop_keeps_its_burst_of_camera_flashes() -> void:
+	await _start_match()
+	var crowd := m.arena.crowd
+	m.arena.heat = 0.3
+	m.excite(0.1, 1.0)
+	assert_eq(crowd._flashes[0].amount_ratio, 1.0)
+	await wait_process_frames(3)     # the match sets the crowd's excitement every frame
+	assert_gt(crowd._flash, 0.0, "the pop is still going")
+	assert_eq(crowd._flashes[0].amount_ratio, 1.0, "and so are the flashes")
+	crowd._flash = 0.01
+	await wait_process_frames(3)
+	assert_lt(crowd._flashes[0].amount_ratio, 1.0, "back to the usual level once it is over")
+
+
+class Taunter:
+	extends WrestlerController
+	func update(_w: Wrestler, _d: float) -> void:
+		clear_one_shots()
+		taunt = true
+
+
+func test_the_button_that_skips_an_entrance_is_not_a_move_at_the_bell() -> void:
+	GameState.match_entrants[0]["control"] = "human"
+	Settings.entrances = true
+	await _start_match()
+	Settings.entrances = false
+	var w := m.wrestlers[0]
+	await wait_seconds(0.8)
+	assert_true(m.intro)
+	Input.action_press("p1_grapple")
+	for i in 40:
+		await wait_physics_frames(1)
+		if not m.intro:
+			assert_false(w.state in [Wrestler.State.GRAB_WHIFF, Wrestler.State.TIEUP, Wrestler.State.STRIKE],
+				"no grab at the bell")
+	assert_false(m.intro, "the entrance was skipped")
+	Input.action_release("p1_grapple")
+
+
+func test_closing_the_pause_menu_does_not_skip_the_entrance() -> void:
+	Settings.entrances = true
+	await _start_match()
+	Settings.entrances = false
+	var ent: Entrance = m.find_children("*", "Entrance", false, false)[0]
+	await wait_seconds(0.8)
+	m._toggle_pause()
+	await wait_process_frames(3)
+	var b := InputEventJoypadButton.new()
+	b.device = 0
+	b.button_index = JOY_BUTTON_B
+	b.pressed = true
+	Input.action_press("p1_run")       # pad B: backs out of the menu, and is a wrestling button
+	m._unhandled_input(b)
+	assert_false(get_tree().paused)
+	await wait_process_frames(5)
+	assert_false(ent._skipped, "the entrance carries on")
+	assert_true(m.intro)
+	Input.action_release("p1_run")
+	ent._skipped = true
+	await wait_seconds(0.3)
+
+
+func test_nobody_fights_or_taunts_before_the_bell() -> void:
+	Settings.entrances = true
+	await _start_match()
+	Settings.entrances = false
+	for w in m.wrestlers:
+		w.controller = Taunter.new()       # the CPU's occasional taunt, every chance it gets
+	var taunted := false
+	for i in 6000:
+		if not m.intro:
+			break
+		for w in m.wrestlers:
+			taunted = taunted or w.state == Wrestler.State.TAUNT
+		await wait_physics_frames(1)
+	assert_false(m.intro, "the entrances ran to the bell")
+	assert_false(taunted, "nobody is in control of a wrestler during the entrances")
+	for w in m.wrestlers:
+		assert_eq(w.momentum, 0.0, "%s starts the match with no momentum" % w.display_name)
+		assert_false(Ring.is_outside(w.global_position))

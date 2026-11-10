@@ -54,6 +54,9 @@ var story := ""                     # this month's Stories template
 var defences := 0                   # successful World title defences, this reign
 var reigns := {"world": 0, "tag": 0}
 var history: Array = []             # one line per show: [event, text]
+## Progress in memory that the save file doesn't hold: the last save() failed. Not saved
+## itself, and it travels with the career, so every screen that shows the career knows.
+var unsaved := false
 
 
 # ---------------------------------------------------------------- start, save, load
@@ -92,6 +95,7 @@ static func start(you_id: String, level: int, seed_value: int = 0) -> Career:
 
 
 static func has_save() -> bool:
+	SaveFile.recover(path)
 	return FileAccess.file_exists(path)
 
 
@@ -112,22 +116,34 @@ static func load_saved() -> Career:
 	for dict in [c.points, c.wins, c.losses, c.reigns]:
 		for id in dict:
 			dict[id] = int(dict[id])
+	c._restore_unlocks()
 	return c
 
 
+## Everyone in a career was unlocked when it began. If the unlocks file has lost one of its
+## hidden wrestlers since (it couldn't be written, or was deleted), the career is the proof:
+## unlock them again. Otherwise they could not be found for the cards they are booked on,
+## and a career played as one of them could not go on.
+func _restore_unlocks() -> void:
+	for e in Roster.hidden():
+		var id: String = e["id"]
+		if (id == you or id in roster) and not Unlocks.has(id):
+			Unlocks.unlock(id)
+
+
 static func erase_save() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	SaveFile.erase(path)
 
 
 func save() -> bool:
 	var d := {"version": VERSION}
 	for key in _saved_keys():
 		d[key] = get(key)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		push_warning("Career: can't write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
+	unsaved = not SaveFile.write(path, JSON.stringify(d, "\t"), "Career")
+	if unsaved:
 		return false
-	f.store_string(JSON.stringify(d, "\t"))
+	if Unlocks.pending():
+		Unlocks.save()      # an unlock that couldn't be written when it was earned
 	return true
 
 
@@ -347,6 +363,15 @@ func record(result: String) -> Dictionary:
 				report["beats"].append(_beat(_story_lines("win" if won else "loss")))
 	if is_ppv() and won:
 		_unlock("pyro_champion", report)
+	# the title unlocks go to whoever holds the belt, checked every week and not only on the
+	# night it was won: one that was lost (it couldn't be written, or the file went missing)
+	# is earned again
+	if champion == you:
+		_unlock("mister_midnight", report)
+		if defences >= DEFENCES_FOR_HALL_OF_FAME:
+			_unlock("hall_of_fame", report)
+	if you in tag_champs:
+		_unlock("roxy_ravage", report)
 	report["results"] = _simulate(rng, us + opp)
 	history.append([event_name(), report["headline"]])
 	week += 1

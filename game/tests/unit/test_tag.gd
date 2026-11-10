@@ -284,3 +284,72 @@ func test_count_out_during_team_one_tag_records_a_loss() -> void:
 	m._show_end_menu()
 	var title: Label = m._end_menu.get_child(0).get_child(0)
 	assert_eq(title.text, "THUNDER MACK & BRUNO KESSLER WIN")
+
+
+func test_a_partner_caught_mid_climb_by_a_skipped_entrance_can_still_be_tagged_in() -> void:
+	a2.global_position = Vector3(a2.apron_spot.x, 0.0, a2.apron_spot.z + signf(a2.apron_spot.z) * 0.8)
+	a2.climb_to_apron()
+	await wait_physics_frames(10)
+	assert_eq(a2.state, S.ENTER_RING, "climbing up to the apron")
+	# what a skipped entrance does to everyone (Entrance._place_everyone)
+	a2.global_position = a2.apron_spot
+	a2._enter(S.APRON)
+	a2.outside = false
+	await wait_physics_frames(2)
+	_put(a1, a1.entry_spot(), Vector3.FORWARD)
+	assert_true(a1._try_tag(), "tagged")
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.IDLE, 120), "the fresh man steps in and stays in")
+	assert_true(a2.legal)
+	assert_false(a2.on_apron())
+
+
+func test_a_partner_stepping_in_at_the_final_bell_stops_there() -> void:
+	var inward := Vector3(0, 0, -signf(a2.apron_spot.z))
+	a2.enter_from_apron()
+	(a2.controller as Scripted).hold_move = inward     # pushing in to make the save
+	await wait_physics_frames(5)
+	assert_eq(a2.state, S.APRON_ENTER)
+	m._finish(b1, a1)
+	assert_eq(a2.controller.move, Vector3.ZERO, "nothing stays held after the bell")
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.DOWN, 120), "the beaten team's man goes down")
+	var spot := a2.global_position
+	await wait_physics_frames(120)
+	assert_lt(a2.global_position.distance_to(spot), 0.3, "and stays where he stepped in")
+	assert_false(Ring.is_outside(a2.global_position))
+
+
+func test_a_winner_stepping_in_at_the_final_bell_celebrates() -> void:
+	a2.enter_from_apron()
+	await wait_physics_frames(5)
+	m._finish(a1, b1)
+	assert_eq(a2.state, S.APRON_ENTER, "finishes the step first")
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.CELEBRATE, 120))
+
+
+func test_ringside_double_team_stands_clear_of_the_apron_on_both_sides() -> void:
+	# a tie-up at ringside facing along the apron: the throwers straddle it across the apron,
+	# so the one nearer the ring must be moved out from under its edge, on either side
+	for side: float in [1.0, -1.0]:
+		for w: Wrestler in [a1, a2, b1]:
+			w.partner = null
+			w._pair = {}
+			w.outside = true
+			w._enter(S.IDLE)
+		a1.global_position = Vector3(side * 3.9, 0.02, 0.0)
+		b1.global_position = Vector3(side * 3.9, 0.02, 0.6)
+		a1._face(Vector3.BACK, 0.0, true)
+		b1._face(Vector3.FORWARD, 0.0, true)
+		var anchor := a1._flat_xform()
+		b1._lock(a1, anchor, S.HELD, "tieup_d")
+		a1._lock(b1, anchor, S.TIEUP, "tieup_a")
+		a2.global_position = Vector3(side * 4.3, 0.02, 0.6)
+		await wait_physics_frames(2)
+		watch_signals(a2)
+		(a2.controller as Scripted).press = "grapple"
+		await wait_physics_frames(3)
+		assert_signal_emitted(a2, "double_team")
+		var nearest := minf(absf(a1.global_position.x), absf(a2.global_position.x))
+		assert_gt(nearest, Ring.canvas_half() + 0.3, "nearer thrower clear of the apron on the %s side" % (
+			"+x" if side > 0.0 else "-x"))
+		assert_true(await _wait_until(func() -> bool: return b1.state == S.DOWN, 300), "suplex lands")
+		await wait_physics_frames(30)

@@ -69,3 +69,22 @@ func test_an_instant_start_cancels_a_stale_fade_out() -> void:
 	assert_eq(AudioDirector.music_playing(), "theme_menu")
 	assert_almost_eq(cur.volume_db, -6.0, 0.1, "the instantly started theme stays audible")
 	assert_lte(AudioDirector._music[1 - AudioDirector._music_on].volume_db, -79.0, "the switched-from theme is silent")
+
+
+func test_a_jingle_that_has_run_out_can_be_played_again() -> void:
+	AudioDirector.play_music("", 0.0)
+	AudioDirector.play_music("victory", 0.0, false)
+	await wait_process_frames(2)
+	assert_true(AudioDirector._music[AudioDirector._music_on].playing)
+	AudioDirector._music[AudioDirector._music_on].stop()      # the 4 s jingle reaching its end
+	AudioDirector.play_music("victory", 0.0, false, AudioDirector.MENU_DB)
+	await wait_process_frames(2)
+	var player: AudioStreamPlayer = AudioDirector._music[AudioDirector._music_on]
+	assert_true(player.playing, "asked for again (the career results page): it plays again")
+	assert_eq(player.volume_db, AudioDirector.MENU_DB)
+	# while it is still playing, asking again does not restart it
+	player.seek(1.0)
+	AudioDirector.play_music("victory", 0.0, false, AudioDirector.MENU_DB)
+	await wait_process_frames(1)
+	assert_eq(AudioDirector._music[AudioDirector._music_on], player, "same player, not a restart")
+	AudioDirector.play_music("", 0.0)

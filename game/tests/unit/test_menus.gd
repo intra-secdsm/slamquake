@@ -81,3 +81,13 @@ func test_credits_show_the_engine_license_and_its_components() -> void:
 	menu._credits._unhandled_input(esc)
 	assert_false(menu._credits.visible, "Esc / B goes back")
 	assert_true(menu._options.visible)
+
+
+func test_changing_an_option_leaves_a_maximized_window_alone() -> void:
+	var D := DisplayServer
+	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_MAXIMIZED, false), D.WINDOW_MODE_MAXIMIZED)
+	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_WINDOWED, false), D.WINDOW_MODE_WINDOWED)
+	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_MAXIMIZED, true), D.WINDOW_MODE_FULLSCREEN)
+	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, true), D.WINDOW_MODE_FULLSCREEN)
+	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, true), D.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, false), D.WINDOW_MODE_WINDOWED)

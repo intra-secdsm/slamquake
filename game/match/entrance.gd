@@ -51,6 +51,7 @@ func _process(delta: float) -> void:
 	# ignore the first moment so the button that started the match doesn't also skip this
 	if not _skipped and _age > 0.6 and _any_button():
 		_skipped = true
+		InputRouter.swallow_held()      # the button that skipped this is not a move at the bell
 		AudioDirector.play_music("", 0.4)
 
 
@@ -134,7 +135,8 @@ func _side(members: Array) -> void:
 	if await _wait(1.4):
 		return
 	for w: Wrestler in members:
-		if w.state == Wrestler.State.IDLE:
+		# whoever rolled in (it ends in ENTRANCE, still ours to direct) walks to the start spot
+		if w.state in [Wrestler.State.ENTRANCE, Wrestler.State.IDLE]:
 			w._enter(Wrestler.State.ENTRANCE)
 			while not w.entrance_walk(_start_spot(w), WALK, 0.0 if get_tree().paused else get_process_delta_time()):
 				if await _wait(0.0):
@@ -190,3 +192,4 @@ func _place_everyone() -> void:
 			w._set_solid(true)
 			w._enter(Wrestler.State.IDLE)
 		w.outside = false
+		w.forget_inputs()       # anything pressed during the entrance (to skip it, say)

@@ -87,7 +87,9 @@ func _cancel_music_fade(i: int) -> void:
 ## Crossfade to a music track from assets/audio/music ("" fades out), at `volume_db`.
 ## A fade of 0 starts it at full level at once (the loading screen: a fade would stall).
 func play_music(track: String, fade: float = 1.0, loop: bool = true, volume_db: float = 0.0) -> void:
-	if track == _music_name:
+	# asking again for what is playing only changes its level; a jingle that has run out
+	# (played without a loop) is not playing any more and starts again
+	if track == _music_name and (track == "" or _music[_music_on].playing):
 		if track != "" and not is_equal_approx(_music_db, volume_db):
 			_music_db = volume_db
 			_fade_music(_music_on, volume_db, fade)

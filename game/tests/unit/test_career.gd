@@ -327,7 +327,7 @@ func test_a_failed_initial_save_is_reported_and_can_be_retried() -> void:
 	Career.path = "user://no_such_career_dir_%d/x.json" % OS.get_process_id()
 	screen._on_row_pressed(2)      # ★ START CAREER ★
 	assert_eq(screen._page, "save_failed", "the failed start is reported")
-	assert_true(screen._save_failed)
+	assert_true(screen.career.unsaved)
 	assert_not_null(screen.career, "the new career is kept in memory")
 	assert_false(Career.has_save(), "nothing was written")
 	# fix the destination and retry: the same career saves, and the file has it once
@@ -336,7 +336,7 @@ func test_a_failed_initial_save_is_reported_and_can_be_retried() -> void:
 	if screen._page == "story":
 		screen._end_story()
 	assert_eq(screen._page, "hub")
-	assert_false(screen._save_failed)
+	assert_false(screen.career.unsaved)
 	var back := Career.load_saved()
 	assert_not_null(back)
 	assert_eq(back.week, 0)
@@ -354,7 +354,7 @@ func test_a_failed_post_match_save_is_retried_without_double_recording() -> void
 	add_child_autofree(screen)
 	await wait_frames(2)
 	assert_eq(screen._page, "results")
-	assert_true(screen._save_failed, "the results screen knows the save failed")
+	assert_true(screen.career.unsaved, "the results screen knows the save failed")
 	assert_true("COULDN'T BE SAVED" in screen._body.text)
 	assert_eq(c.week, 1, "memory advanced to the next week")
 	Career.path = good
@@ -363,11 +363,11 @@ func test_a_failed_post_match_save_is_retried_without_double_recording() -> void
 	if screen._page == "story":
 		screen._end_story()
 	assert_eq(screen._page, "hub")
-	assert_true(screen._save_failed, "the hub still shows the pending failure")
+	assert_true(screen.career.unsaved, "the hub still shows the pending failure")
 	# retry from the hub: the file catches up, with the result recorded exactly once
 	screen._on_row_pressed(1)      # Retry save
 	assert_eq(screen._page, "hub")
-	assert_false(screen._save_failed)
+	assert_false(screen.career.unsaved)
 	var back := Career.load_saved()
 	assert_eq(back.week, 1)
 	assert_eq(back.history.size(), 1, "the result was recorded exactly once")
@@ -421,3 +421,126 @@ func test_a_career_as_a_created_wrestler() -> void:
 	d.save()
 	CawStore.remove(e["id"])
 	assert_false(Career.load_saved().playable(), "the career can't go on without its wrestler")
+
+
+func test_an_unlock_that_cannot_be_written_is_kept_and_saved_later() -> void:
+	var good := Unlocks.path
+	Unlocks.path = "user://no_such_unlock_dir_%d/unlocks.json" % OS.get_process_id()
+	Unlocks.reload()
+	assert_true(Unlocks.unlock("pyro_champion"), "earned, even though the file can't be written")
+	assert_push_warning("can't write")
+	assert_true(Unlocks.has("pyro_champion"))
+	assert_true(Unlocks.pending(), "and known to be unsaved")
+	Unlocks.path = good
+	assert_true(c.save(), "the next career save")
+	assert_false(Unlocks.pending(), "writes it")
+	Unlocks.reload()
+	assert_true(Unlocks.has("pyro_champion"), "so it is still there after a restart")
+
+
+func test_a_lost_title_unlock_is_earned_again_by_the_champion() -> void:
+	c.champion = c.you
+	c._start_month()
+	assert_false(Unlocks.has("mister_midnight"), "the unlock from the title win is gone")
+	var report := c.record("win")
+	assert_true(Unlocks.has("mister_midnight"))
+	assert_true("Hidden wrestler: Mister Midnight" in report["unlocked"])
+	assert_false("Hidden wrestler: Mister Midnight" in c.record("win")["unlocked"], "announced once")
+
+
+func test_a_failed_save_is_still_reported_after_a_trip_to_the_ring_and_back() -> void:
+	c.save()
+	var good := Career.path
+	GameState.career = c
+	GameState.career_result = "win"
+	Career.path = "user://no_such_career_dir_%d/x.json" % OS.get_process_id()
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_frames(2)
+	assert_push_warning("can't write")
+	assert_true(c.unsaved)
+	# TO THE RING, pause, Back to Career: a fresh career screen, with no result to record
+	screen.free()
+	GameState.career_result = ""
+	var again: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(again)
+	await wait_frames(2)
+	if again._page == "story":
+		again._end_story()
+	assert_eq(again._page, "hub")
+	assert_true("THE LAST SAVE FAILED" in again._body.text, "the hub still says so")
+	var retry := _find_row(again, "Retry save")
+	assert_gt(retry, -1, "and still offers the retry")
+	Career.path = good
+	again._on_row_pressed(retry)
+	assert_false(c.unsaved)
+	assert_eq(_find_row(again, "Retry save"), -1)
+	assert_eq(Career.load_saved().week, 1)
+
+
+func test_a_failed_write_leaves_the_existing_save_untouched() -> void:
+	c.save()
+	var before := FileAccess.get_file_as_string(Career.path)
+	assert_true(before.length() > 100)
+	# the new text can't be written (its temporary file can't be created: a folder is in the way)
+	var tmp := ProjectSettings.globalize_path(Career.path + ".tmp")
+	DirAccess.make_dir_absolute(tmp)
+	c.week += 1
+	assert_false(c.save(), "the save reports the failure")
+	assert_push_warning("can't write")
+	assert_true(c.unsaved)
+	assert_eq(FileAccess.get_file_as_string(Career.path), before, "and the old file is whole")
+	DirAccess.remove_absolute(tmp)
+	assert_true(c.save())
+	assert_eq(Career.load_saved().week, c.week)
+	assert_false(FileAccess.file_exists(Career.path + ".tmp"), "no temporary file left behind")
+
+
+func test_an_interrupted_replacement_is_finished_on_the_next_load() -> void:
+	c.save()
+	# as if the game stopped after moving the old file away, before the new one took its place
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(Career.path), ProjectSettings.globalize_path(Career.path + ".tmp"))
+	assert_true(Career.has_save())
+	assert_eq(Career.load_saved().you, c.you)
+
+
+func test_a_career_keeps_its_hidden_wrestlers_when_their_unlock_is_lost() -> void:
+	Unlocks.unlock("roxy_ravage")
+	var with := Career.start("thunder_mack", 2, 7)
+	assert_true("roxy_ravage" in with.roster, "an unlocked hidden wrestler joins the promotion")
+	with.rival = "roxy_ravage"
+	with.week = Career.WEEKS - 1        # the pay-per-view: a grudge match with the rival
+	assert_true(with.save())
+	# the unlocks file goes missing (deleted, or it never could be written)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Unlocks.path))
+	Unlocks.reload()
+	assert_false(Unlocks.has("roxy_ravage"))
+	var back := Career.load_saved()
+	assert_true(Unlocks.has("roxy_ravage"), "the career itself shows she was unlocked")
+	for id: String in back.roster:
+		assert_gt(Roster.find(id), -1, "%s can be found" % id)
+	assert_eq(back.card()["opponents"], ["roxy_ravage"])
+	assert_eq(Roster.get_entry(int(back.entrants()[1]["roster"]))["id"], "roxy_ravage", "and is the one booked")
+	# the hub lists tonight's card, her included
+	GameState.career = back
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_frames(2)
+	if screen._page == "story":
+		screen._end_story()
+	assert_eq(screen._page, "hub")
+	assert_true("Roxy Ravage" in screen._body.text)
+	assert_gt(_find_row(screen, "★  TO THE RING  ★"), -1)
+	GameState.career = null
+
+
+func test_a_career_as_a_hidden_wrestler_survives_losing_the_unlock() -> void:
+	Unlocks.unlock("mister_midnight")
+	var as_him := Career.start("mister_midnight", 2, 7)
+	assert_true(as_him.save())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Unlocks.path))
+	Unlocks.reload()
+	var back := Career.load_saved()
+	assert_true(back.playable(), "the career can still be played")
+	assert_eq(back.name_of(back.you), "Mister Midnight")
+
