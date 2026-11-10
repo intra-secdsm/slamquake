@@ -1,9 +1,12 @@
 """Vectorized signed-distance modelling and surface-nets polygonization (numpy only).
 
 Shapes are built from primitives combined with smooth unions/subtractions, then
-polygonized on a regular grid. Every primitive is tagged with a bone so skin weights
+polygonized on a regular grid (sampled sparsely, near the surface only). Every primitive is tagged with a bone so skin weights
 can be derived from the same distances.
 """
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 INF = np.float32(1e6)
@@ -30,15 +33,47 @@ def sphere(p, c, r):
     return _len(p - np.asarray(c, np.float32)) - r
 
 
-def ellipsoid(p, c, radii, axis=None):
-    """Ellipsoid centred at c. With `axis`, radii[0] lies along that direction."""
+def ellipsoid(p, c, radii, axis=None, frame=None):
+    """Ellipsoid centred at c. With `axis`, radii[0] lies along that direction; with `frame`
+    (three orthonormal rows), each radius lies along its row."""
     q = p - np.asarray(c, np.float32)
-    if axis is not None:
+    if frame is not None:
+        q = q @ np.asarray(frame, np.float32).T
+    elif axis is not None:
         q = q @ _frame(axis).T.astype(np.float32)
     r = np.asarray(radii, np.float32)
     k0 = _len(q / r)
     k1 = _len(q / (r * r))
     return k0 * (k0 - 1.0) / np.maximum(k1, 1e-9)
+
+
+def rbox(p, c, half, r, frame=None):
+    """Box with half-sizes `half` (along the rows of `frame`, if given) and edges rounded by r."""
+    q = p - np.asarray(c, np.float32)
+    if frame is not None:
+        q = q @ np.asarray(frame, np.float32).T
+    d = np.abs(q) - (np.asarray(half, np.float32) - r)
+    return _len(np.maximum(d, 0.0)) + np.minimum(d.max(1), 0.0) - r
+
+
+def slab(p, a, b, r1, r2, z0, z1, r):
+    """A flat slab between heights z0 and z1 whose outline is a tapered capsule from a (radius
+    r1) to b (radius r2) in the xy plane; edges rounded by r."""
+    flat = np.concatenate([p[:, :2], np.zeros((len(p), 1), np.float32)], 1)
+    outline = round_cone(flat, (a[0], a[1], 0.0), (b[0], b[1], 0.0), r1, r2)
+    w = np.stack([outline + r, np.abs(p[:, 2] - 0.5 * (z0 + z1)) - 0.5 * (z1 - z0) + r], 1)
+    return np.minimum(w.max(1), 0.0) + _len(np.maximum(w, 0.0)) - r
+
+
+def eye_slot(p, c, half_w, up, down, tilt=0.0, depth=0.0):
+    """An almond-shaped opening seen from the front (-y): half_w wide, its lids arching `up`
+    and `down` from the corners, turned by `tilt` radians about y. It runs forward from the
+    plane y = c.y + depth."""
+    dx, dz = p[:, 0] - c[0], p[:, 2] - c[2]
+    ct, st = np.cos(tilt), np.sin(tilt)
+    u, v = ct * dx + st * dz, ct * dz - st * dx
+    arch = 1.0 - (u / half_w) ** 2
+    return np.maximum(np.maximum(v - up * arch, -v - down * arch), p[:, 1] - c[1] - depth)
 
 
 def round_cone(p, a, b, r1, r2):
@@ -114,10 +149,21 @@ class Shape:
                 d = smax(d, di, pr.k)
         return (d, bones) if want_bones else d
 
-    def eval_chunked(self, p, chunk=400_000):
+    def eval_chunked(self, p, chunk=100_000):
+        """eval() over a large point set, in chunks spread over the CPU cores (numpy releases
+        the GIL in its array kernels). The result does not depend on the chunking."""
         out = np.empty(len(p), np.float32)
-        for i in range(0, len(p), chunk):
+        starts = range(0, len(p), chunk)
+
+        def run(i):
             out[i:i + chunk] = self.eval(p[i:i + chunk])
+
+        if len(starts) > 1:
+            with ThreadPoolExecutor(max_workers=min(16, os.cpu_count() or 1)) as pool:
+                list(pool.map(run, starts))
+        else:
+            for i in starts:
+                run(i)
         return out
 
     def gradient(self, p, h=1e-3):
@@ -147,32 +193,63 @@ _EDGES = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3),
           (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)]
 
 
-def polygonize(shape, bmin, bmax, h):
-    """Naive surface nets. Returns (verts Nx3, quads Mx4)."""
-    bmin = np.asarray(bmin, np.float32)
-    n = np.ceil((np.asarray(bmax, np.float32) - bmin) / h).astype(int) + 1
-    axes = [bmin[i] + h * np.arange(n[i], dtype=np.float32) for i in range(3)]
-    gx, gy, gz = np.meshgrid(*axes, indexing="ij")
-    pts = np.stack([gx.ravel(), gy.ravel(), gz.ravel()], 1)
-    F = shape.eval_chunked(pts).reshape(n)
-    inside = F < 0
+def polygonize(shape, bmin, bmax, h, block=4):
+    """Naive surface nets on a sparse lattice. Returns (verts Nx3, quads Mx4).
 
-    nx, ny, nz = n
-    cf = [F[i:nx - 1 + i, j:ny - 1 + j, k:nz - 1 + k] for i, j, k in _CORNERS]
-    any_in = np.zeros(cf[0].shape, bool)
-    all_in = np.ones(cf[0].shape, bool)
-    for c in cf:
+    The field is sampled on a coarse lattice (`block` cells of size h per side) first; only
+    blocks that can hold the surface are sampled at h, so a fine mesh costs time and memory in
+    proportion to its area rather than to the volume of its bounding box.
+    """
+    bmin = np.asarray(bmin, np.float64)
+    big = h * block
+    nc = np.maximum(np.ceil((np.asarray(bmax, np.float64) - bmin) / big).astype(np.int64), 1)
+
+    # coarse pass: a block can hold the surface if its corners change sign, or if one of them
+    # is closer to the surface than the furthest point of the block is from a corner (with a
+    # margin for the primitives whose distances are approximate)
+    grid = np.stack(np.meshgrid(*[np.arange(n + 1) for n in nc], indexing="ij"), -1).reshape(-1, 3)
+    coarse = shape.eval_chunked((bmin + grid * big).astype(np.float32)).reshape(nc + 1)
+    near = np.zeros(nc, bool)
+    any_in = np.zeros(nc, bool)
+    all_in = np.ones(nc, bool)
+    for i, j, k in _CORNERS:
+        c = coarse[i:nc[0] + i, j:nc[1] + j, k:nc[2] + k]
+        near |= np.abs(c) < 1.3 * big
         any_in |= c < 0
         all_in &= c < 0
-    active = any_in & ~all_in
-    cells = np.argwhere(active)
-    vmap = -np.ones(active.shape, np.int64)
-    vmap[active] = np.arange(len(cells))
+    blocks = np.argwhere(near | (any_in & ~all_in))
 
-    ci = tuple(cells.T)
-    vals = [c[ci] for c in cf]
-    acc = np.zeros((len(cells), 3), np.float32)
-    cnt = np.zeros(len(cells), np.float32)
+    # fine cells of those blocks, and the lattice nodes at their corners
+    off = np.stack(np.meshgrid(*[np.arange(block)] * 3, indexing="ij"), -1).reshape(-1, 3)
+    cells = (blocks[:, None, :] * block + off[None]).reshape(-1, 3)
+    n1, n2 = int(nc[1] * block + 2), int(nc[2] * block + 2)
+
+    def key(ijk):
+        return (ijk[:, 0] * n1 + ijk[:, 1]) * n2 + ijk[:, 2]
+
+    corner_keys = [key(cells + c) for c in _CORNERS]
+    node_keys = np.unique(np.concatenate(corner_keys))
+    nodes = np.stack([node_keys // (n1 * n2), node_keys // n2 % n1, node_keys % n2], 1)
+    F = shape.eval_chunked((bmin + nodes * h).astype(np.float32))
+    vals = [F[np.searchsorted(node_keys, ck)] for ck in corner_keys]
+    del corner_keys, nodes, F
+
+    any_in = np.zeros(len(cells), bool)
+    all_in = np.ones(len(cells), bool)
+    for v in vals:
+        any_in |= v < 0
+        all_in &= v < 0
+    active = any_in & ~all_in
+    cells = cells[active]
+    vals = [v[active] for v in vals]
+    order = np.argsort(key(cells), kind="stable")
+    cells = cells[order]
+    vals = [v[order] for v in vals]
+    cell_keys = key(cells)
+
+    # one vertex per surface cell: the mean of its edge crossings
+    acc = np.zeros((len(cells), 3), np.float64)
+    cnt = np.zeros(len(cells), np.float64)
     for a, b in _EDGES:
         va, vb = vals[a], vals[b]
         cross = (va < 0) != (vb < 0)
@@ -180,29 +257,32 @@ def polygonize(shape, bmin, bmax, h):
         pt = _CORNERS[a] + t[:, None] * (_CORNERS[b] - _CORNERS[a])
         acc[cross] += pt[cross]
         cnt[cross] += 1
-    verts = bmin + (cells + acc / cnt[:, None]) * h
+    verts = (bmin + (cells + acc / cnt[:, None]) * h).astype(np.float32)
 
+    # one quad per lattice edge that crosses the surface, joining the four cells around it.
+    # Every such edge starts at the lowest corner of some surface cell.
     quads = []
+    missing = 0
     for axis in range(3):
         u, v = (axis + 1) % 3, (axis + 2) % 3
-        s0 = [slice(None)] * 3
-        s1 = [slice(None)] * 3
-        s0[axis], s1[axis] = slice(0, -1), slice(1, None)
-        in0 = inside[tuple(s0)]
-        crossing = in0 != inside[tuple(s1)]
-        pts_e = np.argwhere(crossing)
-        ok = ((pts_e[:, u] >= 1) & (pts_e[:, v] >= 1)
-              & (pts_e[:, u] <= n[u] - 2) & (pts_e[:, v] <= n[v] - 2))
-        pts_e = pts_e[ok]
-        flip = in0[tuple(pts_e.T)]
+        crossing = (vals[0] < 0) != (vals[(1, 2, 4)[axis]] < 0)
+        base = cells[crossing]
+        flip = vals[0][crossing] < 0
 
         def cell(du, dv):
-            c = pts_e.copy()
+            c = base.copy()
             c[:, u] -= du
             c[:, v] -= dv
-            return vmap[tuple(c.T)]
+            k = key(c)
+            idx = np.minimum(np.searchsorted(cell_keys, k), len(cell_keys) - 1)
+            return np.where(cell_keys[idx] == k, idx, -1)
 
-        q = np.stack([cell(1, 1), cell(0, 1), cell(0, 0), cell(1, 0)], 1)
+        # wound so that the faces look out of the shape
+        q = np.stack([cell(1, 0), cell(0, 0), cell(0, 1), cell(1, 1)], 1)
         q[flip] = q[flip][:, ::-1]
-        quads.append(q)
+        ok = (q >= 0).all(1)
+        missing += int((~ok).sum())
+        quads.append(q[ok])
+    if missing:
+        print(f"polygonize: {missing} faces at the edge of the sampled volume were dropped")
     return verts, np.concatenate(quads)

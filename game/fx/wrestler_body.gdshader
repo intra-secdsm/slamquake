@@ -167,7 +167,7 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 
 	// eyebrows: two arched strokes above the eye sockets
-	float arch = 1.826 + mix(0.010, 0.013, feminine) * sin(clamp((ax - 0.012) / 0.045, 0.0, 1.0) * 3.14159);
+	float arch = 1.8195 + mix(0.009, 0.012, feminine) * sin(clamp((ax - 0.012) / 0.045, 0.0, 1.0) * 3.14159);
 	float brow = head * step(p.y, -0.07) * band(ax, 0.012, 0.056, max(0.002, 0.5 * px))
 		* band(z, arch - mix(0.006, 0.0025, feminine), arch + mix(0.004, 0.003, feminine), max(0.0015, 0.5 * px));
 	col = mix(col, brow_color, brow);
@@ -181,9 +181,10 @@ void fragment() {
 		// tinted lips and dark lash lines along the upper lids, flicked at the outer corners
 		float lips = fill(ellipse(vec2(p.x, z - mz + 0.0012), vec2(0.0225, 0.0062)), px);
 		col = mix(col, skin_color * vec3(0.72, 0.36, 0.38), mouth * lips * 0.8 * feminine);
-		float le = (ax - 0.033) / 0.017;
-		float lash = stroke(z - 1.7908 - 0.0045 * (1.0 - le * le) - 0.006 * smoothstep(0.6, 1.25, le) * le,
-			0.0007 + 0.0006 * smoothstep(0.0, 1.0, le), px);
+		// along the upper lid, which on a feminine face opens wider and tilts up at the outer corner
+		float le = (ax - 0.032) / 0.0145;
+		float lash = stroke(z - 1.7906 - 0.009 * (1.0 - le * le) - 0.16 * (ax - 0.032) - 0.004 * smoothstep(0.6, 1.25, le) * le,
+			0.0011 + 0.0007 * smoothstep(0.0, 1.0, le), px);
 		col = mix(col, brow_color * 0.5, head * step(p.y, -0.07) * lash * step(abs(le), 1.3) * feminine);
 	}
 

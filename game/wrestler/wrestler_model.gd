@@ -79,6 +79,16 @@ func apply_look() -> void:
 	_set_blend("gut", l.gut)
 	_set_blend("kneepads", 1.0 if l.kneepads else 0.0)
 	_set_blend("fem", l.feminine)
+	_set_blend("barefoot", 0.0 if l.boots else 1.0)
+	# the face, and the facial hair that has to stay on it
+	for shape in WrestlerLook.FACE_SHAPES:
+		var amount := float(l.get(shape))
+		_set_blend(shape, amount)
+		for style in _facial:
+			var mi: MeshInstance3D = _facial[style]
+			var idx := mi.find_blend_shape_by_name(shape)
+			if idx >= 0:
+				mi.set_blend_shape_value(idx, amount)
 	for style in _hair:
 		_hair[style].visible = style == l.hair_style
 	# a full mask covers the face, beard and all

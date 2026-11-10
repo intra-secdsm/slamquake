@@ -7,7 +7,7 @@ extends Control
 
 signal closed
 
-const TABS := ["PROFILE", "BODY", "HEAD", "ATTIRE", "MOVES", "STATS"]
+const TABS := ["PROFILE", "BODY", "FACE", "HEAD", "ATTIRE", "MOVES", "STATS"]
 const NEON := ["ff2bd6", "00e5ff", "ffd400", "3dff6e", "4d7cff", "ff8a1f", "b44dff", "ff3b4e", "f4f4f4", "16161c",
 	"c0c8d8", "d4a017", "1fb5ff", "0d5e2c", "2a4fd6", "7a1020", "2a0f4a", "ff9ec8", "8a5a2b", "5a5f6a"]
 const SKIN := ["f2d0b8", "e6b896", "d9a07a", "c68a62", "b0764f", "966040", "7a4a30", "5c3622", "45281a"]
@@ -183,7 +183,7 @@ func _set_tab(t: int) -> void:
 	_tabs.text = "LB ◀  " + "  ".join(parts) + "  ▶ RB"
 	_hint.text = "↑↓ select   ←→ change   A: press   LB/RB (Q/E): tab   B: exit"
 	_info.text = ""
-	stage.preview(_look, "head" if TABS[_tab] == "HEAD" else "full")
+	stage.preview(_look, "head" if TABS[_tab] in ["HEAD", "FACE"] else "full")
 	stage.preview_move("")
 	if TABS[_tab] == "PROFILE":
 		AudioDirector.play_music(_entry["theme"], 0.5, true, AudioDirector.MENU_DB)
@@ -191,6 +191,7 @@ func _set_tab(t: int) -> void:
 	match TABS[_tab]:
 		"PROFILE": defs = _profile_rows()
 		"BODY": defs = _body_rows()
+		"FACE": defs = _face_rows()
 		"HEAD": defs = _head_rows()
 		"ATTIRE": defs = _attire_rows()
 		"MOVES": defs = _move_rows()
@@ -253,13 +254,13 @@ func _changed() -> void:
 	_update_view()
 
 
-## Frame the preview for the focused row (row i, or the focused one): the head tab is a
-## close-up, the colour / pyro / titantron rows show the entrance stage, the rest the ring.
+## Frame the preview for the focused row (row i, or the focused one): the head and face tabs are
+## close-ups, the colour / pyro / titantron rows show the entrance stage, the rest the ring.
 func _update_view(i: int = -1) -> void:
 	if i < 0:
 		i = _rows.find(get_viewport().gui_get_focus_owner())
 	var view := "full"
-	if TABS[_tab] == "HEAD":
+	if TABS[_tab] in ["HEAD", "FACE"]:
 		view = "head"
 	elif i >= 0 and i < _defs.size() and _defs[i].get("view", "") == "stage":
 		view = "stage"
@@ -317,6 +318,19 @@ func _body_rows() -> Array[Dictionary]:
 		_look_float("Muscle", "muscle", 0.0, 1.0, 0.1),
 		_look_float("Gut", "gut", 0.0, 1.0, 0.1),
 		_look_color("Skin tone", "skin_color", SKIN),
+	]
+
+
+## The shape of the face: each bar runs from one extreme through the average face to the other.
+func _face_rows() -> Array[Dictionary]:
+	return [
+		_with_help(_look_float("Jaw", "face_jaw", -1.0, 1.0, 0.25), "Narrow and tapered ... wide and square."),
+		_with_help(_look_float("Chin", "face_chin", -1.0, 1.0, 0.25), "Short ... long and jutting."),
+		_with_help(_look_float("Nose", "face_nose", -1.0, 1.0, 0.25), "Small ... big and broad."),
+		_with_help(_look_float("Brow", "face_brow", -1.0, 1.0, 0.25), "Smooth ... a heavy ridge over deep-set eyes."),
+		_with_help(_look_float("Cheeks", "face_cheeks", -1.0, 1.0, 0.25), "Gaunt ... full."),
+		_with_help(_look_float("Eyes", "face_eyes", -1.0, 1.0, 0.25), "Narrow ... wide open."),
+		_with_help(_look_float("Lips", "face_lips", -1.0, 1.0, 0.25), "Thin ... full."),
 	]
 
 

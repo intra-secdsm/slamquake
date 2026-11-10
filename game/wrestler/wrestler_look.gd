@@ -10,6 +10,15 @@ extends Resource
 @export_range(0.0, 1.0) var feminine: float = 0.0       ## body type: 0 masculine .. 1 feminine
 @export var skin_color: Color = Color(0.80, 0.56, 0.42)
 
+@export_group("Face")   ## each -1 .. +1 around the average face
+@export_range(-1.0, 1.0) var face_jaw: float = 0.0      ## narrow and tapered .. wide and square
+@export_range(-1.0, 1.0) var face_chin: float = 0.0     ## short .. long and jutting
+@export_range(-1.0, 1.0) var face_nose: float = 0.0     ## small .. big and broad
+@export_range(-1.0, 1.0) var face_brow: float = 0.0     ## smooth .. heavy ridge, deep-set eyes
+@export_range(-1.0, 1.0) var face_cheeks: float = 0.0   ## gaunt .. full
+@export_range(-1.0, 1.0) var face_eyes: float = 0.0     ## narrow .. wide open
+@export_range(-1.0, 1.0) var face_lips: float = 0.0     ## thin .. full
+
 @export_group("Head")
 @export_enum("bald", "mullet", "mohawk", "flattop", "long", "ponytail", "spiky", "buzz", "afro", "slick")
 var hair_style: String = "mullet"
@@ -89,6 +98,11 @@ func choices(property: String) -> PackedStringArray:
 		if p["name"] == property and p["hint"] == PROPERTY_HINT_ENUM:
 			return String(p["hint_string"]).split(",")
 	return PackedStringArray()
+
+
+## The face shape properties, which are also the names of the model's face blend shapes.
+const FACE_SHAPES: Array[String] = ["face_jaw", "face_chin", "face_nose", "face_brow", "face_cheeks", "face_eyes",
+	"face_lips"]
 
 
 func _exported() -> Array[String]:

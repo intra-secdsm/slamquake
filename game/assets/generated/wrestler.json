@@ -2788,7 +2788,15 @@
     "muscle",
     "gut",
     "kneepads",
-    "fem"
+    "fem",
+    "barefoot",
+    "face_jaw",
+    "face_chin",
+    "face_nose",
+    "face_brow",
+    "face_cheeks",
+    "face_eyes",
+    "face_lips"
   ],
   "facial_hair": [
     "moustache",
