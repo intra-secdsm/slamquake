@@ -73,7 +73,11 @@ func _input(event: InputEvent) -> void:
 			and event.keycode not in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
 		_type(char(event.unicode))
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_BACKSPACE:
-		if _cursor > 0:
+		if _text.length() >= max_length and _cursor == max_length - 1:
+			# a full field has no cell after its last letter, so the cursor rests on that
+			# letter: it is the one to take off
+			_text = _text.erase(_cursor, 1)
+		elif _cursor > 0:
 			_text = _text.erase(_cursor - 1, 1)
 			_cursor -= 1
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_DELETE:

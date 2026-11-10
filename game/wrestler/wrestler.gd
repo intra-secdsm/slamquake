@@ -1994,8 +1994,9 @@ func _try_double_team(target: Wrestler) -> bool:
 			main = 2 if main == 0 else 0
 			s = 1.0
 		var rb := Ring.canvas_half() + 0.35
-		var near := anchor.origin[main] - absf(anchor.basis.x[main]) * 0.36
-		if near * s < rb:
+		# distance from the ring's centre line of the thrower standing nearer to it
+		var near := absf(anchor.origin[main]) - absf(anchor.basis.x[main]) * 0.36
+		if near < rb:
 			anchor.origin[main] += (rb - near) * s
 		anchor.origin.y = 0.0
 	else:

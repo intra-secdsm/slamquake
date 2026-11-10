@@ -7,6 +7,7 @@ extends Node3D
 ## Career story scenes use promo(): the cast face each other mid-ring, the camera on the speaker.
 
 var _models: Array[WrestlerModel] = []
+var _lineup := 0      # how many of them the current lineup uses; the rest stay hidden
 var _cam: Camera3D
 var _t := 0.0
 var arena: Arena
@@ -41,6 +42,7 @@ func _ready() -> void:
 ## each (WrestlerModel.set_belt), if given.
 func show_lineup(looks: Array, belts: Array = []) -> void:
 	end_preview()
+	_lineup = looks.size()
 	var y := Ring.canvas_height()
 	while _models.size() < looks.size():
 		var m := WrestlerModel.new()
@@ -152,8 +154,9 @@ func end_preview() -> void:
 	_focus = ""
 	if _pivot:
 		_pivot.visible = false
-	for m in _models:
-		m.visible = true
+	# back to the lineup as it was: models left over from a bigger lineup stay hidden
+	for i in _models.size():
+		_models[i].visible = i < _lineup
 
 
 func _start_move() -> void:

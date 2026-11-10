@@ -113,3 +113,17 @@ func test_replay_records_and_restores() -> void:
 	await wait_for_signal(m.replay.done, 5.0)
 	assert_almost_eq(w.global_position.x, end_pos.x, 0.01, "back to the present")
 	assert_true(w.is_physics_processing())
+
+
+func test_a_crowd_pop_keeps_its_burst_of_camera_flashes() -> void:
+	await _start_match()
+	var crowd := m.arena.crowd
+	m.arena.heat = 0.3
+	m.excite(0.1, 1.0)
+	assert_eq(crowd._flashes[0].amount_ratio, 1.0)
+	await wait_process_frames(3)     # the match sets the crowd's excitement every frame
+	assert_gt(crowd._flash, 0.0, "the pop is still going")
+	assert_eq(crowd._flashes[0].amount_ratio, 1.0, "and so are the flashes")
+	crowd._flash = 0.01
+	await wait_process_frames(3)
+	assert_lt(crowd._flashes[0].amount_ratio, 1.0, "back to the usual level once it is over")

@@ -16,8 +16,7 @@ var excitement := 0.3:
 		if _fans:
 			_fan_mat.set_shader_parameter("excitement", excitement)
 			_sign_mat.set_shader_parameter("excitement", excitement)
-			for f in _flashes:
-				f.amount_ratio = 0.08 + 0.92 * excitement * excitement
+			_update_flashes()
 var fan_count := 0
 
 var _fans: MultiMeshInstance3D
@@ -79,8 +78,14 @@ func _ready() -> void:
 ## A burst of camera flashes and a brightening of the crowd (finishers, near falls).
 func pop(amount: float = 1.0) -> void:
 	_flash = maxf(_flash, amount)
+	_update_flashes()
+
+
+## Camera flashes follow the excitement, and all go off together for as long as a pop lasts
+## (the match sets the excitement every frame, which must not cut the burst short).
+func _update_flashes() -> void:
 	for f in _flashes:
-		f.amount_ratio = 1.0
+		f.amount_ratio = 1.0 if _flash > 0.0 else 0.08 + 0.92 * excitement * excitement
 
 
 func _process(delta: float) -> void:

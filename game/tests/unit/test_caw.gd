@@ -223,3 +223,36 @@ func test_pyro_and_titantron_rows_show_the_stage() -> void:
 	ed._rows[_row("Theme")].grab_focus()
 	assert_eq(stage.focus(), "full")
 	assert_eq(stage._pyro, "")
+
+
+func test_backspace_on_a_full_name_takes_off_the_last_letter() -> void:
+	var n: NameEntry = ed._names
+	n.open("NAME", "", 6)
+	for c in "ABCDEF":
+		n._type(c)
+	assert_eq(n._text, "ABCDEF")
+	var back := InputEventKey.new()
+	back.pressed = true
+	back.keycode = KEY_BACKSPACE
+	n._input(back)
+	assert_eq(n._text, "ABCDE", "the last letter, not the one before it")
+	n._input(back)
+	assert_eq(n._text, "ABCD")
+	n._type("X")
+	assert_eq(n._text, "ABCDX", "typing carries on at the end")
+	# in the middle of a name it still deletes the letter before the cursor
+	n.open("NAME", "ABCDEF", 6)
+	n._cursor = 3
+	n._input(back)
+	assert_eq(n._text, "ABDEF")
+	n.visible = false
+
+
+func test_leaving_a_preview_keeps_a_smaller_lineup_small() -> void:
+	var l := WrestlerLook.new()
+	stage.show_lineup([l, l, l, l])
+	stage.show_lineup([l, l])
+	stage.preview(l)
+	stage.end_preview()
+	var shown := stage._models.filter(func(m: WrestlerModel) -> bool: return m.visible).size()
+	assert_eq(shown, 2, "the two extra models from the tag lineup stay hidden")
