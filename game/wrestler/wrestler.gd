@@ -84,6 +84,7 @@ var illegal_time := 0.0
 var forced_return := false       ## the referee is sending this illegal partner back to the apron
 var _helper: Wrestler            # teammate joining in on a double-team move
 var _to_apron := false           # climbing up from the floor to wait on the apron (ENTER_RING only)
+var _to_director := false        # rolling in during an entrance: the director takes over again after
 var _won := false                # how the match ended for us (once match_over)
 var ring: Ring
 var model: WrestlerModel
@@ -403,6 +404,14 @@ func _buffer_inputs(delta: float) -> void:
 		_buffered = ""
 
 
+## Drop whatever was pressed and is waiting to be acted on.
+func forget_inputs() -> void:
+	_buffered = ""
+	_buffer_time = 0.0
+	_press_t = -99.0
+	_press_prev = -99.0
+
+
 func _take_buffered() -> String:
 	var b := _buffered
 	_buffered = ""
@@ -415,6 +424,7 @@ func _enter(s: State, blend: float = -1.0) -> void:
 	if held_item and s not in ITEM_OK:
 		drop_item(facing() * 1.5 + Vector3.UP * 2.0)
 	_to_apron = false     # put somewhere else mid-climb (a skipped entrance): the climb is over
+	_to_director = false
 	state = s
 	state_time = 0.0
 	invulnerable = s == State.GETUP
@@ -1625,6 +1635,7 @@ func _start_root_anim(s: State, anim_name: String) -> void:
 	_root_impact_done = false
 	_edge_time = 0.0
 	_to_apron = false
+	_to_director = false
 	state = s
 	state_time = 0.0
 	invulnerable = false
@@ -1652,6 +1663,10 @@ func _st_root_anim(_delta: float) -> void:
 		State.CLIMB: _enter(State.PERCH, 0.0)
 		State.APRON_EXIT: _enter(State.APRON, 0.0)
 		State.ENTER_RING when _to_apron: _enter(State.APRON, 0.0)
+		State.ENTER_RING when _to_director:
+			# still the entrance: no fighting (or taunting for momentum) before the bell
+			_enter(State.ENTRANCE, 0.0)
+			entrance_pose("idle")
 		_:
 			_enter(State.IDLE, 0.0)
 			if match_over:
@@ -2042,6 +2057,7 @@ func climb_to_apron() -> void:
 ## From the floor beside the ring, roll in under the bottom rope.
 func roll_in() -> void:
 	_start_root_anim(State.ENTER_RING, "enter_ring")
+	_to_director = true
 
 
 ## Scripted walking during entrances (the director moves us; we just animate).

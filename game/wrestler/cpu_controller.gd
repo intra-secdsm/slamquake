@@ -200,9 +200,13 @@ func _environment(w: Wrestler, target: Wrestler, dist: float, dir: Vector3, delt
 
 	if w.held_item:
 		if target.is_down() or (target.state == Wrestler.State.KNOCKDOWN):
-			# can't swing at someone lying down: ditch it and get on with the ground game
-			grapple = _think <= 0.0
-			_think = profile["reaction"]
+			# can't swing at someone lying down: ditch it and get on with the ground game.
+			# The timer only restarts when it fires; restarting it every frame meant a timer
+			# that was still running here never ran out, and the chair was never dropped.
+			move = Vector3.ZERO
+			if _think <= 0.0:
+				grapple = true
+				_think = profile["reaction"]
 			return true
 		if target.outside != w.outside:
 			move = _toward_ring(w) if w.outside else _toward_floor(w, target)

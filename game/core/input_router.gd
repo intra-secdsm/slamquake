@@ -24,6 +24,12 @@ const KEYS := [
 ]
 
 const ACTIONS := ["up", "down", "left", "right", "punch", "kick", "grapple", "run", "block", "taunt", "pause"]
+## The wrestling buttons (everything but movement and pause).
+const BUTTONS := ["punch", "kick", "grapple", "run", "block", "taunt"]
+
+# buttons that were down when a menu closed or an entrance was skipped: not the wrestler's
+# business until they are let go (see swallow_held)
+var _swallowed := {}
 
 
 func _ready() -> void:
@@ -87,18 +93,39 @@ func move_vector(slot: int) -> Vector2:
 
 
 func pressed(slot: int, a: String) -> bool:
-	return Input.is_action_just_pressed(action_name(slot, a))
+	var action := action_name(slot, a)
+	return _live(action) and Input.is_action_just_pressed(action)
 
 
 func held(slot: int, a: String) -> bool:
-	return Input.is_action_pressed(action_name(slot, a))
+	var action := action_name(slot, a)
+	return _live(action) and Input.is_action_pressed(action)
 
 
 func any_pressed(slot: int) -> bool:
-	for a in ["punch", "kick", "grapple", "run", "block", "taunt"]:
+	for a in BUTTONS:
 		if pressed(slot, a):
 			return true
 	return false
+
+
+## Ignore every wrestling button that is down right now until it is let go. The press that
+## closed the pause menu (pad B is also "run") or skipped an entrance was meant for that,
+## not for the wrestler.
+func swallow_held() -> void:
+	for slot in SLOTS:
+		for a in BUTTONS:
+			var action := action_name(slot, a)
+			if Input.is_action_pressed(action):
+				_swallowed[action] = true
+
+
+func _live(action: StringName) -> bool:
+	if _swallowed.has(action):
+		if Input.is_action_pressed(action):
+			return false
+		_swallowed.erase(action)
+	return true
 
 
 ## Human-readable control summary for the HUD help overlay.

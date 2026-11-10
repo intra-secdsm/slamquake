@@ -531,6 +531,8 @@ func _toggle_pause() -> void:
 	_move_list.visible = false
 	if get_tree().paused:
 		_pause_menu.get_child(0).get_child(1).grab_focus()
+	else:
+		InputRouter.swallow_held()      # the button that closed the menu is not a move
 
 
 func _build_pause_menu() -> void:
