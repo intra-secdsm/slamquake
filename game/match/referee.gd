@@ -164,7 +164,9 @@ func _move_toward(target: Vector3, speed: float, delta: float, look_at_point: Ve
 	var d := to.length()
 	if d < 0.12:
 		_face(look_at_point)
-		if mode == Mode.FOLLOW:
+		# standing where he wants to be: by the action, or at the ropes for a count-out
+		# (on the way to a pin the count takes over)
+		if mode in [Mode.FOLLOW, Mode.WATCH_OUTSIDE]:
 			_play("idle", 0.25)
 		return true
 	var step := minf(d, speed * delta)

@@ -54,6 +54,9 @@ var story := ""                     # this month's Stories template
 var defences := 0                   # successful World title defences, this reign
 var reigns := {"world": 0, "tag": 0}
 var history: Array = []             # one line per show: [event, text]
+## Progress in memory that the save file doesn't hold: the last save() failed. Not saved
+## itself, and it travels with the career, so every screen that shows the career knows.
+var unsaved := false
 
 
 # ---------------------------------------------------------------- start, save, load
@@ -92,6 +95,7 @@ static func start(you_id: String, level: int, seed_value: int = 0) -> Career:
 
 
 static func has_save() -> bool:
+	SaveFile.recover(path)
 	return FileAccess.file_exists(path)
 
 
@@ -116,18 +120,16 @@ static func load_saved() -> Career:
 
 
 static func erase_save() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	SaveFile.erase(path)
 
 
 func save() -> bool:
 	var d := {"version": VERSION}
 	for key in _saved_keys():
 		d[key] = get(key)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		push_warning("Career: can't write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
+	unsaved = not SaveFile.write(path, JSON.stringify(d, "\t"), "Career")
+	if unsaved:
 		return false
-	f.store_string(JSON.stringify(d, "\t"))
 	if Unlocks.pending():
 		Unlocks.save()      # an unlock that couldn't be written when it was earned
 	return true

@@ -131,3 +131,25 @@ func test_referee_keeps_a_few_paces_from_the_action_anywhere() -> void:
 		for w in [a, b]:
 			var d := Vector2(m.referee.global_position.x - w.global_position.x, m.referee.global_position.z - w.global_position.z).length()
 			assert_gt(d, 1.8, "action at %s: ref %.1f m from %s" % [spot, d, w.display_name])
+
+
+func test_referee_stands_still_at_the_ropes_during_a_count_out() -> void:
+	var b := m.wrestlers[1]
+	b.global_position = Vector3(Ring.canvas_half() + 1.0, 0.02, 0.5)
+	b.outside = true
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	m.referee.watch_outside(b)
+	var last := Vector3.INF
+	var still := 0
+	for i in 600:
+		still = still + 1 if m.referee.global_position.is_equal_approx(last) else 0
+		last = m.referee.global_position
+		if still >= 20:
+			break
+		await wait_physics_frames(1)
+	assert_gte(still, 20, "the referee reached the ropes")
+	assert_eq(m.referee.mode, Referee.Mode.WATCH_OUTSIDE)
+	assert_eq(m.referee._anim, "idle", "and stands there, not walking on the spot")
+

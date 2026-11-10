@@ -31,6 +31,7 @@ static func entries() -> Array[Dictionary]:
 static func reload() -> void:
 	_loaded = true
 	_entries.clear()
+	SaveFile.recover(path)
 	if not FileAccess.file_exists(path):
 		return
 	var json := JSON.new()
@@ -50,11 +51,8 @@ static func _commit(list: Array) -> bool:
 	var out: Array = []
 	for e in commit:
 		out.append(to_save(e))
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		push_warning("CawStore: can't write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
+	if not SaveFile.write(path, JSON.stringify({"version": VERSION, "wrestlers": out}, "\t"), "CawStore"):
 		return false
-	f.store_string(JSON.stringify({"version": VERSION, "wrestlers": out}, "\t"))
 	_entries.clear()
 	for e in commit:
 		_entries.append(e)

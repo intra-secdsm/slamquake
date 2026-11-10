@@ -43,13 +43,8 @@ static func unlock(id: String) -> bool:
 ## this run, and pending() stays true until a later save() works: every further unlock and
 ## every career save tries again.
 static func save() -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null or not f.store_string(JSON.stringify({"unlocked": _have.keys()}, "\t")):
-		_unsaved = true
-		push_warning("Unlocks: can't write %s" % path)
-		return false
-	_unsaved = false
-	return true
+	_unsaved = not SaveFile.write(path, JSON.stringify({"unlocked": _have.keys()}, "\t"), "Unlocks")
+	return not _unsaved
 
 
 ## True while something earned has not reached the file.
@@ -61,6 +56,7 @@ static func reload() -> void:
 	_loaded = true
 	_unsaved = false
 	_have.clear()
+	SaveFile.recover(path)
 	if not FileAccess.file_exists(path):
 		return
 	var json := JSON.new()

@@ -19,7 +19,7 @@ for t in "${targets[@]}"; do
   status=0
   PYTHONHASHSEED=0 "$BLENDER" -b --factory-startup --python-use-system-env --python-exit-code 1 \
     -P "$ROOT/blender/build.py" -- "$t" "${flags[@]}" 2>&1 \
-    | { grep -E '^(\[build\]|exported|unchanged|wrote|Traceback|  File|[A-Za-z]*Error)' || true; } \
+    | { grep -E '^(\[build\]|exported|unchanged|replacing|wrote|Traceback|  File|[A-Za-z]*Error)' || true; } \
     || status=$?
   if [[ $status -ne 0 ]]; then
     echo "build_assets: $t failed (Blender exit $status)" >&2

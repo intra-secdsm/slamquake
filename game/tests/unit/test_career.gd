@@ -327,7 +327,7 @@ func test_a_failed_initial_save_is_reported_and_can_be_retried() -> void:
 	Career.path = "user://no_such_career_dir_%d/x.json" % OS.get_process_id()
 	screen._on_row_pressed(2)      # ★ START CAREER ★
 	assert_eq(screen._page, "save_failed", "the failed start is reported")
-	assert_true(screen._save_failed)
+	assert_true(screen.career.unsaved)
 	assert_not_null(screen.career, "the new career is kept in memory")
 	assert_false(Career.has_save(), "nothing was written")
 	# fix the destination and retry: the same career saves, and the file has it once
@@ -336,7 +336,7 @@ func test_a_failed_initial_save_is_reported_and_can_be_retried() -> void:
 	if screen._page == "story":
 		screen._end_story()
 	assert_eq(screen._page, "hub")
-	assert_false(screen._save_failed)
+	assert_false(screen.career.unsaved)
 	var back := Career.load_saved()
 	assert_not_null(back)
 	assert_eq(back.week, 0)
@@ -354,7 +354,7 @@ func test_a_failed_post_match_save_is_retried_without_double_recording() -> void
 	add_child_autofree(screen)
 	await wait_frames(2)
 	assert_eq(screen._page, "results")
-	assert_true(screen._save_failed, "the results screen knows the save failed")
+	assert_true(screen.career.unsaved, "the results screen knows the save failed")
 	assert_true("COULDN'T BE SAVED" in screen._body.text)
 	assert_eq(c.week, 1, "memory advanced to the next week")
 	Career.path = good
@@ -363,11 +363,11 @@ func test_a_failed_post_match_save_is_retried_without_double_recording() -> void
 	if screen._page == "story":
 		screen._end_story()
 	assert_eq(screen._page, "hub")
-	assert_true(screen._save_failed, "the hub still shows the pending failure")
+	assert_true(screen.career.unsaved, "the hub still shows the pending failure")
 	# retry from the hub: the file catches up, with the result recorded exactly once
 	screen._on_row_pressed(1)      # Retry save
 	assert_eq(screen._page, "hub")
-	assert_false(screen._save_failed)
+	assert_false(screen.career.unsaved)
 	var back := Career.load_saved()
 	assert_eq(back.week, 1)
 	assert_eq(back.history.size(), 1, "the result was recorded exactly once")
@@ -446,3 +446,59 @@ func test_a_lost_title_unlock_is_earned_again_by_the_champion() -> void:
 	assert_true(Unlocks.has("mister_midnight"))
 	assert_true("Hidden wrestler: Mister Midnight" in report["unlocked"])
 	assert_false("Hidden wrestler: Mister Midnight" in c.record("win")["unlocked"], "announced once")
+
+
+func test_a_failed_save_is_still_reported_after_a_trip_to_the_ring_and_back() -> void:
+	c.save()
+	var good := Career.path
+	GameState.career = c
+	GameState.career_result = "win"
+	Career.path = "user://no_such_career_dir_%d/x.json" % OS.get_process_id()
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_frames(2)
+	assert_push_warning("can't write")
+	assert_true(c.unsaved)
+	# TO THE RING, pause, Back to Career: a fresh career screen, with no result to record
+	screen.free()
+	GameState.career_result = ""
+	var again: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(again)
+	await wait_frames(2)
+	if again._page == "story":
+		again._end_story()
+	assert_eq(again._page, "hub")
+	assert_true("THE LAST SAVE FAILED" in again._body.text, "the hub still says so")
+	var retry := _find_row(again, "Retry save")
+	assert_gt(retry, -1, "and still offers the retry")
+	Career.path = good
+	again._on_row_pressed(retry)
+	assert_false(c.unsaved)
+	assert_eq(_find_row(again, "Retry save"), -1)
+	assert_eq(Career.load_saved().week, 1)
+
+
+func test_a_failed_write_leaves_the_existing_save_untouched() -> void:
+	c.save()
+	var before := FileAccess.get_file_as_string(Career.path)
+	assert_true(before.length() > 100)
+	# the new text can't be written (its temporary file can't be created: a folder is in the way)
+	var tmp := ProjectSettings.globalize_path(Career.path + ".tmp")
+	DirAccess.make_dir_absolute(tmp)
+	c.week += 1
+	assert_false(c.save(), "the save reports the failure")
+	assert_push_warning("can't write")
+	assert_true(c.unsaved)
+	assert_eq(FileAccess.get_file_as_string(Career.path), before, "and the old file is whole")
+	DirAccess.remove_absolute(tmp)
+	assert_true(c.save())
+	assert_eq(Career.load_saved().week, c.week)
+	assert_false(FileAccess.file_exists(Career.path + ".tmp"), "no temporary file left behind")
+
+
+func test_an_interrupted_replacement_is_finished_on_the_next_load() -> void:
+	c.save()
+	# as if the game stopped after moving the old file away, before the new one took its place
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(Career.path), ProjectSettings.globalize_path(Career.path + ".tmp"))
+	assert_true(Career.has_save())
+	assert_eq(Career.load_saved().you, c.you)
