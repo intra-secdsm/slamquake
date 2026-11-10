@@ -116,7 +116,19 @@ static func load_saved() -> Career:
 	for dict in [c.points, c.wins, c.losses, c.reigns]:
 		for id in dict:
 			dict[id] = int(dict[id])
+	c._restore_unlocks()
 	return c
+
+
+## Everyone in a career was unlocked when it began. If the unlocks file has lost one of its
+## hidden wrestlers since (it couldn't be written, or was deleted), the career is the proof:
+## unlock them again. Otherwise they could not be found for the cards they are booked on,
+## and a career played as one of them could not go on.
+func _restore_unlocks() -> void:
+	for e in Roster.hidden():
+		var id: String = e["id"]
+		if (id == you or id in roster) and not Unlocks.has(id):
+			Unlocks.unlock(id)
 
 
 static func erase_save() -> void:

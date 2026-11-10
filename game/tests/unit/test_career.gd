@@ -502,3 +502,45 @@ func test_an_interrupted_replacement_is_finished_on_the_next_load() -> void:
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(Career.path), ProjectSettings.globalize_path(Career.path + ".tmp"))
 	assert_true(Career.has_save())
 	assert_eq(Career.load_saved().you, c.you)
+
+
+func test_a_career_keeps_its_hidden_wrestlers_when_their_unlock_is_lost() -> void:
+	Unlocks.unlock("roxy_ravage")
+	var with := Career.start("thunder_mack", 2, 7)
+	assert_true("roxy_ravage" in with.roster, "an unlocked hidden wrestler joins the promotion")
+	with.rival = "roxy_ravage"
+	with.week = Career.WEEKS - 1        # the pay-per-view: a grudge match with the rival
+	assert_true(with.save())
+	# the unlocks file goes missing (deleted, or it never could be written)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Unlocks.path))
+	Unlocks.reload()
+	assert_false(Unlocks.has("roxy_ravage"))
+	var back := Career.load_saved()
+	assert_true(Unlocks.has("roxy_ravage"), "the career itself shows she was unlocked")
+	for id: String in back.roster:
+		assert_gt(Roster.find(id), -1, "%s can be found" % id)
+	assert_eq(back.card()["opponents"], ["roxy_ravage"])
+	assert_eq(Roster.get_entry(int(back.entrants()[1]["roster"]))["id"], "roxy_ravage", "and is the one booked")
+	# the hub lists tonight's card, her included
+	GameState.career = back
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_frames(2)
+	if screen._page == "story":
+		screen._end_story()
+	assert_eq(screen._page, "hub")
+	assert_true("Roxy Ravage" in screen._body.text)
+	assert_gt(_find_row(screen, "★  TO THE RING  ★"), -1)
+	GameState.career = null
+
+
+func test_a_career_as_a_hidden_wrestler_survives_losing_the_unlock() -> void:
+	Unlocks.unlock("mister_midnight")
+	var as_him := Career.start("mister_midnight", 2, 7)
+	assert_true(as_him.save())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Unlocks.path))
+	Unlocks.reload()
+	var back := Career.load_saved()
+	assert_true(back.playable(), "the career can still be played")
+	assert_eq(back.name_of(back.you), "Mister Midnight")
+
