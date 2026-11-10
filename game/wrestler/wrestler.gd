@@ -83,7 +83,8 @@ var apron_spot := Vector3.ZERO   ## where this team's partner waits (world space
 var illegal_time := 0.0
 var forced_return := false       ## the referee is sending this illegal partner back to the apron
 var _helper: Wrestler            # teammate joining in on a double-team move
-var _to_apron := false           # climbing up from the floor to wait on the apron
+var _to_apron := false           # climbing up from the floor to wait on the apron (ENTER_RING only)
+var _won := false                # how the match ended for us (once match_over)
 var ring: Ring
 var model: WrestlerModel
 var state: State = State.IDLE
@@ -282,6 +283,12 @@ func flat_dir_to(o: Node3D) -> Vector3:
 	return _flat(o.global_position - global_position, facing())
 
 
+## True while this wrestler is the one doing the paired move `id`: not taking it, and not
+## once it has been reversed into something else.
+func performing(id: String) -> bool:
+	return state == State.PAIRED and partner != null and _role == "a" and String(_pair.get("id", "")) == id
+
+
 func pinned_by() -> Wrestler:
 	return partner if state == State.PINNED else null
 
@@ -407,6 +414,7 @@ func _take_buffered() -> String:
 func _enter(s: State, blend: float = -1.0) -> void:
 	if held_item and s not in ITEM_OK:
 		drop_item(facing() * 1.5 + Vector3.UP * 2.0)
+	_to_apron = false     # put somewhere else mid-climb (a skipped entrance): the climb is over
 	state = s
 	state_time = 0.0
 	invulnerable = s == State.GETUP
@@ -581,6 +589,7 @@ func _st_rebound(_delta: float) -> void:
 
 
 func _start_strike(id: String) -> void:
+	_grace = 0.0     # attacking gives up the wake-up protection, however the strike was started
 	_move = Strikes.get_move(id)
 	_hit_done = false
 	var target := nearest_opponent()
@@ -830,10 +839,15 @@ func _st_knockdown(_delta: float) -> void:
 ## `blend` < 0 uses DOWN's usual blend. Pass 0 after root motion has moved the wrestler: blending
 ## from the outgoing clip would carry its root travel onto the new spot (sinking below the floor).
 func _go_down(extra: float = 0.0, blend: float = -1.0) -> void:
+	_start_down_clock(extra)
+	_enter(State.DOWN, blend)
+
+
+## How long this time on the mat lasts, from the damage taken so far.
+func _start_down_clock(extra: float = 0.0) -> void:
 	# slow wrestlers stay down longer, but never past the cap (being beaten down must stay escapable)
 	_down_left = minf((DOWN_BASE + (1.0 - health / MAX_HEALTH) * 2.5) * Stats.time_down(stats), DOWN_MAX) + extra
 	_down_cap = maxf(DOWN_MAX, _down_left)
-	_enter(State.DOWN, blend)
 
 
 func _st_down(delta: float) -> void:
@@ -1328,6 +1342,10 @@ func receive_ground_hit(attacker: Wrestler, dmg: float) -> void:
 	attacker.gain_momentum(dmg * 1.2)
 	AudioDirector.play("hit_heavy", body_center(), -2.0)
 	struck.emit(attacker, self, {"id": "stomp", "damage": dmg}, false)
+	if state == State.KNOCKDOWN:
+		# caught before reaching the mat: the time down starts here, as it would have when the
+		# fall ended (the clock still holds whatever was left of the last time down)
+		_start_down_clock()
 	_down_left += 0.35
 	_enter(State.DOWN_HIT)
 
@@ -1377,21 +1395,32 @@ func _st_kickout(_delta: float) -> void:
 # ---------------------------------------------------------------- match control
 
 func win() -> void:
-	match_over = true
-	if on_apron():
-		return       # the partner on the apron just stays put
-	partner = null
-	_set_solid(true)
-	_enter(State.CELEBRATE)
+	_end_match(true)
 
 
 func lose() -> void:
+	_end_match(false)
+
+
+## The final bell. Nothing reads the controller after this, so it lets go of everything first.
+## A partner waiting on the apron, or stepping out to it, just stays put; one stepping in
+## through the ropes finishes the step and then celebrates or goes down (_st_root_anim).
+func _end_match(won: bool) -> void:
 	match_over = true
+	_won = won
+	if controller:
+		controller.release()
 	if on_apron():
 		return
+	_settle_result()
+
+
+func _settle_result() -> void:
 	partner = null
 	_set_solid(true)
-	if state != State.DOWN:
+	if _won:
+		_enter(State.CELEBRATE)
+	elif state != State.DOWN:
 		_enter(State.DOWN, 0.1)
 
 
@@ -1595,6 +1624,7 @@ func _start_root_anim(s: State, anim_name: String) -> void:
 	_root_anim = anim_name
 	_root_impact_done = false
 	_edge_time = 0.0
+	_to_apron = false
 	state = s
 	state_time = 0.0
 	invulnerable = false
@@ -1621,12 +1651,11 @@ func _st_root_anim(_delta: float) -> void:
 		State.FALL_OUT: _go_down(0.5, 0.0)
 		State.CLIMB: _enter(State.PERCH, 0.0)
 		State.APRON_EXIT: _enter(State.APRON, 0.0)
+		State.ENTER_RING when _to_apron: _enter(State.APRON, 0.0)
 		_:
-			if _to_apron:
-				_to_apron = false
-				_enter(State.APRON, 0.0)
-			else:
-				_enter(State.IDLE, 0.0)
+			_enter(State.IDLE, 0.0)
+			if match_over:
+				_settle_result()     # stepped in through the ropes as the bell rang
 
 
 ## A big hit near the ropes sends the victim over the top to the floor.
@@ -2004,9 +2033,9 @@ func _broken_up(by: Wrestler) -> void:
 
 ## From the floor in front of our apron spot, climb up to wait on the apron.
 func climb_to_apron() -> void:
-	_to_apron = true
 	_face(Vector3(0, 0, -signf(apron_spot.z)), 0.0, true)
 	_start_root_anim(State.ENTER_RING, "enter_ring")
+	_to_apron = true
 
 
 ## From the floor beside the ring, roll in under the bottom rope.

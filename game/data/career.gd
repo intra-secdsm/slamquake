@@ -128,6 +128,8 @@ func save() -> bool:
 		push_warning("Career: can't write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return false
 	f.store_string(JSON.stringify(d, "\t"))
+	if Unlocks.pending():
+		Unlocks.save()      # an unlock that couldn't be written when it was earned
 	return true
 
 
@@ -347,6 +349,15 @@ func record(result: String) -> Dictionary:
 				report["beats"].append(_beat(_story_lines("win" if won else "loss")))
 	if is_ppv() and won:
 		_unlock("pyro_champion", report)
+	# the title unlocks go to whoever holds the belt, checked every week and not only on the
+	# night it was won: one that was lost (it couldn't be written, or the file went missing)
+	# is earned again
+	if champion == you:
+		_unlock("mister_midnight", report)
+		if defences >= DEFENCES_FOR_HALL_OF_FAME:
+			_unlock("hall_of_fame", report)
+	if you in tag_champs:
+		_unlock("roxy_ravage", report)
 	report["results"] = _simulate(rng, us + opp)
 	history.append([event_name(), report["headline"]])
 	week += 1

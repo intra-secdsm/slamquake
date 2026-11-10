@@ -452,9 +452,10 @@ func _finisher_cinematic(w: Wrestler, id: String) -> void:
 	camera.cinematic([w, w.partner], w.facing(), float(mv["length"]) + 0.3)
 	_crowd("crowd_ooh", -6.0)
 	await get_tree().create_timer(maxf(0.0, impact - 0.12), false, true).timeout
-	if not is_inside_tree() or w.state != Wrestler.State.PAIRED or w.partner == null:
+	if not is_inside_tree() or not w.performing(id):
+		# reversed: the attacker may still be in a paired move, but as the one taking the counter
 		Engine.time_scale = 1.0
-		return       # reversed
+		return
 	Engine.time_scale = 0.3
 	await get_tree().create_timer(0.38, false, true, true).timeout
 	Engine.time_scale = 1.0

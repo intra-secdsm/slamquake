@@ -17,6 +17,15 @@ func update(_w: Wrestler, _delta: float) -> void:
 	pass
 
 
+## Let go of everything. Called at the final bell: nothing updates the controller after
+## that, so whatever was held must not stay held.
+func release() -> void:
+	move = Vector3.ZERO
+	run_held = false
+	block_held = false
+	clear_one_shots()
+
+
 func clear_one_shots() -> void:
 	punch = false
 	kick = false

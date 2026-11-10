@@ -421,3 +421,28 @@ func test_a_career_as_a_created_wrestler() -> void:
 	d.save()
 	CawStore.remove(e["id"])
 	assert_false(Career.load_saved().playable(), "the career can't go on without its wrestler")
+
+
+func test_an_unlock_that_cannot_be_written_is_kept_and_saved_later() -> void:
+	var good := Unlocks.path
+	Unlocks.path = "user://no_such_unlock_dir_%d/unlocks.json" % OS.get_process_id()
+	Unlocks.reload()
+	assert_true(Unlocks.unlock("pyro_champion"), "earned, even though the file can't be written")
+	assert_push_warning("can't write")
+	assert_true(Unlocks.has("pyro_champion"))
+	assert_true(Unlocks.pending(), "and known to be unsaved")
+	Unlocks.path = good
+	assert_true(c.save(), "the next career save")
+	assert_false(Unlocks.pending(), "writes it")
+	Unlocks.reload()
+	assert_true(Unlocks.has("pyro_champion"), "so it is still there after a restart")
+
+
+func test_a_lost_title_unlock_is_earned_again_by_the_champion() -> void:
+	c.champion = c.you
+	c._start_month()
+	assert_false(Unlocks.has("mister_midnight"), "the unlock from the title win is gone")
+	var report := c.record("win")
+	assert_true(Unlocks.has("mister_midnight"))
+	assert_true("Hidden wrestler: Mister Midnight" in report["unlocked"])
+	assert_false("Hidden wrestler: Mister Midnight" in c.record("win")["unlocked"], "announced once")

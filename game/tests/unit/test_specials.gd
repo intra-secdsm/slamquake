@@ -159,3 +159,38 @@ func test_late_block_does_not_reverse() -> void:
 	cb.press = "block"
 	await wait_physics_frames(2)
 	assert_eq(a._pair.get("id", ""), "suplex", "too late: the suplex carries on")
+
+
+func test_a_reversed_finisher_gets_no_finisher_treatment() -> void:
+	# needs a real match: the cinematic (slow motion, flash, crowd pop) is the match's
+	GameState.rules = "nodq"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "cpu", "slot": 0, "difficulty": 0},
+		{"roster": 2, "control": "cpu", "slot": 1, "difficulty": 0},
+	]
+	var m: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var att := m.wrestlers[0]
+	var def := m.wrestlers[1]
+	att.controller = Scripted.new()
+	def.controller = Scripted.new()
+	att.finisher = "volt_shock"       # its impact comes while the counter is still playing
+	att.global_position = Vector3(-0.45, Ring.canvas_height(), 0)
+	def.global_position = Vector3(0.45, Ring.canvas_height(), 0)
+	att.gain_momentum(Wrestler.MOMENTUM_MAX)
+	m.arena.heat = 0.3
+	att._start_finisher(def)
+	await wait_physics_frames(2)
+	assert_true(att.performing("volt_shock"))
+	def._reverse_grapple()
+	assert_eq(att.state, S.PAIRED, "the attacker is now taking the counter")
+	assert_false(att.performing("volt_shock"))
+	var slowest := 1.0
+	var hottest := 0.0
+	for i in 120:
+		slowest = minf(slowest, Engine.time_scale)
+		hottest = maxf(hottest, m.arena.heat)
+		await wait_process_frames(1)
+	assert_eq(slowest, 1.0, "no slow motion")
+	assert_lt(hottest, 0.8, "no finisher crowd pop")

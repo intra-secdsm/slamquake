@@ -107,3 +107,37 @@ func test_wrestlers_stay_inside_ropes() -> void:
 	await wait_physics_frames(150)
 	assert_true(Ring.is_inside(a.global_position))
 	assert_almost_eq(a.global_position.y, Ring.canvas_height(), 0.05, "standing on the canvas")
+
+
+func _wait_until(cond: Callable, max_frames: int) -> bool:
+	for i in max_frames:
+		if cond.call():
+			return true
+		await wait_physics_frames(1)
+	return cond.call()
+
+
+func test_a_stomp_during_the_fall_does_not_cut_the_time_down_short() -> void:
+	# the down clock still holds what was left of the last time down (nothing, here); a ground
+	# hit that lands before the fall has finished must start it, not just add to the leftovers
+	b.infinite_health = false
+	b.health = 20.0
+	b.receive_strike(a, Strikes.get_move("clothesline"))
+	assert_true(await _wait_until(func() -> bool: return b.state == Wrestler.State.KNOCKDOWN and b.state_time > 0.3, 40))
+	b.receive_ground_hit(a, 6.0)
+	assert_eq(b.state, Wrestler.State.DOWN_HIT)
+	assert_true(await _wait_until(func() -> bool: return b.state == Wrestler.State.DOWN, 60), "on the mat")
+	assert_gt(b.down_time_left(), Wrestler.DOWN_BASE, "a full time down, plus the stomp")
+
+
+func test_a_running_attack_gives_up_the_wake_up_protection() -> void:
+	b._go_down()
+	b._down_left = 0.05
+	cb.hold_run = true
+	cb.hold_move = Vector3.LEFT
+	assert_true(await _wait_until(func() -> bool: return b.state == Wrestler.State.RUN, 240), "up and running")
+	assert_gt(b._grace, 0.0, "still protected while only running")
+	cb.press = "punch"
+	assert_true(await _wait_until(func() -> bool: return b.state == Wrestler.State.STRIKE, 30), "running attack")
+	assert_lte(b._grace, 0.0, "protection given up")
+	assert_true(b.can_be_hit(), "attacking can be answered")
