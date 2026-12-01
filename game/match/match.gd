@@ -265,10 +265,13 @@ func _count_out(delta: float) -> void:
 		if w.outside and w.legal and not w.on_apron():
 			out.append(w)
 	if out.is_empty() or GameState.rules != "normal":
+		# everyone is back in: the next trip outside starts a fresh count, from a whole
+		# second away, and the referee goes back to following the action
 		if _count > 0:
-			_count = 0
 			hud.show_count(0)
-			referee.stop_watching()
+		_count = 0
+		_count_t = 0.0
+		referee.stop_watching()
 		return
 	referee.watch_outside(out[0])
 	_count_t += delta

@@ -18,6 +18,7 @@ func after_each() -> void:
 		Input.action_release(a)
 	get_tree().paused = false
 	Settings.entrances = false
+	Settings.replays = false        # as every headless run starts
 
 
 func _start_match() -> void:
@@ -102,6 +103,7 @@ func test_entrances_end_with_everyone_in_place() -> void:
 
 
 func test_replay_records_and_restores() -> void:
+	Settings.replays = true
 	await _start_match()
 	var w := m.wrestlers[0]
 	# nobody moves on their own, so the opponent can't nudge w once the present is restored
@@ -121,6 +123,58 @@ func test_replay_records_and_restores() -> void:
 	await wait_for_signal(m.replay.done, 5.0)
 	assert_almost_eq(w.global_position.x, end_pos.x, 0.01, "back to the present")
 	assert_true(w.is_physics_processing())
+
+
+func test_nothing_is_recorded_while_replays_are_off() -> void:
+	assert_false(Settings.replays, "headless runs have replays off")
+	await _start_match()
+	await wait_physics_frames(10)
+	assert_eq(m.replay._buf.size(), 0, "no snapshots kept")
+	m.replay.mark("pin")
+	await wait_physics_frames(2)
+	assert_eq(m.replay.frames_since("pin"), -1, "so there's nothing to play back")
+	# switched on mid-match (the option is in the menus) it starts taping...
+	Settings.replays = true
+	await wait_physics_frames(10)
+	assert_between(m.replay._buf.size(), 9, 11)
+	# ...and switched off again it lets the tape go
+	Settings.replays = false
+	await wait_physics_frames(2)
+	assert_eq(m.replay._buf.size(), 0)
+
+
+func test_a_pinfall_replay_plays_and_hands_back_the_live_match() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	for x in m.wrestlers:
+		x.controller = null
+	a.global_position = Vector3(0, Ring.canvas_height(), 0)
+	b.global_position = Vector3(0.6, Ring.canvas_height(), 0)
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	a._start_paired("cover", b)
+	var played := [false]
+	m.replay.done.connect(func() -> void: played[0] = true)
+	# the last live positions before the tape rolls
+	var live := {}
+	for i in 1200:
+		if not m.replay.recording:
+			break
+		for n: Node3D in m.replay._tracked:
+			live[n] = n.global_position
+		await wait_physics_frames(1)
+	assert_false(m.replay.recording, "the finish went to the replay")
+	assert_eq(m.finish_reason, "PINFALL")
+	await wait_for_signal(m.match_ended, 20.0)
+	assert_true(played[0], "the replay played to the end")
+	for n: Node3D in m.replay._tracked:
+		assert_almost_eq(n.global_position, live[n], Vector3.ONE * 0.1, "%s is back where it was" % n.name)
+		assert_true(n.is_physics_processing(), "%s is live again" % n.name)
+		assert_ne(m.replay._model(n).anim_player.speed_scale, 0.0, "%s is animating again" % n.name)
 
 
 func test_a_crowd_pop_keeps_its_burst_of_camera_flashes() -> void:
