@@ -501,7 +501,7 @@ func _on_landed_outside(w: Wrestler, at: Vector3) -> void:
 	for t in tables:
 		if t.intact and t.covers(at):
 			t.smash()
-			w._damage(10.0)
+			w._damage(10.0, null, "table")
 			camera.shake(1.6)
 			hud.banner("THROUGH THE TABLE!", 1.6)
 			_crowd("crowd_pop", -4.0)

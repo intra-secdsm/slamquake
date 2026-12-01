@@ -121,6 +121,8 @@ saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linu
 
 ```bash
 tools/test.sh                                                          # unit tests (GUT)
+tools/test_test_sh.sh                                                  # checks test.sh itself (fails on a failed import)
+tools/test_move_sheet.sh                                               # checks move_sheet.sh labels (no display needed)
 godot --headless --fixed-fps 60 --path game res://dev/soak.tscn -- --seconds=300  # CPU-vs-CPU soak
 tools/screenshot.sh res://dev/pose_lineup.tscn out.png 20 --poses=run@0,knockdown@0.4
 ```

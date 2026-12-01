@@ -5,6 +5,9 @@ extends CharacterBody3D
 ## moves), Irish whips into the ropes and corners, ground offence and pinfalls.
 
 signal health_changed(w: Wrestler)
+## Damage as it lands: the health actually lost, who did it (null for a fall, a missed dive or
+## a table) and with what move. Emitted just before health_changed.
+signal damaged(victim: Wrestler, attacker: Wrestler, move_id: String, amount: float)
 signal struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked: bool)
 signal knocked_down(w: Wrestler)
 signal landed_on_canvas(w: Wrestler)
@@ -767,7 +770,7 @@ func receive_strike(attacker: Wrestler, mv: Dictionary) -> void:
 	var was_stunned := state == State.HITSTUN or state == State.STUN
 	var running_into := is_running() and facing().dot(from) > 0.3
 	var dmg := float(mv["damage"]) * (1.3 if running_into else 1.0) * attacker.damage_boost()
-	_damage(dmg)
+	_damage(dmg, attacker, String(mv.get("id", "strike")))
 	attacker.gain_momentum(dmg * 1.5)
 	gain_momentum(dmg * 0.35)
 	_combo_hits += 1
@@ -1166,7 +1169,7 @@ func _reverse_grapple() -> void:
 
 func _take_move_damage(attacker: Wrestler, mv: Dictionary) -> void:
 	var dmg := float(mv["damage"]) * attacker.damage_boost()
-	_damage(dmg)
+	_damage(dmg, attacker, String(mv.get("id", "move")))
 	if mv.get("finisher", false):
 		_finisher_hit = 10.0
 	else:
@@ -1346,12 +1349,12 @@ func _st_stomp(_delta: float) -> void:
 		_enter(State.IDLE)
 
 
-func receive_ground_hit(attacker: Wrestler, dmg: float) -> void:
+func receive_ground_hit(attacker: Wrestler, dmg: float, move_id := "stomp") -> void:
 	dmg *= attacker.damage_boost()
-	_damage(dmg)
+	_damage(dmg, attacker, move_id)
 	attacker.gain_momentum(dmg * 1.2)
 	AudioDirector.play("hit_heavy", body_center(), -2.0)
-	struck.emit(attacker, self, {"id": "stomp", "damage": dmg}, false)
+	struck.emit(attacker, self, {"id": move_id, "damage": dmg}, false)
 	if state == State.KNOCKDOWN:
 		# caught before reaching the mat: the time down starts here, as it would have when the
 		# fall ended (the clock still holds whatever was left of the last time down)
@@ -1446,9 +1449,11 @@ func restore_health() -> void:
 	health_changed.emit(self)
 
 
-func _damage(amount: float) -> void:
+func _damage(amount: float, attacker: Wrestler = null, move_id := "") -> void:
+	var before := health
 	if not infinite_health:
 		health = maxf(0.0, health - amount * DAMAGE_SCALE * Stats.damage_taken(stats))
+	damaged.emit(self, attacker, move_id, before - health)
 	health_changed.emit(self)
 
 
@@ -1648,7 +1653,7 @@ func _st_root_anim(_delta: float) -> void:
 	var land := _root_start * Grapples.root_xform(info["root_end"], model_scale())
 	if not _root_impact_done and info["events"].has("impact") and state_time >= float(info["events"]["impact"]):
 		_root_impact_done = true
-		_damage(6.0)
+		_damage(6.0, null, _root_anim)
 		AudioDirector.play("body_fall", land.origin + Vector3.UP * 0.3)
 		landed_on_canvas.emit(self)
 		if Ring.is_outside(land.origin):
@@ -1791,10 +1796,10 @@ func _st_dive(_delta: float) -> void:
 				hit = true
 		_ when _dive_kind.begins_with("dive_"):
 			if t and t.is_down() and t.distance_to_body(_dive_to) < 0.9:
-				t.receive_ground_hit(self, float(Movesets.DIVE_DAMAGE.get(_dive_kind, 14.0)))
+				t.receive_ground_hit(self, float(Movesets.DIVE_DAMAGE.get(_dive_kind, 14.0)), _dive_kind)
 				hit = true
 	if not hit:
-		_damage(7.0)
+		_damage(7.0, null, "missed_" + _dive_kind)
 		AudioDirector.play("body_fall", global_position)
 	landed_on_canvas.emit(self)
 	_set_solid(true)
