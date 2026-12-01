@@ -99,13 +99,23 @@ static func has_save() -> bool:
 	return FileAccess.file_exists(path)
 
 
-## The saved career, or null if there isn't one (or it can't be played any more).
+## The saved career, or null if there isn't one or it can't be read: has_save() tells those
+## apart. An unreadable file (damaged, incomplete, or from a newer version) is left where it
+## is and copied to unreadable_copy_path() before anything else is done with it, so a new
+## career saved over it doesn't lose it. A career whose wrestler has since been deleted
+## loads, but isn't playable().
 static func load_saved() -> Career:
 	if not has_save():
 		return null
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
-		push_warning("Career: %s is not valid JSON; ignoring it" % path)
+	var problem := "it isn't valid JSON"
+	if json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary:
+		problem = _problem_with(json.data)
+	if problem != "":
+		var copy := unreadable_copy_path()
+		push_warning("Career: can't load %s (%s); a copy is kept as %s" % [path, problem, copy])
+		if not FileAccess.file_exists(copy):
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(copy))
 		return null
 	var c := Career.new()
 	var d: Dictionary = json.data
@@ -116,6 +126,11 @@ static func load_saved() -> Career:
 	for dict in [c.points, c.wins, c.losses, c.reigns]:
 		for id in dict:
 			dict[id] = int(dict[id])
+	var pending_unlocks: Variant = d.get("pending_unlocks", [])
+	if pending_unlocks is Array:
+		for id in pending_unlocks:
+			if id is String:
+				Unlocks.unlock(id)
 	c._restore_unlocks()
 	return c
 
@@ -139,6 +154,8 @@ func save() -> bool:
 	var d := {"version": VERSION}
 	for key in _saved_keys():
 		d[key] = get(key)
+	if Unlocks.pending():
+		d["pending_unlocks"] = Unlocks.pending_ids()
 	unsaved = not SaveFile.write(path, JSON.stringify(d, "\t"), "Career")
 	if unsaved:
 		return false
@@ -150,6 +167,116 @@ func save() -> bool:
 static func _saved_keys() -> Array[String]:
 	return ["you", "difficulty", "rng_seed", "week", "roster", "points", "wins", "losses", "champion", "tag_champs",
 		"partner", "teams", "tag_wins", "contender", "rival", "story", "defences", "reigns", "history"]
+
+
+## Where a copy of the saved career is kept when it can't be read: named after its contents,
+## so each different file is kept once however often it is looked at.
+static func unreadable_copy_path() -> String:
+	return "%s.unreadable-%s" % [path, FileAccess.get_md5(path).left(8)]
+
+
+## What's wrong with a saved career, or "" if it can be loaded: the version this game reads,
+## every field with its type, the wrestlers it books, a ranking record for each of them and
+## two to a team. Only built-in and hidden wrestlers are booked (locked or not: a career
+## proves its hidden wrestlers were unlocked); your own wrestler may be a created one, and
+## one that has since been deleted is for playable() to report, not a fault in the file.
+static func _problem_with(d: Dictionary) -> String:
+	var version: Variant = d.get("version")
+	if not _whole(version) or int(version) != VERSION:
+		return "version %s isn't %d" % [version, VERSION]
+	for key in _saved_keys():
+		if not d.has(key):
+			return "%s is missing" % key
+	for key in ["you", "champion", "partner", "contender", "rival", "story"]:
+		if not d[key] is String:
+			return "%s isn't text" % key
+	for key in ["difficulty", "rng_seed", "week", "tag_wins", "defences"]:
+		if not _whole(d[key]):
+			return "%s isn't a whole number" % key
+	for key in ["week", "tag_wins", "defences"]:
+		if int(d[key]) < 0:
+			return "%s is negative" % key
+	if int(d["difficulty"]) < 1 or int(d["difficulty"]) >= GameState.DIFFICULTIES.size():
+		return "difficulty %d is out of range" % int(d["difficulty"])
+
+	var known := {}
+	for e in Roster.builtin() + Roster.hidden():
+		known[e["id"]] = true
+	var you_id: String = d["you"]
+	var roster: Variant = d["roster"]
+	if you_id == "":
+		return "there's no wrestler"
+	if not _ids(roster) or (roster as Array).size() < 2:
+		return "roster isn't a list of two or more wrestlers"
+	var seen := {}
+	for id: String in roster:
+		if not known.has(id):
+			return "%s isn't a wrestler" % id
+		if seen.has(id) or id == you_id:
+			return "%s is in the roster twice" % id
+		seen[id] = true
+	var everyone: Array = roster + [you_id]
+
+	for key in ["points", "wins", "losses"]:
+		var records: Variant = d[key]
+		if not records is Dictionary:
+			return "%s isn't a table" % key
+		for id in everyone:
+			if not (records as Dictionary).has(id):
+				return "%s has no %s" % [id, key]
+		for v in (records as Dictionary).values():
+			if not _whole(v):
+				return "%s holds something other than whole numbers" % key
+	var reigns: Variant = d["reigns"]
+	if not reigns is Dictionary or not (reigns as Dictionary).has_all(["world", "tag"]):
+		return "reigns isn't a count of world and tag reigns"
+	for v in (reigns as Dictionary).values():
+		if not _whole(v):
+			return "reigns holds something other than whole numbers"
+
+	if not d["champion"] in everyone:
+		return "champion %s isn't in the career" % d["champion"]
+	if not d["partner"] in roster:
+		return "partner %s isn't in the roster" % d["partner"]
+	if d["rival"] == you_id or not d["rival"] in everyone:
+		return "rival %s isn't someone else in the career" % d["rival"]
+	if d["contender"] != "" and not d["contender"] in everyone:
+		return "contender %s isn't in the career" % d["contender"]
+	if not _pair(d["tag_champs"], everyone):
+		return "tag_champs isn't two wrestlers in the career"
+	var teams: Variant = d["teams"]
+	if not teams is Array or (teams as Array).is_empty():
+		return "there are no tag teams"
+	for t: Variant in teams:
+		if not _pair(t, roster) or you_id in t or d["partner"] in t:
+			return "a tag team isn't two other wrestlers in the roster"
+	var history: Variant = d["history"]
+	if not history is Array:
+		return "history isn't a list"
+	for h: Variant in history:
+		if not h is Array or (h as Array).size() != 2 or not h[0] is String or not h[1] is String:
+			return "history has an entry that isn't [event, text]"
+	return ""
+
+
+## A number with no fractional part (JSON gives every number back as a float).
+static func _whole(v: Variant) -> bool:
+	return v is int or (v is float and is_finite(v) and v == floorf(v) and absf(v) < 9.0e15)
+
+
+## An array of non-empty strings.
+static func _ids(v: Variant) -> bool:
+	if not v is Array:
+		return false
+	for id: Variant in v:
+		if not id is String or id == "":
+			return false
+	return true
+
+
+## Two different wrestlers, both among `among`.
+static func _pair(v: Variant, among: Array) -> bool:
+	return _ids(v) and (v as Array).size() == 2 and v[0] != v[1] and v[0] in among and v[1] in among
 
 
 ## False if your wrestler has gone (a created wrestler that was deleted).

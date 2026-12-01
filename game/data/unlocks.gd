@@ -17,7 +17,7 @@ static var path: String:
 		ProjectSettings.set_setting("wrestle/unlocks_path", value)
 static var _have := {}
 static var _loaded := false
-static var _unsaved := false     # something was earned that the file doesn't hold yet
+static var _pending_ids: Array[String] = []     # earned since the last successful write
 
 
 static func has(id: String) -> bool:
@@ -31,10 +31,11 @@ static func unlock(id: String) -> bool:
 	if not ITEMS.has(id):
 		return false
 	if has(id):
-		if _unsaved:
+		if pending():
 			save()
 		return false
 	_have[id] = true
+	_pending_ids.append(id)
 	save()
 	return true
 
@@ -43,18 +44,25 @@ static func unlock(id: String) -> bool:
 ## this run, and pending() stays true until a later save() works: every further unlock and
 ## every career save tries again.
 static func save() -> bool:
-	_unsaved = not SaveFile.write(path, JSON.stringify({"unlocked": _have.keys()}, "\t"), "Unlocks")
-	return not _unsaved
+	if not SaveFile.write(path, JSON.stringify({"unlocked": _have.keys()}, "\t"), "Unlocks"):
+		return false
+	_pending_ids.clear()
+	return true
 
 
 ## True while something earned has not reached the file.
 static func pending() -> bool:
-	return _unsaved
+	return not _pending_ids.is_empty()
+
+
+## The career save carries these awards until the global unlocks file catches up.
+static func pending_ids() -> Array[String]:
+	return _pending_ids.duplicate()
 
 
 static func reload() -> void:
 	_loaded = true
-	_unsaved = false
+	_pending_ids.clear()
 	_have.clear()
 	SaveFile.recover(path)
 	if not FileAccess.file_exists(path):

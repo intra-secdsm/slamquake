@@ -34,13 +34,20 @@ func _ready() -> void:
 
 func _copy_old_saves() -> void:
 	for godot_dir in ["godot", "Godot"]:
-		var old := OS.get_data_dir().path_join(godot_dir).path_join(OLD_USER_DIR)
-		if not DirAccess.dir_exists_absolute(old):
-			continue
-		for f: String in OLD_SAVES:
-			var to := ProjectSettings.globalize_path("user://" + f)
-			if FileAccess.file_exists(old.path_join(f)) and not FileAccess.file_exists(to):
-				DirAccess.copy_absolute(old.path_join(f), to)
+		copy_old_saves(OS.get_data_dir().path_join(godot_dir).path_join(OLD_USER_DIR), "user://")
+
+
+## Copy each save in `old_dir` that `new_dir` doesn't have. A save in `new_dir` that was
+## caught mid-replacement (only its complete temporary file is there) is newer than anything
+## in the old folder: it is put in place first, and the old copy is left out.
+static func copy_old_saves(old_dir: String, new_dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(old_dir):
+		return
+	for f: String in OLD_SAVES:
+		var to := new_dir.path_join(f)
+		SaveFile.recover(to)
+		if FileAccess.file_exists(old_dir.path_join(f)) and not FileAccess.file_exists(to):
+			DirAccess.copy_absolute(old_dir.path_join(f), ProjectSettings.globalize_path(to))
 
 
 func save() -> void:

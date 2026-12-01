@@ -1,0 +1,105 @@
+{
+	"champion": "bruno_kessler",
+	"contender": "nova_reyes",
+	"defences": 0,
+	"difficulty": 2,
+	"history": [
+		[
+			"SATURDAY SLAMTIME",
+			"Thunder Mack defeated Zip Volta"
+		],
+		[
+			"SATURDAY SLAMTIME",
+			"Thunder Mack & Overclock defeated Silas Wren & Zip Volta"
+		],
+		[
+			"SATURDAY SLAMTIME",
+			"Zip Volta defeated Thunder Mack"
+		],
+		[
+			"NEON NIGHTMARE",
+			"Thunder Mack defeated Silas Wren"
+		],
+		[
+			"SATURDAY SLAMTIME",
+			"Thunder Mack defeated Kai Breakwater"
+		],
+		[
+			"SATURDAY SLAMTIME",
+			"Thunder Mack & Overclock and Quetzal Neón & Nova Reyes fought to a draw"
+		],
+		[
+			"SATURDAY SLAMTIME",
+			"Thunder Mack defeated Kai Breakwater"
+		]
+	],
+	"losses": {
+		"bruno_kessler": 1,
+		"kai_breakwater": 5,
+		"nova_reyes": 1,
+		"overclock": 3,
+		"quetzal_neon": 5,
+		"silas_wren": 6,
+		"thunder_mack": 1,
+		"zip_volta": 4
+	},
+	"partner": "overclock",
+	"points": {
+		"bruno_kessler": 26,
+		"kai_breakwater": 8,
+		"nova_reyes": 16,
+		"overclock": 9,
+		"quetzal_neon": 2,
+		"silas_wren": 2,
+		"thunder_mack": 15,
+		"zip_volta": 8
+	},
+	"reigns": {
+		"tag": 0,
+		"world": 0
+	},
+	"rival": "quetzal_neon",
+	"rng_seed": 4242,
+	"roster": [
+		"bruno_kessler",
+		"overclock",
+		"kai_breakwater",
+		"silas_wren",
+		"zip_volta",
+		"quetzal_neon",
+		"nova_reyes"
+	],
+	"story": "respect",
+	"tag_champs": [
+		"bruno_kessler",
+		"kai_breakwater"
+	],
+	"tag_wins": 1,
+	"teams": [
+		[
+			"bruno_kessler",
+			"kai_breakwater"
+		],
+		[
+			"silas_wren",
+			"zip_volta"
+		],
+		[
+			"quetzal_neon",
+			"nova_reyes"
+		]
+	],
+	"version": 1,
+	"week": 7,
+	"wins": {
+		"bruno_kessler": 6,
+		"kai_breakwater": 2,
+		"nova_reyes": 5,
+		"overclock": 3,
+		"quetzal_neon": 1,
+		"silas_wren": 1,
+		"thunder_mack": 5,
+		"zip_volta": 3
+	},
+	"you": "thunder_mack"
+}

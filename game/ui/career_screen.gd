@@ -89,6 +89,13 @@ func _show_start() -> void:
 			_layout("CAREER", "Your career's wrestler no longer exists (a created wrestler that was deleted).")
 			_build([{"text": "★  NEW CAREER  ★", "press": _show_new}, {"text": "Back", "press": _to_menu}])
 			return
+		if Career.has_save():
+			_page = "start"
+			_layout("CAREER", "Your saved career couldn't be read: it is damaged or incomplete, or was made by "
+				+ "a newer version of the game. A copy is kept in the save folder as %s."
+				% Career.unreadable_copy_path().get_file())
+			_build([{"text": "★  NEW CAREER  ★", "press": _show_new}, {"text": "Back", "press": _to_menu}])
+			return
 		_show_new()
 		return
 	_page = "start"
