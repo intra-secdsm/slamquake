@@ -444,7 +444,9 @@ func _odds(a: String, b: String) -> float:
 ## A new month: lock in the World title match and pick your rival.
 func _start_month() -> void:
 	var rng := _rng(3)
-	var r := ranking().filter(func(id: String) -> bool: return id != partner)
+	# the number one in the rankings, whoever that is: your tag partner too, as the rankings
+	# screen promises (they can then win the belt, or challenge you for it)
+	var r := ranking()
 	contender = r[0] if r else ""
 	if you == champion:
 		rival = contender
