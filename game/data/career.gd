@@ -116,6 +116,11 @@ static func load_saved() -> Career:
 	for dict in [c.points, c.wins, c.losses, c.reigns]:
 		for id in dict:
 			dict[id] = int(dict[id])
+	var pending_unlocks: Variant = d.get("pending_unlocks", [])
+	if pending_unlocks is Array:
+		for id in pending_unlocks:
+			if id is String:
+				Unlocks.unlock(id)
 	c._restore_unlocks()
 	return c
 
@@ -139,6 +144,8 @@ func save() -> bool:
 	var d := {"version": VERSION}
 	for key in _saved_keys():
 		d[key] = get(key)
+	if Unlocks.pending():
+		d["pending_unlocks"] = Unlocks.pending_ids()
 	unsaved = not SaveFile.write(path, JSON.stringify(d, "\t"), "Career")
 	if unsaved:
 		return false

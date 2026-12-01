@@ -438,6 +438,33 @@ func test_an_unlock_that_cannot_be_written_is_kept_and_saved_later() -> void:
 	assert_true(Unlocks.has("pyro_champion"), "so it is still there after a restart")
 
 
+func test_pending_ppv_unlock_survives_restarts() -> void:
+	Unlocks.unlock("hall_of_fame")    # an existing award from a different career
+	var tmp := ProjectSettings.globalize_path(Unlocks.path + ".tmp")
+	assert_eq(DirAccess.make_dir_absolute(tmp), OK)
+	c.week = Career.WEEKS - 1
+	var report := c.record("win")
+	assert_push_warning("can't write")
+	assert_true(report["saved"])
+	assert_has(report["unlocked"], Unlocks.ITEMS["pyro_champion"]["name"])
+
+	Unlocks.reload()    # first restart, while the unlocks file still can't be replaced
+	assert_false(Unlocks.has("pyro_champion"))
+	var back := Career.load_saved()
+	assert_eq(back.week, Career.WEEKS)
+	assert_true(Unlocks.has("pyro_champion"), "restored without replaying the match")
+	assert_true(back.save(), "another save during the outage preserves the award")
+
+	assert_eq(DirAccess.remove_absolute(tmp), OK)
+	Unlocks.reload()    # second restart, after the destination is writable
+	back = Career.load_saved()
+	assert_eq(back.week, Career.WEEKS)
+	Unlocks.reload()
+	assert_true(Unlocks.has("pyro_champion"), "recovery wrote the global unlocks file")
+	assert_true(Unlocks.has("hall_of_fame"), "recovery kept unrelated global awards")
+	assert_false(Unlocks.pending())
+
+
 func test_a_lost_title_unlock_is_earned_again_by_the_champion() -> void:
 	c.champion = c.you
 	c._start_month()
