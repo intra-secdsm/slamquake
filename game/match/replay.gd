@@ -27,6 +27,13 @@ func setup(m: Match) -> void:
 func _physics_process(_delta: float) -> void:
 	if not recording:
 		return
+	if not Settings.replays:
+		# nothing will be played back: don't read every wrestler each tick to keep it. If
+		# replays are switched on again, the tape starts afresh (a gap would mistime marks).
+		if not _buf.is_empty() or not _marks.is_empty():
+			_buf.clear()
+			_marks.clear()
+		return
 	var snap := []
 	for n in _tracked:
 		var ap := _model(n).anim_player
