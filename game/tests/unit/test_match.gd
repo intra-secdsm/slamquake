@@ -162,6 +162,49 @@ func test_referee_stands_still_at_the_ropes_during_a_count_out() -> void:
 	assert_eq(m.referee._anim, "idle", "and stands there, not walking on the spot")
 
 
+## Count-out time passes one physics step at a time here, straight through Match._count_out,
+## so the test (not the frame rate) decides how long someone is outside.
+func _outside_for(seconds: float) -> void:
+	var step := 1.0 / 64.0      # exact in binary, so whole seconds add up exactly
+	var t := 0.0
+	while t < seconds - 0.0001:
+		m._count_out(step)
+		t += step
+
+
+func test_getting_back_in_before_the_first_count_resets_it() -> void:
+	var b := m.wrestlers[1]
+	b.outside = true
+	_outside_for(0.75)
+	assert_eq(m.referee.mode, Referee.Mode.WATCH_OUTSIDE, "the referee went to watch")
+	assert_eq(m.outside_count(), 0)
+	b.outside = false
+	m._count_out(1.0 / 64.0)
+	assert_eq(m.referee.mode, Referee.Mode.FOLLOW, "and goes back to the action once he's in")
+	b.outside = true
+	_outside_for(0.5)
+	assert_eq(m.outside_count(), 0, "the next trip out starts from a whole second away")
+	_outside_for(0.5)
+	assert_eq(m.outside_count(), 1)
+
+
+func test_getting_back_in_after_the_count_started_resets_it() -> void:
+	var b := m.wrestlers[1]
+	b.outside = true
+	_outside_for(2.5)
+	assert_eq(m.outside_count(), 2)
+	b.outside = false
+	m._count_out(1.0 / 64.0)
+	assert_eq(m.outside_count(), 0)
+	assert_eq(m.hud._count_label.text, "", "the count leaves the screen")
+	assert_eq(m.referee.mode, Referee.Mode.FOLLOW)
+	b.outside = true
+	_outside_for(0.75)
+	assert_eq(m.outside_count(), 0, "no half-second carried over")
+	_outside_for(0.25)
+	assert_eq(m.outside_count(), 1)
+
+
 func _pad_b() -> InputEventJoypadButton:
 	var ev := InputEventJoypadButton.new()
 	ev.device = 0
