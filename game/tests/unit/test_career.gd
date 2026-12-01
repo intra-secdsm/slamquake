@@ -95,6 +95,55 @@ func test_winning_climbs_the_rankings_to_a_title_shot() -> void:
 	assert_eq(c.rival, c.contender)
 
 
+func test_a_partner_at_number_one_gets_the_title_shot() -> void:
+	c.points[c.partner] = 99
+	c._start_month()
+	assert_eq(c.ranking()[0], c.partner, "the rankings screen shows your partner on top")
+	assert_eq(c.contender, c.partner, "so your partner is the one booked, as the screen promises")
+	assert_ne(c.rival, c.partner, "your rivalry is with somebody else")
+	assert_eq(c.card(), c.card())
+	c.week = 1
+	assert_eq(c.card()["partner"], c.partner, "still your partner on tag night")
+	c.week = Career.WEEKS - 1
+	assert_eq(c.card()["kind"], "grudge", "you aren't in the title match")
+	assert_false(c.partner in c.card()["opponents"])
+	var report := c.record("win")
+	var title_line: String = report["results"][0]
+	assert_true(title_line.begins_with("WORLD TITLE:"), title_line)
+	assert_true(c.name_of(c.partner) in title_line, "your partner challenged for the belt: " + title_line)
+
+
+func test_the_title_shot_goes_to_the_number_one_on_the_rankings_screen() -> void:
+	var partner_led := 0
+	for seed_value in range(1, 31):     # seed 4 as Thunder Mack: his partner starts on top
+		var d := Career.start("thunder_mack", 2, seed_value)
+		for month in 3:
+			assert_eq(d.contender, d.ranking()[0], "seed %d, month %d" % [seed_value, month + 1])
+			partner_led += 1 if d.contender == d.partner else 0
+			for i in Career.WEEKS:
+				d.record("loss")
+	assert_gt(partner_led, 0, "some of those months were led by the partner")
+
+
+func test_a_partner_at_number_one_challenges_you_for_your_belt() -> void:
+	c.champion = c.you
+	c.points[c.partner] = 99
+	c._start_month()
+	assert_eq(c.contender, c.partner)
+	assert_eq(c.story, "title_defence")
+	assert_eq(c.rival, c.partner)
+	var beat: Dictionary = c.beats().back()
+	assert_eq(beat["cast"]["contender"], c.partner, "the story names your partner as challenger")
+	c.week = Career.WEEKS - 1
+	var card := c.card()
+	assert_eq(card["kind"], "title")
+	assert_eq(card["opponents"], [c.partner])
+	var ents := c.entrants()
+	assert_eq(Roster.get_entry(int(ents[1]["roster"]))["id"], c.partner)
+	c.record("loss")
+	assert_eq(c.champion, c.partner, "and can take it from you")
+
+
 func test_losing_the_title() -> void:
 	c.champion = c.you
 	c._start_month()
