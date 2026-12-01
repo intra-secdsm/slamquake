@@ -83,3 +83,17 @@ func test_every_audio_file_has_a_license_entry() -> void:
 		for f in DirAccess.get_files_at("res://assets/audio/" + dir):
 			if f.ends_with(".wav"):
 				assert_true(listed.has(dir + "/" + f), "%s/%s is in licenses.json" % [dir, f])
+
+
+func test_prop_meshes_leave_no_scene_behind() -> void:
+	Props._parts.clear()        # as on the first request of a run
+	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	var chair := Props.mesh_node("chair")
+	assert_not_null(chair.mesh)
+	chair.free()
+	assert_eq(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), orphans,
+		"the props scene the meshes were read from is gone")
+	for n in ["table", "table_piece_0"]:
+		var mi := Props.mesh_node(n)
+		assert_not_null(mi.mesh, n)
+		mi.free()
