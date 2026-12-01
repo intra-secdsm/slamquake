@@ -28,6 +28,8 @@ def main(argv):
                 i += 1
         else:
             i += 1
+    if labels and len(labels) != len(files):
+        sys.exit("grid.py: %d labels for %d images; each image needs its own label" % (len(labels), len(files)))
     tiles = []
     for f in files:
         im = Image.open(f).convert("RGB")
