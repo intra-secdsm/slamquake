@@ -32,10 +32,22 @@ static func write(path: String, text: String, who: String) -> bool:
 
 
 ## Before reading `path`: if a replacement was interrupted after the old file was moved away
-## but before the new one took its place, put the new one in place.
-static func recover(path: String) -> void:
-	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".tmp"):
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
+## but before the new one took its place, put the new one in place. Only a complete file is
+## moved: every save is a JSON object, and a temporary file cut short by a crash isn't one.
+## True if `path` now holds what the temporary file did.
+static func recover(path: String) -> bool:
+	if FileAccess.file_exists(path) or not complete(path + ".tmp"):
+		return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"),
+		ProjectSettings.globalize_path(path)) == OK
+
+
+## True if the file at `path` exists and holds a whole JSON object.
+static func complete(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var json := JSON.new()
+	return json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary
 
 
 ## Delete the file (and anything left of an interrupted write).
