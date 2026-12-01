@@ -66,16 +66,7 @@ func _new_match() -> void:
 	_match_time = 0.0
 	_over = false
 	_over_time = 0.0
-	_match.match_ended.connect(func(winner: Wrestler) -> void:
-		for i in 2:
-			var id: String = Roster.builtin()[GameState.match_entrants[i]["roster"]]["id"]
-			var r: Array = _record.get_or_add(id, [0, 0, 0])
-			r[2 if winner == null else (0 if winner == _match.wrestlers[i] else 1)] += 1
-		_over = true
-		_stats["matches"] += 1
-		var key := "%s%s/%s" % ["tag-" if _match.tag_mode else "", GameState.rules, _match.finish_reason]
-		_endings[key] = _endings.get(key, 0) + 1
-		_durations.append(_match_time))
+	_match.match_ended.connect(_on_match_ended)
 	var forced := {}
 	for pair in DevTools.get_arg("moves", "").split(",", false):
 		var kv := pair.split(":")
@@ -110,6 +101,19 @@ func _new_match() -> void:
 		t.broken.connect(func(_t: FoldingTable) -> void: _stats["tables"] += 1)
 
 
+## Every entrant's record, by team: in a tag match the reserves win or lose with their
+## partners, and a draw (null winner: a double count-out) is a draw for all of them.
+func _on_match_ended(winner: Wrestler) -> void:
+	for w in _match.wrestlers:
+		var r: Array = _record.get_or_add(_roster_id(w), [0, 0, 0])
+		r[2 if winner == null else (0 if w.team == winner.team else 1)] += 1
+	_over = true
+	_stats["matches"] += 1
+	var key := "%s%s/%s" % ["tag-" if _match.tag_mode else "", GameState.rules, _match.finish_reason]
+	_endings[key] = _endings.get(key, 0) + 1
+	_durations.append(_match_time)
+
+
 ## Credit every bit of health a wrestler loses to the opponent's latest move.
 func _track_damage() -> void:
 	for i in 2:
@@ -127,6 +131,10 @@ func _track_damage() -> void:
 			if lost > 0.0:
 				var d: Dictionary = _dealt.get_or_add(by_id, {})
 				d[last["move"]] = d.get(last["move"], 0.0) + lost)
+
+
+func _roster_id(w: Wrestler) -> String:
+	return Roster.get_entry(int(w.get_meta("roster", 0)))["id"]
 
 
 func _physics_process(delta: float) -> void:
