@@ -465,6 +465,25 @@ func test_pending_ppv_unlock_survives_restarts() -> void:
 	assert_false(Unlocks.pending())
 
 
+func test_pending_unlocks_in_the_career_file_are_checked() -> void:
+	assert_true(c.save())
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Career.path))
+	assert_false(d.has("pending_unlocks"), "nothing pending, nothing written")
+	for junk: Variant in ["pyro_champion", 5, {"pyro_champion": true}]:
+		d["pending_unlocks"] = junk
+		_put_save(JSON.stringify(d))
+		assert_not_null(Career.load_saved(), "a career with a mangled list still loads")
+		assert_false(Unlocks.has("pyro_champion"), "but awards nothing from it")
+	d["pending_unlocks"] = [7, "no_such_unlock", "", "pyro_champion"]
+	_put_save(JSON.stringify(d))
+	assert_not_null(Career.load_saved())
+	assert_true(Unlocks.has("pyro_champion"), "the one real award is kept")
+	assert_false(Unlocks.pending(), "and written")
+	assert_true(c.save())
+	d = JSON.parse_string(FileAccess.get_file_as_string(Career.path))
+	assert_false(d.has("pending_unlocks"), "the next save drops the list once the unlocks file has it")
+
+
 func test_a_lost_title_unlock_is_earned_again_by_the_champion() -> void:
 	c.champion = c.you
 	c._start_month()
