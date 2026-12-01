@@ -12,8 +12,18 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 - **Assets:** generated procedurally by Blender 5.2 Python scripts in [`blender/`](blender/)
 - **Design:** [`docs/DESIGN.md`](docs/DESIGN.md) · **Art pipeline:** [`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md) · **Credits/licenses:** [`docs/CREDITS.md`](docs/CREDITS.md)
 
-![Ring](docs/img/m1_ring.png)
-![Wrestlers](docs/img/m1_wrestlers.png)
+![A vertical suplex in the ring](docs/img/match.png)
+![Five of the roster in the ring](docs/img/roster.png)
+
+### Before and after the 1.02 remodel
+
+The wrestlers, ring and arena were rebuilt in 1.02: hands with fingers, defined muscles, combed
+hair, a face of their own for every wrestler, and a new stage, ramp and ring. The same scenes in
+1.01 and 1.03:
+
+![Faces in 1.01 and 1.03](docs/img/before_after_faces.png)
+![The roster in 1.01 and 1.03](docs/img/before_after_roster.png)
+![An entrance in 1.01 and 1.03](docs/img/before_after_arena.png)
 
 ## Getting started
 
