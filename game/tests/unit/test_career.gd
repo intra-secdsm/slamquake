@@ -571,3 +571,122 @@ func test_a_career_as_a_hidden_wrestler_survives_losing_the_unlock() -> void:
 	assert_true(back.playable(), "the career can still be played")
 	assert_eq(back.name_of(back.you), "Mister Midnight")
 
+
+
+# ---------------------------------------------------------------- reading a saved career
+
+const SAVE_101 := "res://tests/fixtures/career_v1.01.json"    # written by the 1.01 build
+
+
+func _put_save(text: String) -> void:
+	Career.erase_save()
+	var f := FileAccess.open(Career.path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _erase_unreadable_copies() -> void:
+	var dir := ProjectSettings.globalize_path(Career.path).get_base_dir()
+	for f in DirAccess.get_files_at(dir):
+		if f.begins_with(Career.path.get_file() + ".unreadable-"):
+			DirAccess.remove_absolute(dir.path_join(f))
+
+
+func test_a_save_from_1_01_plays_on() -> void:
+	_put_save(FileAccess.get_file_as_string(SAVE_101))
+	var back := Career.load_saved()
+	assert_not_null(back)
+	assert_true(back.playable())
+	assert_eq(back.you, "thunder_mack")
+	assert_eq(back.week, 7)
+	assert_eq(back.history.size(), 7)
+	for i in Career.WEEKS:        # a whole month of cards, tag match and pay-per-view included
+		var ents := back.entrants()
+		assert_eq(ents.size(), 4 if back.card()["partner"] != "" else 2)
+		for e in ents:
+			assert_gt(int(e["roster"]), -1)
+		assert_true(back.record("win")["saved"])
+	assert_eq(Career.load_saved().week, 7 + Career.WEEKS)
+
+
+func test_an_incomplete_save_is_not_offered_and_is_kept() -> void:
+	_erase_unreadable_copies()
+	var text := JSON.stringify({"version": 1, "you": "mister_midnight", "week": 1})
+	_put_save(text)
+	assert_true(Career.has_save())
+	assert_null(Career.load_saved(), "a career this incomplete can't be continued")
+	assert_push_warning("can't load")
+	assert_false(Unlocks.has("mister_midnight"), "nothing was unlocked on its say-so")
+	assert_eq(FileAccess.get_file_as_string(Career.path), text, "the file is left as it was")
+	var copy := Career.unreadable_copy_path()
+	assert_eq(FileAccess.get_file_as_string(copy), text, "and a copy is kept")
+	assert_null(Career.load_saved())
+	assert_eq(DirAccess.get_files_at(ProjectSettings.globalize_path(copy).get_base_dir()).count(copy.get_file()), 1)
+	# a new career saved over it leaves the copy alone
+	assert_true(c.save())
+	assert_not_null(Career.load_saved())
+	assert_eq(FileAccess.get_file_as_string(copy), text)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(copy))
+
+
+func test_every_kind_of_broken_save_is_refused() -> void:
+	_erase_unreadable_copies()
+	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE_101))
+	var breaks := {
+		"from a newer version": func(d: Dictionary) -> void: d["version"] = 2,
+		"no version": func(d: Dictionary) -> void: d.erase("version"),
+		"a field missing": func(d: Dictionary) -> void: d.erase("teams"),
+		"no wrestler": func(d: Dictionary) -> void: d["you"] = "",
+		"week as text": func(d: Dictionary) -> void: d["week"] = "7",
+		"a fractional week": func(d: Dictionary) -> void: d["week"] = 7.5,
+		"difficulty out of range": func(d: Dictionary) -> void: d["difficulty"] = 9,
+		"an unknown wrestler booked": func(d: Dictionary) -> void: d["roster"][0] = "nobody",
+		"a wrestler booked twice": func(d: Dictionary) -> void: d["roster"][1] = d["roster"][0],
+		"you in the roster": func(d: Dictionary) -> void: d["roster"][0] = d["you"],
+		"a short roster": func(d: Dictionary) -> void: d["roster"] = [d["partner"]],
+		"no ranking record": func(d: Dictionary) -> void: (d["points"] as Dictionary).erase(d["roster"][2]),
+		"a ranking record as text": func(d: Dictionary) -> void: d["wins"][d["you"]] = "lots",
+		"no tag teams": func(d: Dictionary) -> void: d["teams"] = [],
+		"a one-man team": func(d: Dictionary) -> void: d["teams"][0] = [d["teams"][0][0]],
+		"your partner on another team": func(d: Dictionary) -> void: d["teams"][0][0] = d["partner"],
+		"one tag champion": func(d: Dictionary) -> void: d["tag_champs"] = [d["tag_champs"][0]],
+		"an unknown champion": func(d: Dictionary) -> void: d["champion"] = "nobody",
+		"yourself as rival": func(d: Dictionary) -> void: d["rival"] = d["you"],
+		"reigns as a list": func(d: Dictionary) -> void: d["reigns"] = [0, 0],
+		"a broken history line": func(d: Dictionary) -> void: d["history"].append("won"),
+	}
+	for what: String in breaks:
+		var d: Dictionary = good.duplicate(true)
+		breaks[what].call(d)
+		_put_save(JSON.stringify(d))
+		assert_null(Career.load_saved(), what)
+	_put_save("{\"version\": 1, \"you\": ")
+	assert_null(Career.load_saved(), "half a file")
+	_put_save(JSON.stringify(good))
+	assert_not_null(Career.load_saved(), "and the untouched save still loads")
+	_erase_unreadable_copies()
+
+
+func test_the_menu_tells_an_unreadable_save_from_a_deleted_wrestler() -> void:
+	_erase_unreadable_copies()
+	_put_save(JSON.stringify({"version": 1, "you": "thunder_mack", "week": 1}))
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_frames(2)
+	assert_eq(screen._page, "start")
+	assert_true("couldn't be read" in screen._sub.text)
+	assert_true(Career.unreadable_copy_path().get_file() in screen._sub.text, "and says where the copy is")
+	assert_eq(_find_row(screen, "★  CONTINUE  ★"), -1)
+	assert_gt(_find_row(screen, "★  NEW CAREER  ★"), -1)
+	screen.queue_free()
+	# a complete career whose created wrestler was deleted says so instead
+	var e := CawStore.blank()
+	CawStore.put(e)
+	assert_true(Career.start(e["id"], 2, 5).save())
+	CawStore.remove(e["id"])
+	screen = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_frames(2)
+	assert_true("no longer exists" in screen._sub.text)
+	assert_false("couldn't be read" in screen._sub.text)
+	_erase_unreadable_copies()
