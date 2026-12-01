@@ -114,23 +114,15 @@ func _on_match_ended(winner: Wrestler) -> void:
 	_durations.append(_match_time)
 
 
-## Credit every bit of health a wrestler loses to the opponent's latest move.
+## Credit health lost to the wrestler and move that took it, as the damage lands. Damage
+## with no attacker (a fall, a missed dive, a table) isn't anyone's to credit.
 func _track_damage() -> void:
-	for i in 2:
-		var w := _match.wrestlers[i]
-		var by := _match.wrestlers[1 - i]
-		var by_id: String = Roster.builtin()[GameState.match_entrants[1 - i]["roster"]]["id"]
-		var last := {"move": "?", "hp": w.health}
-		by.move_performed.connect(func(_a: Wrestler, id: String) -> void: last["move"] = id)
-		w.struck.connect(func(a: Wrestler, _v: Wrestler, mv: Dictionary, _b: bool) -> void:
-			if a == by:
-				last["move"] = mv.get("anim", "strike"))
-		w.health_changed.connect(func(_w: Wrestler) -> void:
-			var lost: float = last["hp"] - w.health
-			last["hp"] = w.health
-			if lost > 0.0:
-				var d: Dictionary = _dealt.get_or_add(by_id, {})
-				d[last["move"]] = d.get(last["move"], 0.0) + lost)
+	for w in _match.wrestlers:
+		w.damaged.connect(func(_v: Wrestler, by: Wrestler, move_id: String, lost: float) -> void:
+			if by == null or lost <= 0.0:
+				return
+			var d: Dictionary = _dealt.get_or_add(_roster_id(by), {})
+			d[move_id] = d.get(move_id, 0.0) + lost)
 
 
 func _roster_id(w: Wrestler) -> String:
