@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.03 (2026-12-01)
+
+A bug-fix release. Controls and save files are unchanged: 1.02 career and Create-a-Wrestler saves
+carry over as they are.
+
+### Matches
+- **The count-out starts over when everyone is back in.** A wrestler who stepped out for less than
+  a second left the referee watching the floor, and on the next trip out the count reached one
+  almost at once.
+- **Nothing is taped with instant replays switched off.** Every match still recorded its last eight
+  seconds for a replay that would never play.
+
+### Career
+- **The World title shot goes to the number one in the rankings**, as the rankings screen says,
+  even when that is your tag partner. Your partner can now win the World title, or challenge you
+  for yours.
+- **An unlock survives a restart while the unlocks file can't be written.** The results page
+  reported the unlock and a successful save, but after a restart it was gone. The career save now
+  holds on to it until the unlocks file can be written.
+- **A damaged career save is no longer offered under Continue.** An incomplete or damaged save
+  (or one from a newer version) could open the hub and then fail to book the next show. The menu
+  now says the save couldn't be read, and a copy of it is kept in the save folder
+  (`career.json.unreadable-…`) before a new career replaces it.
+- **An interrupted save is never swapped for an older one.** If the game stopped while replacing a
+  save, a copy from the game's working-title days could be put in its place at the next start, and
+  a save cut short by a crash could be read as a real one.
+
+### For developers
+- The `--balance` soak credits damage to the move that dealt it. Every hit used to be booked to the
+  move before it, the first one as `?`. Wrestlers emit `damaged(victim, attacker, move_id, amount)`
+  as damage lands.
+- Soak win-loss records count every entrant of a tag match, by team, and a double count-out is a
+  draw for all four.
+- `tools/test.sh` stops with the importer's log and exit status when the asset import fails, instead
+  of running the tests against stale imports. `tools/test_test_sh.sh` checks it.
+- `tools/move_sheet.sh` keeps each time label with its own frame when a capture fails.
+  `tools/test_move_sheet.sh` checks it.
+- The props no longer keep a copy of the props scene for the whole session, which was reported as
+  leaked objects at exit.
+- 24 new tests cover the fixes above, including a career saved by 1.01.
+
 ## 1.02 (2026-11-10)
 
 A new look and a round of bug fixes. Controls are unchanged, and 1.01 career and Create-a-Wrestler
