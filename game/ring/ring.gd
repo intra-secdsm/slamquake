@@ -44,7 +44,18 @@ static func corner(i: int) -> Vector3:
 
 
 func _ready() -> void:
-	add_child(RING_SCENE.instantiate())
+	var scene := RING_SCENE.instantiate()
+	add_child(scene)
+	var surface := scene.find_child("ring", true, false) as MeshInstance3D
+	var inks := ["canvas", "canvas_logo", "canvas_ring"]
+	for i in surface.mesh.get_surface_count():
+		var layer := inks.find(surface.mesh.surface_get_material(i).resource_name)
+		if layer >= 0:
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://ring/canvas.gdshader")
+			mat.set_shader_parameter("half_width", canvas_half())
+			mat.set_shader_parameter("print_layer", layer)
+			surface.set_surface_override_material(i, mat)
 	ropes = RingRopes.new()
 	ropes.name = "Ropes"
 	add_child(ropes)

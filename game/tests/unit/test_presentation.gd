@@ -36,19 +36,40 @@ func test_crowd_fills_the_stands() -> void:
 	assert_eq(m.arena.heat, 1.0, "heat is clamped")
 
 
-func test_crowd_boxes_face_outward() -> void:
+func test_crowd_profiles_face_outward() -> void:
 	var crowd := Crowd.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	crowd._box(st, Vector3.ZERO, Vector3(0.4, 0.6, 0.2), 0.0, 0.0)
+	crowd._profile(st, Vector3.ZERO, [Vector3(-0.3, 0.2, 0.1), Vector3(0.3, 0.2, 0.1)], 0.0)
 	st.generate_normals()
 	var arrays := st.commit_to_arrays()
 	crowd.free()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	assert_eq(verts.size(), 36)
+	assert_gt(verts.size(), 0)
 	for i in verts.size():
-		assert_gt(normals[i].dot(verts[i]), 0.0, "normal %d points out of the box" % i)
+		assert_gt(normals[i].dot(verts[i]), 0.0, "normal %d points out of the profile" % i)
+
+
+func test_each_sign_has_a_fan_with_matching_motion() -> void:
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	var buffers := crowd._instances(crowd._seat_positions())
+	var fans := buffers[0]
+	var signs := buffers[1]
+	var holders := PackedFloat32Array()
+	for i in range(0, fans.size(), Crowd.INSTANCE_STRIDE):
+		if fans[i + 15] >= 1.0:
+			holders.append_array(fans.slice(i, i + 12))
+			holders.append(fans[i + 15])
+	var boards := PackedFloat32Array()
+	for i in range(0, signs.size(), Crowd.INSTANCE_STRIDE):
+		boards.append_array(signs.slice(i, i + 12))
+		boards.append(signs[i + 15])
+	assert_gt(signs.size(), 0)
+	assert_eq(holders, boards)
+	var signs_mesh: MultiMesh = crowd.get_node("Signs").multimesh
+	assert_eq(signs_mesh.instance_count * Crowd.INSTANCE_STRIDE, signs.size())
 
 
 func test_low_graphics_drops_haze_and_ssao() -> void:

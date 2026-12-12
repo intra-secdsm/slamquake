@@ -1,33 +1,34 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Fan-made signs: a coloured board with blocky "lettering". INSTANCE_CUSTOM.a matches the fan holding it.
-
-uniform float excitement : hint_range(0.0, 1.0) = 0.3;
-varying vec4 custom;
-
-float hash(float n) { return fract(sin(n) * 43758.5453); }
+#include "res://arena/fan_motion.gdshaderinc"
 
 void vertex() {
 	custom = INSTANCE_CUSTOM;
-	float r = custom.a;
-	float keen = hash(r * 91.7);
-	float e = clamp(excitement * (0.55 + keen * 0.9), 0.0, 1.0);
-	float ph = r * 6.2831;
-	VERTEX.y += max(0.0, sin(TIME * (3.5 + keen * 3.0) + ph)) * 0.14 * smoothstep(0.45, 1.0, e);
-	VERTEX.y += sin(TIME * (2.0 + keen) + ph) * 0.05 * e;
+	float tilt;
+	cheer(VERTEX, custom.a, 0.0, true, tilt);
 }
 
 void fragment() {
-	float r = custom.a;
-	vec2 uv = UV;
-	vec3 board = custom.rgb;
-	vec3 ink = hash(r * 7.0) > 0.5 ? vec3(0.02) : vec3(1.0, 0.1, 0.5);
-	// two lines of chunky letters
-	float line = step(0.18, uv.y) * step(uv.y, 0.42) + step(0.58, uv.y) * step(uv.y, 0.82);
-	float cell = floor(uv.x * 7.0) + floor(uv.y * 2.0) * 13.0;
-	float letter = step(0.35, hash(cell + r * 50.0)) * step(0.08, uv.x) * step(uv.x, 0.92);
-	float stroke = step(0.2, fract(uv.x * 7.0)) * step(fract(uv.x * 7.0), 0.85);
-	vec3 col = mix(board, ink, line * letter * stroke);
+	vec2 p = (UV - 0.5) * vec2(1.71, 1.0);
+	float variant = hash(custom.a * 51.7);
+	float d;
+	if (variant < 0.33) {
+		// Heart.
+		p.x = abs(p.x);
+		d = min(length(p - vec2(0.162, -0.13)) - 0.196, max(p.x * 0.83 + p.y * 0.74 - 0.28, -p.y));
+	} else if (variant < 0.66) {
+		// Double lightning.
+		p.x = p.x - 0.352 * sign(p.x) + p.y * 0.55;
+		d = max(abs(p.x - sign(p.y) * 0.069) - 0.144 + abs(p.y) * 0.32, abs(p.y) - 0.353);
+	} else {
+		// Star.
+		float a = mod(atan(p.x, -p.y) + PI / 5.0, TAU / 5.0) - PI / 5.0;
+		d = length(p) * (cos(a) + 2.1 * abs(sin(a))) - 0.38;
+	}
+	float border = max(abs(UV.x - 0.5) * 1.71 - 0.768, abs(UV.y - 0.5) - 0.43);
+	vec3 board = mix(custom.rgb, vec3(1.0), 0.22);
+	float aa = max(fwidth(UV.y), fwidth(UV.x));
+	vec3 col = mix(vec3(0.015, 0.009, 0.05), board, smoothstep(-aa, aa, min(d, abs(border) - 0.018)));
 	ALBEDO = col;
-	EMISSION = col * 0.12;
+	EMISSION = col * 0.14;
 }
