@@ -34,12 +34,13 @@ uniform float wristbands = 1.0;
 uniform float elbowpads = 0.0;
 uniform float shirt = 0.0;
 uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
-// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit, 8 storm, 9 voltage, 10 supernova
-uniform int pattern_style : hint_range(0, 10) = 0;
-// face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic, 8 visor, 9 stardust
-uniform int paint_style : hint_range(0, 9) = 0;
-// luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal
-uniform int mask_style : hint_range(0, 4) = 0;
+// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit, 8 storm, 9 voltage, 10 supernova,
+// 11 iron, 12 checkmate, 13 surf, 14 havoc, 15 lunar
+uniform int pattern_style : hint_range(0, 15) = 0;
+// face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic, 8 visor, 9 stardust, 10 punk
+uniform int paint_style : hint_range(0, 10) = 0;
+// luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal, 5 eclipse
+uniform int mask_style : hint_range(0, 5) = 0;
 // tattoo (left side): 0 none, 1 armband, 2 sleeve, 3 chest
 uniform int tattoo_style : hint_range(0, 3) = 0;
 uniform float skin_roughness = 0.42;
@@ -270,9 +271,13 @@ void fragment() {
 			paint = head * fill(sd - 0.0028, px);
 		} else if (paint_style >= 7) {
 			// The visor (8) is a separate mesh attached to the head.
-			if (paint_style == 9 && head > 0.5 && mask_style == 0) {
+			if ((paint_style == 9 || paint_style == 10) && head > 0.5 && mask_style == 0) {
 				float lip = ellipse(vec2(p.x, z - mz + 0.001), vec2(0.022, 0.007));
-				stardust(vec2(hu, z), px, mouth * fill(lip, px), col, paint);
+				if (paint_style == 9) {
+					stardust(vec2(hu, z), px, mouth * fill(lip, px), col, paint);
+				} else {
+					punk_paint(vec2(hu, z), px, mouth * fill(lip, px), col, paint);
+				}
 			} else if (paint_style == 7 && head > 0.5 && mask_style == 0) {
 				optic_paint(vec2(-hu, z), px, col, plate, glow);
 			}
@@ -516,9 +521,13 @@ void fragment() {
 
 	// luchador mask over the head (and the neck down to the collar), outlined in the trim colour
 	float mask_m = 0.0;
-	if (mask_style == 4) {
+	if (mask_style >= 4) {
 		if (z >= 1.39 - px) {
-			mask_m = apply_quetzal_mask(hp, ax, arm, px, col, foil);
+			if (mask_style == 4) {
+				mask_m = apply_quetzal_mask(hp, ax, arm, px, col, foil);
+			} else {
+				mask_m = eclipse_mask(hp, ax, arm, px, col, foil);
+			}
 		}
 	} else if (mask_style > 0) {
 		float eye = ellipse(rot(hp - vec2(0.033, 1.7925), -0.17), vec2(0.0195, 0.0128));
@@ -565,9 +574,9 @@ void fragment() {
 	sss = mix(sss, 0.0, max(cloth, max(paint * 0.6, plate)));
 	spec = mix(spec, 0.4, cloth);
 
-	if (mask_style == 4 || pattern_style >= 6) {
+	if (mask_style >= 4 || pattern_style >= 6) {
 		rough = mix(rough, 0.44, gear);
-		if (mask_style == 4) {
+		if (mask_style >= 4) {
 			rough = mix(rough, 0.52, mask_m);
 			spec = mix(spec, 0.25, mask_m);
 		}
@@ -593,7 +602,7 @@ void fragment() {
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	EMISSION = aura_color * aura * (edge * 6.0 + 0.15) + glow * (1.0 - mask_m);
 	// Keep the embroidery legible on the dark entrance ramp.
-	float neon = max(gear, mask_style == 4 ? mask_m : 0.0);
+	float neon = max(gear, mask_style >= 4 ? mask_m : 0.0);
 	EMISSION += diodes * gear * (1.0 - mask_m) * 1.45;
 	EMISSION += col * (0.19 * foil + neon * (0.08 + 0.28 * edge));
 }

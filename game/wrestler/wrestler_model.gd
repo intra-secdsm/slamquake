@@ -16,7 +16,8 @@ const SURGE_SHADER := preload("res://fx/overclock_hair.gdshader")
 
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
-const LOCKS := ["tempest", "dynamo", "flare"]
+const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot"]
+const FULL_COVERS := ["quetzal", "eclipse"]
 
 static var _manifest: Dictionary = {}
 
@@ -111,7 +112,7 @@ func apply_look() -> void:
 	var undercut := l.hair_style == "surge" or l.hair_style in LOCKS
 	var base_hair := "buzz" if undercut else l.hair_style
 	for style in _hair:
-		_hair[style].visible = style == base_hair and l.mask != "quetzal"
+		_hair[style].visible = style == base_hair and l.mask not in FULL_COVERS
 	# a full mask covers the face, beard and all
 	var face_hidden := l.mask != "none" and l.mask != "half"
 	for style in _facial:
@@ -175,8 +176,10 @@ func _mount_head_piece(scene: PackedScene) -> Node3D:
 
 func _update_headliners(l: WrestlerLook) -> void:
 	var visor := l.face_paint == "visor" and l.mask == "none"
+	var eclipse := l.mask == "eclipse"
+	var guard := l.hair_style == "headguard" and l.mask not in FULL_COVERS
 	if not _headliner_mat:
-		if not visor and l.hair_style not in LOCKS:
+		if not visor and not guard and not eclipse and l.hair_style not in LOCKS:
 			return
 		var piece := _mount_head_piece(HEADLINERS)
 		_headliner_mat = ShaderMaterial.new()
@@ -185,18 +188,20 @@ func _update_headliners(l: WrestlerLook) -> void:
 			_headliners[String(mi.name)] = mi
 			mi.material_override = _headliner_mat
 	for style in LOCKS:
-		_headliners[style].visible = l.hair_style == style and l.mask != "quetzal"
+		_headliners[style].visible = l.hair_style == style and l.mask not in FULL_COVERS
 	_headliners["visor"].visible = visor
+	_headliners["headguard"].visible = guard
+	_headliners["eclipse"].visible = eclipse
 	_headliner_mat.set_shader_parameter("dye", l.hair_color)
 	_headliner_mat.set_shader_parameter("band_color", l.trunks_color)
-	_headliner_mat.set_shader_parameter("edging", l.trim_color)
+	_headliner_mat.set_shader_parameter("edging", l.mask_trim if eclipse else l.trim_color)
 	_headliner_mat.set_shader_parameter("lens", l.paint_color)
-	_headliner_mat.set_shader_parameter("frame", l.paint_color2)
+	_headliner_mat.set_shader_parameter("frame", l.mask_color if eclipse else l.paint_color2)
 
 
 func _update_overclock(l: WrestlerLook) -> void:
 	var optic := l.face_paint == "optic" and l.mask == "none"
-	var surge := l.hair_style == "surge" and l.mask != "quetzal"
+	var surge := l.hair_style == "surge" and l.mask not in FULL_COVERS
 	if not _optic:
 		if not optic and not surge:
 			return

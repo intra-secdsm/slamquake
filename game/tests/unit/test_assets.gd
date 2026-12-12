@@ -179,6 +179,48 @@ func test_visor_is_independent_of_hair_and_hides_under_a_mask() -> void:
 	assert_false(model.skeleton.find_child("flare", true, false).is_visible_in_tree())
 
 
+func test_last_five_presets_switch_gear_on_the_same_preview() -> void:
+	var designs := {
+		"bruno_kessler": ["headguard", "iron", 11],
+		"silas_wren": ["gambit", "checkmate", 12],
+		"kai_breakwater": ["breaker", "surf", 13],
+		"roxy_ravage": ["riot", "havoc", 14],
+		"mister_midnight": ["eclipse", "lunar", 15],
+	}
+	for entry in Roster.builtin() + Roster.hidden():
+		if not designs.has(entry.id):
+			continue
+		var expected: Array = designs[entry.id]
+		var look := WrestlerLook.from_dict(entry.look.to_dict())
+		assert_eq(look.pattern, expected[1], entry.id)
+		model.look = look
+		var material := model.body.material_override as ShaderMaterial
+		assert_eq(material.get_shader_parameter("pattern_style"), expected[2])
+		for spec in designs.values():
+			var item := model.skeleton.find_child(spec[0], true, false) as MeshInstance3D
+			assert_not_null(item, spec[0])
+			if item:
+				assert_eq(item.is_visible_in_tree(), spec == expected, spec[0])
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_eclipse_hides_hair_and_releases_it_when_removed() -> void:
+	var look := WrestlerLook.from_dict({"hair_style": "riot", "mask": "eclipse", "face_paint": "visor"})
+	model.look = look
+	var guard := model.skeleton.find_child("eclipse", true, false) as MeshInstance3D
+	assert_not_null(guard)
+	if not guard:
+		return
+	assert_true(guard.is_visible_in_tree())
+	for part in ["riot", "hair_buzz", "visor"]:
+		assert_false(model.skeleton.find_child(part, true, false).is_visible_in_tree(), part)
+	look.mask = "none"
+	model.apply_look()
+	assert_false(guard.is_visible_in_tree())
+	for part in ["riot", "hair_buzz", "visor"]:
+		assert_true(model.skeleton.find_child(part, true, false).is_visible_in_tree(), part)
+
+
 func test_every_audio_file_has_a_license_entry() -> void:
 	var listed := {}
 	for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/licenses.json")):

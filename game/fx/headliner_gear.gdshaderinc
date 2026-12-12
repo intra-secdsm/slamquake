@@ -47,6 +47,8 @@ void patch(float d, float width, float px, vec3 ink, inout vec3 base, inout floa
 	foil = mix(foil, stroke(d - width * 0.4, width * 0.55, px), backing);
 }
 
+#include "res://fx/contender_gear.gdshaderinc"
+
 void storm_gear(vec3 p, float px, inout vec3 base, out float foil) {
 	float x = abs(p.x);
 	float y = waist - p.z;
@@ -120,7 +122,9 @@ vec3 ring_pad(vec3 p, float px, out float foil) {
 	foil = max(stroke(rim - 0.059, 0.0035, px), stroke(abs(q.y) - 0.073, 0.003, px));
 	if (p.y < -0.02) {
 		float d = pattern_style == SUPERNOVA ? star5(q, 0.046, 0.5) : lightning(q * 1.83) / 1.83;
-		if (pattern_style == VOLTAGE) {
+		if (pattern_style >= IRON) {
+			d = insignia_d(q);
+		} else if (pattern_style == VOLTAGE) {
 			d = abs(abs(q.y + 0.38 * abs(q.x)) - 0.018) - 0.007;
 		}
 		patch(d, 0.004, px, pattern_color, base, foil);
@@ -137,7 +141,7 @@ vec3 ring_boot(vec3 p, float px, out float foil) {
 	float vamp = max(arc - 0.039, 0.095 - z);
 	vec3 base = mix(boots_color, pads_color, fill(vamp, px));
 	foil = stroke(vamp, 0.0025, px);
-	if (pattern_style == VOLTAGE) {
+	if (pattern_style == VOLTAGE || pattern_style == IRON || pattern_style == HAVOC) {
 		// Three hook-and-loop straps on a shorter, lightweight boot.
 		float strap = abs(mod(z + arc * 0.33, 0.069) - 0.0345) - 0.018;
 		float edge = max(strap, max(arc - 0.093, 0.123 - z));
@@ -151,6 +155,9 @@ vec3 ring_boot(vec3 p, float px, out float foil) {
 	if (arc > 0.046 && z > 0.122) {
 		vec2 q = vec2(arc - 0.097, z - boot_top + 0.153);
 		float emblem = pattern_style == SUPERNOVA ? star5(q, 0.042, 0.46) : lightning(q);
+		if (pattern_style >= IRON) {
+			emblem = insignia_d(q);
+		}
 		patch(emblem, 0.003, px, pattern_color, base, foil);
 	}
 	float trim = min(abs(cuff - 0.016), abs(z - 0.043));
@@ -173,6 +180,10 @@ float ring_wraps(vec3 p, float px, inout vec3 base, out float foil) {
 	base = mix(pads_color, pattern_color, fill(edge + 0.024, px));
 	base *= 1.0 - 0.26 * rib;
 	foil = max(stroke(edge + 0.009, 0.004, px), stroke(edge + 0.022, 0.002, px));
+	if (pattern_style == IRON || pattern_style == HAVOC) {
+		float angle = atan(q.y + 0.048 * s, dot(q, vec3(0.643, 0.0, 0.766)));
+		foil = max(foil, rivets(vec2(angle * 0.15 / PI, min(abs(s - 0.522), abs(s - 0.315))), px));
+	}
 	if (pattern_style == STORM && s < 0.4) {
 		base = mix(pads_color, MIDNIGHT, fill(elbow + 0.025, px));
 		foil = max(foil, stroke(elbow + 0.036, 0.003, px));
@@ -208,6 +219,10 @@ float apply_headliner_gear(vec3 p, float px, float arm, float lower, float shirt
 	} else if (knee_m > 0.0) {
 		base = ring_pad(p, px, metal);
 		gear = knee_m;
+	} else if (pattern_style == SURF && boots < 0.5 && z < 0.21 && wristbands > 0.5) {
+		gear = band(z, 0.077, 0.19, w);
+		base = mix(pads_color, pattern_color, stroke(z - 0.137, 0.021, px));
+		metal = stroke(abs(z - 0.134) - 0.044, 0.004, px);
 	} else if (boot_m > 0.0) {
 		base = ring_boot(p, px, metal);
 		gear = boot_m;
@@ -221,8 +236,18 @@ float apply_headliner_gear(vec3 p, float px, float arm, float lower, float shirt
 				storm_gear(p, px, base, metal);
 			} else if (pattern_style == VOLTAGE) {
 				voltage_gear(p, px, base, metal);
-			} else {
+			} else if (pattern_style == SUPERNOVA) {
 				nova_gear(p, px, top_m > 0.0, base, metal);
+			} else if (pattern_style == IRON) {
+				iron_gear(p, px, base, metal);
+			} else if (pattern_style == CHECKMATE) {
+				checkmate_gear(p, px, base, metal);
+			} else if (pattern_style == SURF) {
+				surf_gear(p, px, base, metal);
+			} else if (pattern_style == HAVOC) {
+				havoc_gear(p, px, top_m > 0.0, base, metal);
+			} else if (pattern_style == LUNAR) {
+				lunar_gear(p, px, base, metal);
 			}
 			metal = max(metal, singlet_m * stroke(tank_d + 0.005, 0.005, px));
 			metal = max(metal, top_m * stroke(tank(p, 1.45, 1.345) + 0.005, 0.005, px));
