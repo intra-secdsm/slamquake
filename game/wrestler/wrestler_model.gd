@@ -8,6 +8,8 @@ const MANIFEST_PATH := "res://assets/generated/wrestler.json"
 const BODY_SHADER := preload("res://fx/wrestler_body.gdshader")
 const HAIR_SHADER := preload("res://fx/wrestler_hair.gdshader")
 const EYES_SHADER := preload("res://fx/wrestler_eyes.gdshader")
+const CREST_SCENE := preload("res://assets/generated/quetzal_crest.glb")
+const CREST_SHADER := preload("res://fx/quetzal_crest.gdshader")
 
 static var _manifest: Dictionary = {}
 
@@ -25,6 +27,8 @@ var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
 var _body_mat := ShaderMaterial.new()
 var _hair_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
+var _crest: BoneAttachment3D
+var _crest_mat: ShaderMaterial
 var _model: Node3D
 # Clips that end at another arena level (floor, apron, turnbuckle): this model's own copy of each,
 # with the root track's index and the untouched source key heights. See _set_absolute_root_height().
@@ -89,8 +93,9 @@ func apply_look() -> void:
 			var idx := mi.find_blend_shape_by_name(shape)
 			if idx >= 0:
 				mi.set_blend_shape_value(idx, amount)
+	_update_crest(l)
 	for style in _hair:
-		_hair[style].visible = style == l.hair_style
+		_hair[style].visible = style == l.hair_style and l.mask != "quetzal"
 	# a full mask covers the face, beard and all
 	var face_hidden := l.mask != "none" and l.mask != "half"
 	for style in _facial:
@@ -133,6 +138,29 @@ func apply_look() -> void:
 	m.set_shader_parameter("tattoo_color", l.tattoo_color)
 	_hair_mat.set_shader_parameter("hair_color", l.hair_color)
 	_eyes_mat.set_shader_parameter("iris_color", l.eye_color)
+
+
+## The crest is modelled in the body's rest coordinates. Bind it once, then
+## reuse it as the player changes masks or dyes in Create-a-Wrestler.
+func _update_crest(l: WrestlerLook) -> void:
+	if l.mask != "quetzal":
+		if _crest:
+			_crest.hide()
+		return
+	if not _crest:
+		_crest = BoneAttachment3D.new()
+		_crest.bone_name = "head"
+		skeleton.add_child(_crest)
+		var plumes := CREST_SCENE.instantiate() as Node3D
+		plumes.transform = skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
+		_crest.add_child(plumes)
+		_crest_mat = ShaderMaterial.new()
+		_crest_mat.shader = CREST_SHADER
+		for mi in plumes.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = _crest_mat
+	_crest_mat.set_shader_parameter("dye", l.mask_color)
+	_crest_mat.set_shader_parameter("gold", l.mask_trim)
+	_crest.show()
 
 
 ## Index of an enum property's value (0 = the first choice, usually "none").

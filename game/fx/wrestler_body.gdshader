@@ -34,12 +34,12 @@ uniform float wristbands = 1.0;
 uniform float elbowpads = 0.0;
 uniform float shirt = 0.0;
 uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
-// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split
-uniform int pattern_style : hint_range(0, 5) = 0;
+// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage
+uniform int pattern_style : hint_range(0, 6) = 0;
 // face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber
 uniform int paint_style : hint_range(0, 6) = 0;
-// luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask)
-uniform int mask_style : hint_range(0, 3) = 0;
+// luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal
+uniform int mask_style : hint_range(0, 4) = 0;
 // tattoo (left side): 0 none, 1 armband, 2 sleeve, 3 chest
 uniform int tattoo_style : hint_range(0, 3) = 0;
 uniform float skin_roughness = 0.42;
@@ -135,6 +135,8 @@ float feather(vec2 p, vec2 o, float a, float len, float wid) {
 	float hw = wid * smoothstep(0.0, 0.1, s) * pow(1.0 - s, 0.7);
 	return max(abs(q.y - 0.18 * len * s * s) - hw, max(-q.x, q.x - len));
 }
+
+#include "res://fx/quetzal.gdshaderinc"
 
 void vertex() {
 	rest = vec3((UV.x - 0.5) * 4.0, ((1.0 - UV2.y) - 0.5) * 4.0, (1.0 - UV.y) * 4.0);
@@ -384,7 +386,7 @@ void fragment() {
 	float knee_m = leg * band(z, 0.46, 0.62, w) * kneepads;
 	col = mix(col, pads_color, knee_m);
 
-	float wrist_m = arm * band(limb_t, 0.67, 0.75, max(0.004, px)) * wristbands;
+	float wrist_m = pattern_style == 6 ? 0.0 : arm * band(limb_t, 0.67, 0.75, max(0.004, px)) * wristbands;
 	float elbow_m = arm * band(limb_t, 0.36, 0.45, max(0.004, px)) * elbowpads;
 	col = mix(col, pads_color, max(wrist_m, elbow_m));
 
@@ -399,6 +401,46 @@ void fragment() {
 		stripe = fill((abs(fract(ang * stripes - 0.25) - 0.5) - 0.25) * TAU * 0.17 / stripes, px);
 	}
 	col = mix(col, mix(shirt_color, stripe_color, stripe), shirt_m);
+
+	// Plumage replaces only the garments actually worn, under any title belt.
+	float foil = 0.0;
+	float gear = 0.0;
+	if (pattern_style == 6) {
+		float gold;
+		vec3 fabric;
+		if (z <= waist + w && lower > 0.0) {
+			float bottom = tights > 0.5 ? boot_top : trunks_bottom;
+			gear = lower * band(z, bottom, waist, w);
+			fabric = plumage_tights(p, px, gold);
+			col = mix(col, fabric, gear);
+			foil = gold * gear;
+		}
+		if (boot_m > 0.0) {
+			fabric = plumage_boot(p, px, gold);
+			col = mix(col, fabric, boot_m);
+			foil = mix(foil, gold, boot_m);
+			gear = max(gear, boot_m);
+		}
+		if (knee_m > 0.0) {
+			fabric = plumage_pad(p, px, gold);
+			col = mix(col, fabric, knee_m);
+			foil = mix(foil, gold, knee_m);
+			gear = max(gear, knee_m);
+		}
+		if (arm > 0.0 && wristbands > 0.0) {
+			// The thumb has its own skin weights. Project along the arm instead of
+			// letting the limb coordinate wrap the cuff back over the thumb.
+			vec3 from_wrist = vec3(ax, p.y, z) - vec3(0.66, 0.002, 1.142);
+			float t = 0.775 + dot(from_wrist, vec3(0.76, -0.1, -0.64)) / 0.78;
+			float guard = max(band(t, 0.553, 0.759, px), band(t, 0.19, 0.27, px));
+			float cuff = arm * guard * (1.0 - shirt_m);
+			fabric = plumage_cuff(p, t, px, gold);
+			col = mix(col, fabric, cuff);
+			foil = mix(foil, gold, cuff);
+			gear = max(gear, cuff);
+		}
+		col = mix(col, trim_color, foil);
+	}
 
 	// championship belt: a black leather strap round the waist, a big oval plate over the navel
 	// with a raised star and rim, and smaller plates over the hips
@@ -416,6 +458,8 @@ void fragment() {
 		float side_plate = strap * front * fill((length(sq / vec2(0.035, 0.034)) - 1.0) * 0.034, px);
 		belt_metal = max(main_plate, side_plate);
 		belt_m = max(strap, belt_metal);
+		foil *= 1.0 - belt_m;
+		gear *= 1.0 - belt_m;
 		vec3 metal = belt == 1 ? vec3(1.0, 0.76, 0.22) : vec3(0.93, 0.95, 1.0);
 		float relief = max(stroke(oval + 0.006, 0.0022, px), fill(star5(q, 0.045, 0.45), px));
 		col = mix(col, vec3(0.03, 0.025, 0.02), strap);
@@ -424,7 +468,11 @@ void fragment() {
 
 	// luchador mask over the head (and the neck down to the collar), outlined in the trim colour
 	float mask_m = 0.0;
-	if (mask_style > 0) {
+	if (mask_style == 4) {
+		if (z >= 1.39 - px) {
+			mask_m = apply_quetzal_mask(hp, ax, arm, px, col, foil);
+		}
+	} else if (mask_style > 0) {
 		float eye = ellipse(rot(hp - vec2(0.033, 1.7925), -0.17), vec2(0.0195, 0.0128));
 		float mouth_hole = ellipse(vec2(hu, z - 1.7245), vec2(0.024, 0.0135));
 		float cover;
@@ -459,7 +507,7 @@ void fragment() {
 		col = mix(col, mix(mask_color, mask_trim, trim), mask_m);
 	}
 
-	float cloth = clamp(tight_m + upper_m + top_m + boot_m + knee_m + wrist_m + elbow_m + shirt_m + mask_m + belt_m, 0.0, 1.0);
+	float cloth = clamp(gear + tight_m + upper_m + top_m + boot_m + knee_m + wrist_m + elbow_m + shirt_m + mask_m + belt_m, 0.0, 1.0);
 	rough = mix(rough, 0.55, paint);                // matte greasepaint
 	rough = mix(rough, 0.28, plate);
 	rough = mix(rough, 0.35, max(upper_m, top_m));  // shiny spandex
@@ -469,13 +517,34 @@ void fragment() {
 	sss = mix(sss, 0.0, max(cloth, max(paint * 0.6, plate)));
 	spec = mix(spec, 0.4, cloth);
 
+	if (mask_style == 4 || pattern_style == 6) {
+		rough = mix(rough, 0.44, gear);
+		if (mask_style == 4) {
+			rough = mix(rough, 0.52, mask_m);
+			spec = mix(spec, 0.25, mask_m);
+		}
+		rough = mix(rough, 0.3, foil);
+		// Surface gradient of the embossed foil in view space (no tangent UVs on the body).
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 a = cross(dy, NORMAL);
+		vec3 b = cross(NORMAL, dx);
+		float det = dot(dx, a);
+		float relief = 0.00055 * foil * (1.0 - smoothstep(0.002, 0.007, px));
+		vec3 slope = dFdx(relief) * a + dFdy(relief) * b;
+		NORMAL = normalize(NORMAL - slope * sign(det) / max(abs(det), 1e-10));
+	}
+
 	ALBEDO = col;
 	ROUGHNESS = rough;
-	METALLIC = max(0.85 * plate * (1.0 - mask_m), (belt == 1 ? 0.95 : 0.7) * belt_metal);
+	METALLIC = 0.5 * foil + max(0.85 * plate * (1.0 - mask_m), (belt == 1 ? 0.95 : 0.7) * belt_metal);
 	SPECULAR = spec;
 	SSS_STRENGTH = sss;
-	RIM = rim_strength;
+	RIM = rim_strength * (1.0 - 0.65 * foil);
 	RIM_TINT = 0.6;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	EMISSION = aura_color * aura * (edge * 6.0 + 0.15) + glow * (1.0 - mask_m);
+	// Keep the embroidery legible on the dark entrance ramp.
+	float neon = max(gear, mask_style == 4 ? mask_m : 0.0);
+	EMISSION += col * (0.19 * foil + neon * (0.08 + 0.28 * edge));
 }

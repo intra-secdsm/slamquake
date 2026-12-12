@@ -74,6 +74,36 @@ func test_bald_hides_all_hair() -> void:
 		assert_false(hair.visible)
 
 
+func test_quetzal_crest_follows_mask_changes_and_dyes() -> void:
+	var original: WrestlerLook = Roster.get_entry(Roster.find("quetzal_neon"))["look"]
+	var look := WrestlerLook.from_dict(original.to_dict())
+	assert_eq(look.mask, "quetzal")
+	assert_eq(look.pattern, "plumage")
+	look.hair_style = "mullet"
+	model.look = look
+	var crest := model.skeleton.find_children("*", "BoneAttachment3D", false, false)
+	assert_eq(crest.size(), 1)
+	var mount := crest[0] as BoneAttachment3D
+	assert_eq(mount.get_bone_idx(), model.skeleton.find_bone("head"))
+	var plumes := mount.find_child("plumes", true, false) as MeshInstance3D
+	assert_true(plumes.is_visible_in_tree())
+	var hair := model.skeleton.find_child("hair_mullet", true, false) as MeshInstance3D
+	assert_false(hair.visible)
+	look.mask = "wings"
+	model.apply_look()
+	assert_false(plumes.is_visible_in_tree())
+	assert_true(hair.visible)
+	look.mask = "quetzal"
+	look.mask_color = Color.RED
+	look.mask_trim = Color.WHITE
+	model.apply_look()
+	assert_true(plumes.is_visible_in_tree())
+	var mat := plumes.material_override as ShaderMaterial
+	assert_eq(mat.get_shader_parameter("dye"), Color.RED)
+	assert_eq(mat.get_shader_parameter("gold"), Color.WHITE)
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
 func test_every_audio_file_has_a_license_entry() -> void:
 	var listed := {}
 	for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/licenses.json")):

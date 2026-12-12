@@ -214,23 +214,25 @@ static func _bruno() -> WrestlerLook:
 
 static func _quetzal() -> WrestlerLook:
 	var l := WrestlerLook.new()
-	_face(l, -0.2, -0.3, -0.2, 0.0, -0.2, 0.2, 0.2)
-	l.mass = -0.5
-	l.muscle = 0.35
+	_face(l, -0.2, -0.3, -0.2, 0.0, -0.2, -0.6, 0.2)
+	l.mass = -0.45
+	l.muscle = 0.76
 	l.height = 0.96
-	l.skin_color = Color(0.7, 0.48, 0.33)
+	l.skin_color = Color("ad6846")
 	l.hair_style = "bald"
-	l.mask = "wings"
-	l.mask_color = Color("1fd65a")
-	l.mask_trim = Color("ffd400")
-	l.trunks_color = Color("1fd65a")
-	l.trim_color = Color("ffd400")
+	l.eye_color = Color("7a3c17")
+	l.mask = "quetzal"
+	l.mask_color = Color("00bd80")
+	l.mask_trim = Color("ffb62c")
+	l.trunks_color = Color("008666")
+	l.trim_color = l.mask_trim
 	l.tights = true
-	l.tights_color = Color("0d5e2c")
-	l.pattern = "flames"
-	l.pattern_color = Color("ffd400")
-	l.pads_color = Color("ffd400")
-	l.boots_color = Color(0.95, 0.95, 0.95)
+	l.tights_color = Color("10203b")
+	l.pattern = "plumage"
+	l.pattern_color = l.mask_color
+	l.pads_color = Color("006454")
+	l.boots_color = Color("10203b")
+	l.boot_top = 0.445
 	return l
 
 
