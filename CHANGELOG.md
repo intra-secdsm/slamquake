@@ -1,5 +1,74 @@
 # Changelog
 
+## 1.04 (2026-12-12)
+
+A new look for the whole roster, livelier movement and new sounds for the arena. Controls are
+unchanged, and 1.03 career and Create-a-Wrestler saves carry over as they are: created wrestlers
+keep their looks, themes and move sets.
+
+### New look
+- **Every wrestler on the roster has signature ring gear.** Thunder Mack has a swept mullet, a
+  headband and a horseshoe moustache. Zip Volta has a fanned mohawk and a mirrored visor. Bruno
+  Kessler has vented headgear and a strongman singlet. Quetzal Neón has a sculpted feather crest and
+  a laced mask. Silas Wren has a chess kit with a rook crest. Kai Breakwater has layered beach hair
+  and sunset board shorts. Overclock has a mechanical eyepiece, swept locks and a circuit-lit arm.
+  Nova Reyes has a high ponytail and starburst gear. Roxy Ravage has a pink undercut and
+  broken-heart gear, and Mister Midnight a crescent crown and a starry mask. Heights, stats and
+  moves are unchanged.
+- **Create-a-Wrestler has the new pieces:** the hairstyles, the Quetzal and Eclipse masks, the
+  visor and optic, new face paint and patterns, and an iris size control.
+- **The ring has a woven canvas** with dark binding, corner accents and a centre logo the arena
+  lights no longer wash out.
+- **The crowd are cheering fans** with heads, arms and jerseys, holding up signs with hearts, bolts
+  and stars that move with their hands.
+
+### Movement
+- **Each of the ten wrestlers stands, walks, runs and walks to the ring in their own way.** Created
+  wrestlers move like the roster wrestler closest to their fighting style.
+- **Hurt wrestlers look it.** At 30% health or less a wrestler changes stance and gets up with more
+  effort. The time it takes is unchanged.
+- **Feet stay planted.** Walks and runs match each wrestler's height and speed, and speeding up
+  from a walk into a run keeps the same foot on the mat.
+- **Combos flow through hitstop.** A quick second punch now chains reliably: presses made during
+  the freeze on a hit are kept. Jabs and crosses connect at the fist, head and body hits get
+  different reactions, a blocked hit makes the guard flinch, and a tackle and a dropkick each have
+  their own fall. Damage, reach and timing are unchanged.
+- **Both wrestlers keep moving through a tie-up,** and a throw late in it still works.
+
+### Sound
+- **Strikes and throws sound different from each other:** jabs, crosses, kicks, knees, chops,
+  slams, suplexes and stomps each have their own sound, and throws are heard where the wrestler
+  lands. The crowd dips for a moment on a hard hit.
+- **The crowd reacts to the match.** It chants as the match heats up, gasps at two, roars at a
+  late kick-out and boos a disqualification or a draw. Reactions follow the Crowd volume slider.
+- **Roxy Ravage and Mister Midnight have entrance themes of their own,** "Hurricane Warning" and
+  "The Last Hour", and created wrestlers can walk out to them too.
+- **The winner leaves to their own music.** Each of the 13 themes has a short victory ending, title
+  matches end with a championship fanfare, and the career results page keeps the winner's music.
+- The soundtrack is mixed in stereo, and a limiter keeps a bell, a big hit, the music and the
+  crowd from clipping together.
+
+### Fixes
+- **Controls respond as soon as the bell rings after a full entrance.** The entrance kept
+  listening for a skip, so a button held at the bell (such as Run) didn't work.
+- **The referee's five-second count on an illegal tag partner is enforced.** A held button or a
+  buffered move could keep the partner in the ring; now the partner walks back to the corner, climbs
+  down from a turnbuckle and drops a chair first. Reserves stay on the apron until both teams have
+  made their entrances.
+- **The arrows on the Tag Team and Copy rows can be clicked** to change the wrestler. Clicking the
+  label still switches the player or opens the editor.
+- **Deleting a created wrestler no longer changes the other picks** in singles and tag setups.
+
+### For developers
+- `tools/build_assets.sh` has three new targets, `crest`, `overclock` and `headliners`, for the
+  sculpted head and gear pieces. They rebuild byte-identical, as the other targets do.
+- The animation library grew from 125 to 171 clips: per-wrestler idles, walks, runs and walkouts,
+  tired idles and get-ups, and new hit reactions and falls. The manifest records each stride length.
+- `tools/synth_sfx.py` and `tools/synth_music.py` synthesize the new sounds, the two new themes and
+  the victory endings. All 65 WAVs rebuild byte-identical, and all are CC0.
+- Save tests create their temporary folders before listing them.
+- 39 new tests cover the changes above.
+
 ## 1.03 (2026-12-01)
 
 A bug-fix release. Controls and save files are unchanged: 1.02 career and Create-a-Wrestler saves
