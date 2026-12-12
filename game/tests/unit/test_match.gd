@@ -22,6 +22,44 @@ func after_each() -> void:
 	Settings.entrances = false
 
 
+func test_match_uses_each_entrants_stance() -> void:
+	for i in m.wrestlers.size():
+		var entry := Roster.get_entry(GameState.match_entrants[i]["roster"])
+		assert_eq(m.wrestlers[i].model.anim_player.current_animation, "idle_" + entry["id"])
+
+
+func test_strike_bursts_follow_the_animated_head_and_chest() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	b.model.play("groggy", 0.0)
+	b.model.anim_player.seek(0.25, true)
+	var sk := b.model.skeleton
+	var before := m.get_child_count()
+	b.struck.emit(a, b, Strikes.get_move("jab"), true)
+	assert_eq(m.get_child_count(), before, "a blocked strike makes no burst")
+	for id in ["jab", "big_boot"]:
+		var bone := "head" if id == "jab" else "chest"
+		var joint := sk.to_global(sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+		b.struck.emit(a, b, Strikes.get_move(id), false)
+		var burst := m.get_child(-1) as HitFx
+		var spray := burst.get_child(0) as CPUParticles3D
+		var offset := burst.global_position - joint
+		assert_gt(offset.y, 0.04, bone)
+		assert_lt(offset.length(), 0.22, bone)
+		assert_gt(offset.dot(b.flat_dir_to(a)), 0.05, "burst starts on the struck side")
+		assert_gt(spray.direction.dot(a.flat_dir_to(b)), 0.4, "spray follows the blow")
+
+
+func test_ground_hit_bursts_stay_near_the_canvas() -> void:
+	var b := m.wrestlers[1]
+	b._go_down(30.0)
+	b.model.play("down", 0.0)
+	b.model.anim_player.seek(0.25, true)
+	b.receive_ground_hit(m.wrestlers[0], 6.0)
+	var burst := m.get_child(-1) as HitFx
+	assert_lt(burst.global_position.distance_to(b.body_center()), 0.16)
+
+
 func test_three_count_wins_the_match() -> void:
 	var a := m.wrestlers[0]
 	var b := m.wrestlers[1]

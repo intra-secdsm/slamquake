@@ -8,11 +8,11 @@ static var _dust_mesh: QuadMesh
 static var _dust_curve: Curve
 static var _spray_mesh: SphereMesh
 
-static func spawn(parent: Node, at: Vector3, heavy: bool) -> HitFx:
+static func spawn(parent: Node, at: Vector3, heavy: bool, blow := Vector3.ZERO) -> HitFx:
 	var fx := HitFx.new()
 	parent.add_child(fx)
 	fx.global_position = at
-	fx._build(heavy)
+	fx._build(heavy, blow)
 	return fx
 
 
@@ -54,14 +54,14 @@ static func dust(parent: Node, at: Vector3) -> HitFx:
 	return fx
 
 
-func _build(heavy: bool) -> void:
+func _build(heavy: bool, blow: Vector3) -> void:
 	var spray := CPUParticles3D.new()
 	spray.one_shot = true
 	spray.explosiveness = 1.0
 	spray.amount = 40 if heavy else 18
 	spray.lifetime = 0.45
-	spray.direction = Vector3.UP
-	spray.spread = 180.0
+	spray.direction = (blow + Vector3.UP * 0.7).normalized()
+	spray.spread = 180.0 if blow.is_zero_approx() else 72.0
 	spray.initial_velocity_min = 1.5
 	spray.initial_velocity_max = 4.5 if heavy else 3.0
 	spray.gravity = Vector3(0, -9.8, 0)

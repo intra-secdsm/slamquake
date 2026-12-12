@@ -32,6 +32,8 @@ def build_wrestler(quick):
             "loop": anim.loop, "length": anim.length, "events": anim.events,
             "root_start": poses.root_info(anim.keys[0][1]),
             "root_end": poses.root_info(anim.keys[-1][1])}
+        if anim.stride is not None:
+            manifest["animations"][anim.name]["stride"] = anim.stride
     export_glb(GENERATED / "wrestler.glb", objs, animations=True)
     write_json(GENERATED / "wrestler.json", manifest)
 

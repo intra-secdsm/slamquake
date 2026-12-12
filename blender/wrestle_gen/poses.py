@@ -145,9 +145,10 @@ class Anim:
     {"ground": bool, "air": metres the lowest point is lifted off the floor}.
     """
 
-    def __init__(self, name, keys, loop=False, ground=True, events=None, fps=30):
+    def __init__(self, name, keys, loop=False, ground=True, events=None, fps=30, stride=None):
         self.name, self.keys, self.loop = name, keys, loop
         self.ground, self.events, self.fps = ground, events or {}, fps
+        self.stride = stride  # metres per full cycle at unit height, for in-place locomotion
 
     @property
     def length(self):
@@ -243,11 +244,12 @@ class Paired:
 
     keys: (time, attacker_pose, defender_pose[, opts]) where defender poses include their
     root offset (see at()). opts: air_a / air_d / ground_a / ground_d.
-    Produces animations "<name>_a" and "<name>_d" sharing timing and events.
+    Produces animations "<name>_a" and "<name>_d" sharing timing, events and loop mode.
     """
 
-    def __init__(self, name, keys, events=None):
+    def __init__(self, name, keys, events=None, loop=False):
         self.name, self.keys, self.events = name, keys, events or {}
+        self.loop = loop
 
     def anims(self):
         ka, kd = [], []
@@ -256,6 +258,6 @@ class Paired:
             o = k[3] if len(k) > 3 else {}
             ka.append((t, pa, {"air": o.get("air_a", 0.0), "ground": o.get("ground_a", True)}))
             kd.append((t, pd, {"air": o.get("air_d", 0.0), "ground": o.get("ground_d", True)}))
-        return [Anim(self.name + "_a", ka, events=self.events),
-                Anim(self.name + "_d", kd, events=self.events)]
+        return [Anim(self.name + "_a", ka, loop=self.loop, events=self.events),
+                Anim(self.name + "_d", kd, loop=self.loop, events=self.events)]
 

@@ -244,3 +244,18 @@ func test_prop_meshes_leave_no_scene_behind() -> void:
 		var mi := Props.mesh_node(n)
 		assert_not_null(mi.mesh, n)
 		mi.free()
+
+
+func test_combo_knuckles_reach_an_opponents_face_at_the_hit_event() -> void:
+	# A level exchange at unit height and a metre apart. The head is just
+	# ahead of the fighter's centre and the last arm bone ends at the knuckles.
+	var sk := model.skeleton
+	var ap := model.anim_player
+	var target := Vector3(0, 1.67, 0.9)
+	for move in ["jab", "punch"]:
+		var strike := Strikes.get_move(move)
+		ap.play(move, 0.0)
+		ap.seek(strike.hit_time, true)
+		var bone := sk.find_bone("fingers.L" if move == "jab" else "fingers.R")
+		var knuckles := sk.to_global(sk.get_bone_global_pose(bone).origin)
+		assert_lt(knuckles.distance_to(target), 0.10, move)

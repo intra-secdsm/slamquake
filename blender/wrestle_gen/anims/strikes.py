@@ -1,5 +1,5 @@
 """Strikes and running."""
-from ..poses import Anim, merge, mirror, sym
+from ..poses import Anim, add, merge, mirror, sym
 from .basic import GUARD_ARMS, STANCE
 
 RUN_BODY = merge(sym({
@@ -39,18 +39,22 @@ run = Anim("run", [
 
 # quick left jab: a short, snappy version of the right cross, mirrored
 JAB_EXTEND_R = merge(STANCE, {
-    "chest": {"turn": 12, "bend": 8},
-    "spine": {"turn": 4},
-    "head": {"turn": -6},
-    "clavicle.R": {"reach": 18},
-    "upper_arm.R": {"raise": 35, "swing": 80, "twist": -30},
+    "hips": {"move": (0, .05, 0)},
+    "chest": {"turn": 23, "bend": 8},
+    "spine": {"turn": 9, "bend": 10},
+    "head": {"turn": -21},
+    "clavicle.R": {"reach": 22, "shrug": 10},
+    "upper_arm.R": {"raise": 49, "swing": 74, "twist": -30},
     "forearm.R": {"bend": 10},
 })
 
 jab = Anim("jab", [
     (0.0, STANCE),
     (0.10, mirror(JAB_EXTEND_R)),
-    (0.16, mirror(JAB_EXTEND_R)),
+    (0.16, mirror(add(JAB_EXTEND_R, {"forearm.R": {"bend": 13}, "chest": {"turn": -6},
+                                     "head": {"turn": 4}, "clavicle.R": {"reach": -4}}))),
+    (0.233, merge(STANCE, {"chest": {"turn": -9}, "upper_arm.L": {"raise": -16, "swing": 52},
+                           "forearm.L": {"bend": 81}})),
     (0.36, STANCE),
 ], events={"hit": 0.10})
 

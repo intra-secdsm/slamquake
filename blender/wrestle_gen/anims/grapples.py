@@ -25,12 +25,29 @@ TIEUP = merge(sym({
 
 D_TIEUP = at(TIEUP, TIEUP_DIST, turn=180)
 
-# held/looping tie-up while the attacker picks a move
+def _pressure(push):
+    """Drive through the shoulder or give ground over the same planted feet."""
+    # Counter-rotate the arms so both grips travel with the opposite shoulders.
+    return add(TIEUP, {
+        "spine": {"bend": 6 * push, "lean": 4 * push},
+        "chest": {"bend": push, "turn": 2 * push},
+        "neck": {"bend": -5 * push, "lean": -4 * push},
+        "head": {"turn": -2 * push, "bend": -2 * push},
+        "clavicle.L": {"shrug": 3 * push}, "clavicle.R": {"shrug": 2 * push},
+        "upper_arm.L": {"raise": 6 * push, "swing": 9 * push, "twist": -2 * push},
+        "upper_arm.R": {"raise": 4 * push, "swing": 4 * push, "twist": -4 * push},
+        "forearm.L": {"bend": -4 * push}, "forearm.R": {"bend": 6 * push},
+    })
+
+
+# Trade pressure across the lock-up until the attacker picks a move or times out.
 tieup = Paired("tieup", [
     (0.0, TIEUP, D_TIEUP),
-    (0.6, add(TIEUP, {"chest": {"turn": 4}}), at(add(TIEUP, {"chest": {"turn": -4}}), TIEUP_DIST, turn=180)),
+    (0.3, _pressure(1), at(_pressure(-1), TIEUP_DIST, turn=180)),
+    (0.6, TIEUP, D_TIEUP),
+    (0.9, _pressure(-1), at(_pressure(1), TIEUP_DIST, turn=180)),
     (1.2, TIEUP, D_TIEUP),
-])
+], loop=True)
 
 STIFF = merge(sym({"thigh.L": {"raise": 4, "spread": 4}, "shin.L": {"bend": 6},
                    "upper_arm.L": {"raise": 10, "swing": 10}, "forearm.L": {"bend": 20}}),

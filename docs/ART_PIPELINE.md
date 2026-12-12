@@ -181,6 +181,27 @@ Other details:
 To add moves, add a module under `anims/`, append it to `anims/__init__.py`, rebuild, then
 check poses with `--anim=<name> --anim_time=<t>` on the showcase screenshot.
 
+### Match movement and contact
+
+[Watch the combat preview](img/combat.webm) · [Movement tests](../game/tests/unit/test_footwork.gd)
+
+Each entry in `anims/footwork.py` supplies the guard, walk, run and walkout for a
+roster ID. Created wrestlers borrow a set through `Wrestler.motion_for`. The
+referee and the generic previews still use the original clips.
+
+The step tables give ankle positions in metres and toe angles in degrees.
+Frame zero is left heel contact. The right boot lands half a cycle later.
+During support the ankle moves back at constant speed. Godot computes the
+playback rate as `speed * clip_length / (stride * model_height)`, where
+`stride` is the distance covered in a **full** cycle at unit scale. Check
+both feet after import with `tools/test.sh --fixed-fps 60 -gselect=test_footwork`.
+The importer can drop a key between identical poses.
+
+A strike can select a `reaction` or a `fall` in `game/data/strikes.gd`.
+Keep the landing cue on the fall clip and match its final pose to `DOWN_BACK`.
+For a looping hold use `Paired(..., loop=True)` and match both partners'
+poses and roots at the ends of the cycle.
+
 ## Ring, props and arena
 
 These are built from boxes, tubes, prisms and flat polygons by `_Builder` in `ring.py`, with
