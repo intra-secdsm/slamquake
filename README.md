@@ -12,10 +12,32 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 - **Assets:** generated procedurally by Blender 5.2 Python scripts in [`blender/`](blender/)
 - **Design:** [`docs/DESIGN.md`](docs/DESIGN.md) · **Art pipeline:** [`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md) · **Credits/licenses:** [`docs/CREDITS.md`](docs/CREDITS.md)
 
-![A vertical suplex in the ring](docs/img/match.png)
-![Five of the roster in the ring](docs/img/roster.png)
+![Thunder Mack lifts Bruno Kessler into a vertical suplex](docs/img/match.png)
+![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
+![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
 
-### Before and after the 1.02 remodel
+### Before and after the 1.04 overhaul
+
+In 1.04 every wrestler on the roster got signature ring gear, sculpted hair, masks and face paint,
+the ring got a woven canvas, and the crowd became cheering fans with signs. The same scenes in 1.03
+and 1.04:
+
+![The first five of the roster in 1.03 and 1.04](docs/img/before_after_roster_104.png)
+![The other five of the roster in 1.03 and 1.04](docs/img/before_after_roster2_104.png)
+![The ring and the crowd in 1.03 and 1.04](docs/img/ringside_comparison.png)
+
+Every wrestler up close (click for the full size):
+
+| | |
+|---|---|
+| [<img src="docs/img/thunder_mack.png" alt="Thunder Mack before and after" width="400">](docs/img/thunder_mack.png) | [<img src="docs/img/zip_volta.png" alt="Zip Volta before and after" width="400">](docs/img/zip_volta.png) |
+| [<img src="docs/img/bruno_kessler.png" alt="Bruno Kessler before and after" width="400">](docs/img/bruno_kessler.png) | [<img src="docs/img/quetzal_neon.png" alt="Quetzal Neón before and after" width="400">](docs/img/quetzal_neon.png) |
+| [<img src="docs/img/silas_wren.png" alt="Silas Wren before and after" width="400">](docs/img/silas_wren.png) | [<img src="docs/img/kai_breakwater.png" alt="Kai Breakwater before and after" width="400">](docs/img/kai_breakwater.png) |
+| [<img src="docs/img/overclock.png" alt="Overclock before and after" width="400">](docs/img/overclock.png) | [<img src="docs/img/nova_reyes.png" alt="Nova Reyes before and after" width="400">](docs/img/nova_reyes.png) |
+| [<img src="docs/img/roxy_ravage.png" alt="Roxy Ravage before and after" width="400">](docs/img/roxy_ravage.png) | [<img src="docs/img/mister_midnight.png" alt="Mister Midnight before and after" width="400">](docs/img/mister_midnight.png) |
+
+<details>
+<summary>Before and after the 1.02 remodel</summary>
 
 The wrestlers, ring and arena were rebuilt in 1.02: hands with fingers, defined muscles, combed
 hair, a face of their own for every wrestler, and a new stage, ramp and ring. The same scenes in
@@ -24,6 +46,8 @@ hair, a face of their own for every wrestler, and a new stage, ramp and ring. Th
 ![Faces in 1.01 and 1.03](docs/img/before_after_faces.png)
 ![The roster in 1.01 and 1.03](docs/img/before_after_roster.png)
 ![An entrance in 1.01 and 1.03](docs/img/before_after_arena.png)
+
+</details>
 
 ## Getting started
 
@@ -123,7 +147,9 @@ Mister Midnight. The career saves after every show to `user://career.json`, and 
 `user://unlocks.json`.
 
 **Presentation:** matches open with entrances (theme music, pyro, the titantron, a walk down the ramp);
-press any button to skip. Pinfall wins get a slow-motion VHS instant replay of the finish. **Options**
+press any button to skip. Every wrestler walks, runs and stands in their own way. The crowd chants
+as a match heats up, gasps at two and roars at a late kick-out, and the winner leaves to a short
+reprise of their own theme (a fanfare on title nights). Pinfall wins get a slow-motion VHS instant replay of the finish. **Options**
 (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances and replays,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
 
