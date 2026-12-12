@@ -216,6 +216,40 @@ func test_the_button_that_skips_an_entrance_is_not_a_move_at_the_bell() -> void:
 	Input.action_release("p1_grapple")
 
 
+func test_first_run_after_an_unskipped_entrance_stays_held() -> void:
+	GameState.match_entrants[0]["control"] = "human"
+	Settings.entrances = true
+	await _start_match()
+	m.wrestlers[1].controller = null    # no interception as we run toward them
+	for i in 3000:
+		if not m.intro:
+			break
+		await wait_physics_frames(1)
+	assert_false(m.intro)
+	Input.action_press("p1_run")
+	await wait_physics_frames(22)
+	assert_eq(m.wrestlers[0].state, Wrestler.State.RUN)
+	Input.action_release("p1_run")
+
+
+func test_tag_partner_cannot_enter_while_the_other_team_is_walking_out() -> void:
+	GameState.match_entrants.append({"roster": 1, "control": "cpu", "slot": 2, "difficulty": 2, "team": 0})
+	GameState.match_entrants.append({"roster": 0, "control": "cpu", "slot": 3, "difficulty": 2, "team": 1})
+	Settings.entrances = true
+	await _start_match()
+	var reserve := m.wrestlers[3]
+	reserve.controller = WrestlerController.new()
+	for i in 1500:
+		if reserve.state == Wrestler.State.APRON:
+			break
+		await wait_physics_frames(1)
+	assert_eq(reserve.state, Wrestler.State.APRON)
+	reserve.controller.move = Vector3.BACK
+	await wait_physics_frames(45)
+	assert_true(m.intro)
+	assert_eq(reserve.state, Wrestler.State.APRON)
+
+
 func test_closing_the_pause_menu_does_not_skip_the_entrance() -> void:
 	Settings.entrances = true
 	await _start_match()

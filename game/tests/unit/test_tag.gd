@@ -99,6 +99,48 @@ func test_illegal_partner_is_sent_back_after_the_count() -> void:
 	assert_true(await _wait_until(func() -> bool: return a2.state == S.APRON, 240), "walked back out to the apron")
 
 
+func test_holding_block_cannot_keep_an_illegal_partner_in_the_ring() -> void:
+	_put(a2, Vector3.ZERO, Vector3.RIGHT)
+	a2._enter(S.IDLE)
+	a2.controller.block_held = true
+	await wait_physics_frames(2)
+	assert_eq(a2.state, S.BLOCK)
+	a2.illegal_time = Wrestler.ILLEGAL_TIME
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.APRON, 180))
+
+
+func test_referee_return_takes_priority_over_a_buffered_attack() -> void:
+	_put(a2, Vector3.ZERO, Vector3.RIGHT)
+	a2._enter(S.IDLE)
+	a2.controller.punch = true
+	a2._buffer_inputs(1.0 / 60.0)
+	a2.illegal_time = Wrestler.ILLEGAL_TIME
+	await wait_physics_frames(2)
+	assert_ne(a2.state, S.STRIKE)
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.APRON, 180))
+
+
+func test_referee_sends_a_perched_partner_down_when_time_runs_out() -> void:
+	_put(a2, Ring.corner(0) - Vector3(0.6, 0, 0.6), Vector3(1, 0, 1).normalized())
+	a2._enter(S.IDLE)
+	(a2.controller as Scripted).press = "grapple"
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.PERCH, 120))
+	a2.illegal_time = Wrestler.ILLEGAL_TIME
+	await wait_physics_frames(2)
+	assert_eq(a2.state, S.CLIMB_DOWN)
+
+
+func test_illegal_partner_drops_the_chair_to_return_to_the_apron() -> void:
+	_put(a2, a2.entry_spot(), Vector3.BACK)
+	a2._enter(S.IDLE)
+	var chair := m.chairs[0]
+	chair.pick_up(a2)
+	a2.held_item = chair
+	a2.illegal_time = Wrestler.ILLEGAL_TIME
+	assert_true(await _wait_until(func() -> bool: return a2.state == S.APRON, 120))
+	assert_true(chair.is_free())
+
+
 func test_partner_breaks_up_a_pin() -> void:
 	_put(a1, Vector3(0, 0, 0), Vector3.RIGHT)
 	_put(b1, Vector3(1.2, 0, 0), Vector3.LEFT)

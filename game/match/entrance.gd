@@ -41,6 +41,7 @@ func run() -> void:
 	m.camera.follow(null)
 	m.camera.targets.assign(m.wrestlers)
 	m.referee.wrestlers = m.wrestlers
+	set_process(false)    # after the bell the first button belongs to the wrestler
 	finished.emit()
 
 
