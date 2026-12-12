@@ -6,6 +6,9 @@ Godot loads the exported `.glb` files from `game/assets/generated/`.
 ```bash
 tools/build_assets.sh                 # all targets, full quality (~2 min, nearly all of it the wrestler)
 tools/build_assets.sh wrestler --quick  # coarse mesh for fast iteration (~25 s)
+tools/build_assets.sh crest           # Quetzal Neón’s mask crest, independent of the rig
+tools/build_assets.sh overclock       # Overclock’s hair and optic
+tools/build_assets.sh headliners      # roster hairstyles, headguard, crown and visor
 tools/build_assets.sh arena           # seating, stage, titantron, ramp, truss (crowd is instanced in Godot)
 blender -b --factory-startup -P blender/preview.py -- /tmp/clay front face hand   # clay renders of the body
 blender -b --factory-startup -P blender/preview.py -- /tmp/clay face --region=head --h=0.0015 fem=1
@@ -30,11 +33,14 @@ each time.
 
 | File | What it does |
 |---|---|
-| `blender/build.py` | Entry point; targets `wrestler`, `ring`, `props`, `arena` |
+| `blender/build.py` | Entry point; targets `wrestler`, `crest`, `overclock`, `headliners`, `ring`, `props`, `arena` |
 | `blender/preview.py` | Clay renders of the body (Cycles, no display needed) for judging its shape |
 | `wrestle_gen/rig.py` | The shared 26-bone humanoid rig (A-pose, metres, feet at z=0) |
 | `wrestle_gen/sdf.py` | numpy signed-distance primitives, smooth blends, sparse surface-nets meshing |
 | `wrestle_gen/body.py` | Body, hair styles and eyes; skin weights; blend shapes; shader data |
+| `wrestle_gen/quetzal.py` | Quetzal Neón’s feather crest, beak and jewels |
+| `wrestle_gen/overclock.py` | Overclock’s swept hair and eyepiece |
+| `wrestle_gen/headliners.py` | Hair, ear studs, headband, visor, headguard and crescent crown |
 | `wrestle_gen/poses.py` | Readable pose authoring and baking poses into Blender actions |
 | `wrestle_gen/anims/*.py` | The animation library (each module exports `ALL`) |
 | `wrestle_gen/ring.py` | Ring, turnbuckles, apron lettering, steps, floor mats, barricade (sizes from `game/data/ring_spec.json`); also the shared mesh builder |
@@ -42,6 +48,60 @@ each time.
 | `wrestle_gen/arena.py` | Seating, stage set, ramp, titantron frame, lighting truss, banners, ringside desks |
 
 ## Characters
+
+![Quetzal Neón before and after, with a close view of the new mask](img/quetzal_neon.png)
+
+Quetzal Neón combines the `quetzal` mask and `plumage` pattern. Create-a-Wrestler can
+mix them independently. The mask hides hair while worn. Its feathers, jewels and beak
+are a single mesh in the shared rest pose. `WrestlerModel` attaches it to the head bone
+and applies the inverse rest transform. Vertex RGB selects mask dye, trim and ruby,
+and UVs run across and along each plume. The collar and ring gear use the body's
+rest coordinates in `game/fx/quetzal.gdshaderinc`. To check the fit from behind, run
+`tools/screenshot.sh res://dev/look_lineup.tscn /tmp/back.png 20 --looks=quetzal_neon --turn=180 --ring=0`.
+
+![Overclock before and after, with a close view of the optic](img/overclock.png)
+
+Overclock uses the same head attachment. The `surge` hairstyle layers swept locks
+over the buzz cut, with vertex colours controlling the dark roots, strand direction
+and violet accents. The `optic` face paint adds a metal eyepiece that hides under
+masks. Its shell and light strips use the two face paint colours. The `circuit`
+pattern adds an armoured right arm and matching ring gear. The body shader lifts
+the shoulder and forearm panels along the surface normals and tapers them at the
+joints. Check the fit with the arms raised using
+`tools/screenshot.sh res://dev/look_lineup.tscn /tmp/robot.png 20 --looks=overclock --anim=taunt_robot@0.9 --ring=0`.
+
+### Headliners
+
+| Before and after | Hair | Face paint or mask | Pattern |
+|---|---|---|---|
+| [Thunder Mack](img/thunder_mack.png) | Tempest | Warrior | Storm |
+| [Zip Volta](img/zip_volta.png) | Dynamo | Visor | Voltage |
+| [Nova Reyes](img/nova_reyes.png) | Flare | Stardust | Supernova |
+| [Bruno Kessler](img/bruno_kessler.png) | Headguard | None | Iron |
+| [Silas Wren](img/silas_wren.png) | Gambit | None | Checkmate |
+| [Kai Breakwater](img/kai_breakwater.png) | Breaker | None | Surf |
+| [Roxy Ravage](img/roxy_ravage.png) | Riot | Punk | Havoc |
+| [Mister Midnight](img/mister_midnight.png) | Bald | Eclipse mask | Lunar |
+
+The six hairstyles share a dark buzz cut underneath curved locks. Each style
+exports one surface. Vertex red and green follow the length and width of a lock
+or accessory, and blue selects a finish in `game/fx/headliners.gdshader`.
+The headband and ponytail tie use the trunks and trim colours. Zip’s visor
+uses both paint colours and hides under a mask. Iris size is a separate Face
+setting, defaulting to 0.34 for existing saves.
+
+The headguard uses the trunks and trim colours. Eclipse hides hair and
+uses both mask colours for its crown. Roxy and Midnight remain career unlocks.
+The last five patterns are in `game/fx/contender_gear.gdshaderinc` and share
+the wrap, pad and boot layout in `headliner_gear.gdshaderinc`.
+
+To compare the second group, including locked looks, run
+`tools/screenshot.sh res://dev/look_lineup.tscn /tmp/five.png 20 --looks='bruno_kessler|silas_wren|kai_breakwater|roxy_ravage|mister_midnight' --ring=0`.
+
+For the first group, run
+`tools/screenshot.sh res://dev/look_lineup.tscn /tmp/trio.png 20 --looks='thunder_mack|zip_volta|nova_reyes' --ring=0`.
+
+### Shared body
 
 The body is one signed-distance shape built from about 190 bone-tagged primitives (ellipsoids,
 tapered capsules, rounded boxes), blended with smooth unions. Big soft blends make the masses;
@@ -66,7 +126,7 @@ the grooves (spine, nostrils, mouth, navel). The pipeline:
    alone, so the hair still fits; the facial-hair meshes carry the same shapes and stay on
    the face. `fem` also reshapes the face (narrow jaw, small chin and nose, smooth brow,
    fuller lips and cheeks, larger eyes).
-5. **Shader data:** attire isn't modelled. `game/fx/wrestler_body.gdshader` paints trunks,
+5. **Shader data:** most attire is painted on the body. `game/fx/wrestler_body.gdshader` paints trunks,
    boots, kneepads, wristbands, eyebrows and mouth from per-vertex rest-pose data:
    - `UV0`: rest position x and z
    - `UV1`: position along the limb, and depth

@@ -8,6 +8,16 @@ const MANIFEST_PATH := "res://assets/generated/wrestler.json"
 const BODY_SHADER := preload("res://fx/wrestler_body.gdshader")
 const HAIR_SHADER := preload("res://fx/wrestler_hair.gdshader")
 const EYES_SHADER := preload("res://fx/wrestler_eyes.gdshader")
+const CREST_SCENE := preload("res://assets/generated/quetzal_crest.glb")
+const CREST_SHADER := preload("res://fx/quetzal_crest.gdshader")
+const OVERCLOCK_SCENE := preload("res://assets/generated/overclock.glb")
+const OPTIC_SHADER := preload("res://fx/overclock_optic.gdshader")
+const SURGE_SHADER := preload("res://fx/overclock_hair.gdshader")
+
+const HEADLINERS := preload("res://assets/generated/headliners.glb")
+const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
+const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot"]
+const FULL_COVERS := ["quetzal", "eclipse"]
 
 static var _manifest: Dictionary = {}
 
@@ -25,6 +35,13 @@ var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
 var _body_mat := ShaderMaterial.new()
 var _hair_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
+var _head_mount: BoneAttachment3D
+var _crest: Node3D
+var _optic: MeshInstance3D
+var _surge: MeshInstance3D
+var _headliners: Dictionary[String, MeshInstance3D] = {}
+var _headliner_mat: ShaderMaterial
+var _crest_mat: ShaderMaterial
 var _model: Node3D
 # Clips that end at another arena level (floor, apron, turnbuckle): this model's own copy of each,
 # with the root track's index and the untouched source key heights. See _set_absolute_root_height().
@@ -89,8 +106,13 @@ func apply_look() -> void:
 			var idx := mi.find_blend_shape_by_name(shape)
 			if idx >= 0:
 				mi.set_blend_shape_value(idx, amount)
+	_update_crest(l)
+	_update_overclock(l)
+	_update_headliners(l)
+	var undercut := l.hair_style == "surge" or l.hair_style in LOCKS
+	var base_hair := "buzz" if undercut else l.hair_style
 	for style in _hair:
-		_hair[style].visible = style == l.hair_style
+		_hair[style].visible = style == base_hair and l.mask not in FULL_COVERS
 	# a full mask covers the face, beard and all
 	var face_hidden := l.mask != "none" and l.mask != "half"
 	for style in _facial:
@@ -131,8 +153,87 @@ func apply_look() -> void:
 	m.set_shader_parameter("mask_trim", l.mask_trim)
 	m.set_shader_parameter("tattoo_style", _choice(l, "tattoo"))
 	m.set_shader_parameter("tattoo_color", l.tattoo_color)
-	_hair_mat.set_shader_parameter("hair_color", l.hair_color)
+	# The buzz mesh forms a dark undercut underneath the swept locks.
+	var dye := l.hair_color.darkened(0.75) if undercut else l.hair_color
+	_hair_mat.set_shader_parameter("hair_color", dye)
 	_eyes_mat.set_shader_parameter("iris_color", l.eye_color)
+	var iris := clampf(l.iris_size, 0.24, 0.54)
+	_eyes_mat.set_shader_parameter("iris_size", iris)
+	_eyes_mat.set_shader_parameter("pupil_size", iris * (0.14 / 0.34))
+
+
+## Head pieces share one attachment and are modelled in the body's rest coordinates.
+func _mount_head_piece(scene: PackedScene) -> Node3D:
+	if not _head_mount:
+		_head_mount = BoneAttachment3D.new()
+		_head_mount.bone_name = "head"
+		skeleton.add_child(_head_mount)
+	var piece := scene.instantiate() as Node3D
+	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
+	_head_mount.add_child(piece)
+	return piece
+
+
+func _update_headliners(l: WrestlerLook) -> void:
+	var visor := l.face_paint == "visor" and l.mask == "none"
+	var eclipse := l.mask == "eclipse"
+	var guard := l.hair_style == "headguard" and l.mask not in FULL_COVERS
+	if not _headliner_mat:
+		if not visor and not guard and not eclipse and l.hair_style not in LOCKS:
+			return
+		var piece := _mount_head_piece(HEADLINERS)
+		_headliner_mat = ShaderMaterial.new()
+		_headliner_mat.shader = HEADLINER_SHADER
+		for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+			_headliners[String(mi.name)] = mi
+			mi.material_override = _headliner_mat
+	for style in LOCKS:
+		_headliners[style].visible = l.hair_style == style and l.mask not in FULL_COVERS
+	_headliners["visor"].visible = visor
+	_headliners["headguard"].visible = guard
+	_headliners["eclipse"].visible = eclipse
+	_headliner_mat.set_shader_parameter("dye", l.hair_color)
+	_headliner_mat.set_shader_parameter("band_color", l.trunks_color)
+	_headliner_mat.set_shader_parameter("edging", l.mask_trim if eclipse else l.trim_color)
+	_headliner_mat.set_shader_parameter("lens", l.paint_color)
+	_headliner_mat.set_shader_parameter("frame", l.mask_color if eclipse else l.paint_color2)
+
+
+func _update_overclock(l: WrestlerLook) -> void:
+	var optic := l.face_paint == "optic" and l.mask == "none"
+	var surge := l.hair_style == "surge" and l.mask not in FULL_COVERS
+	if not _optic:
+		if not optic and not surge:
+			return
+		var piece := _mount_head_piece(OVERCLOCK_SCENE)
+		_optic = piece.find_child("optic", true, false)
+		_surge = piece.find_child("surge", true, false)
+		_optic.material_override = ShaderMaterial.new()
+		_surge.material_override = ShaderMaterial.new()
+		(_optic.material_override as ShaderMaterial).shader = OPTIC_SHADER
+		(_surge.material_override as ShaderMaterial).shader = SURGE_SHADER
+	_optic.visible = optic
+	_surge.visible = surge
+	var mat := _optic.material_override as ShaderMaterial
+	mat.set_shader_parameter("shell", l.paint_color)
+	mat.set_shader_parameter("light_color", l.paint_color2)
+	(_surge.material_override as ShaderMaterial).set_shader_parameter("dye", l.hair_color)
+
+
+func _update_crest(l: WrestlerLook) -> void:
+	if l.mask != "quetzal":
+		if _crest:
+			_crest.hide()
+		return
+	if not _crest:
+		_crest = _mount_head_piece(CREST_SCENE)
+		_crest_mat = ShaderMaterial.new()
+		_crest_mat.shader = CREST_SHADER
+		for mi in _crest.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = _crest_mat
+	_crest_mat.set_shader_parameter("dye", l.mask_color)
+	_crest_mat.set_shader_parameter("gold", l.mask_trim)
+	_crest.show()
 
 
 ## Index of an enum property's value (0 = the first choice, usually "none").

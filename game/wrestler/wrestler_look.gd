@@ -19,17 +19,19 @@ extends Resource
 @export_range(-1.0, 1.0) var face_eyes: float = 0.0     ## narrow .. wide open
 @export_range(-1.0, 1.0) var face_lips: float = 0.0     ## thin .. full
 
+@export_range(0.24, 0.54) var iris_size: float = 0.34
+
 @export_group("Head")
-@export_enum("bald", "mullet", "mohawk", "flattop", "long", "ponytail", "spiky", "buzz", "afro", "slick")
+@export_enum("bald", "mullet", "mohawk", "flattop", "long", "ponytail", "spiky", "buzz", "afro", "slick", "surge", "tempest", "dynamo", "flare", "headguard", "gambit", "breaker", "riot")
 var hair_style: String = "mullet"
 @export var hair_color: Color = Color(0.15, 0.1, 0.06)
 @export_enum("none", "moustache", "goatee", "beard", "horseshoe") var facial_hair: String = "none"  ## uses hair_color
 @export var brow_color: Color = Color(0.12, 0.08, 0.05)
 @export var eye_color: Color = Color(0.25, 0.4, 0.6)
-@export_enum("none", "warrior", "skull", "half", "stripes", "star", "cyber") var face_paint: String = "none"
+@export_enum("none", "warrior", "skull", "half", "stripes", "star", "cyber", "optic", "visor", "stardust", "punk") var face_paint: String = "none"
 @export var paint_color: Color = Color(0.95, 0.95, 0.95)
 @export var paint_color2: Color = Color(0.05, 0.05, 0.05)
-@export_enum("none", "classic", "wings", "half") var mask: String = "none"   ## luchador masks
+@export_enum("none", "classic", "wings", "half", "quetzal", "eclipse") var mask: String = "none"   ## luchador masks
 @export var mask_color: Color = Color(0.1, 0.75, 0.35)
 @export var mask_trim: Color = Color(1.0, 0.85, 0.1)
 
@@ -54,7 +56,7 @@ var hair_style: String = "mullet"
 @export var shirt_color: Color = Color(0.95, 0.95, 0.95)
 @export var stripe_color: Color = Color(0.05, 0.05, 0.05)
 @export_range(0, 24) var stripes: int = 0
-@export_enum("none", "stripe", "flames", "stars", "bolt", "split") var pattern: String = "none"  ## on trunks and tights
+@export_enum("none", "stripe", "flames", "stars", "bolt", "split", "plumage", "circuit", "storm", "voltage", "supernova", "iron", "checkmate", "surf", "havoc", "lunar") var pattern: String = "none"  ## on trunks and tights
 @export var pattern_color: Color = Color(1.0, 0.85, 0.1)
 @export_enum("none", "armband", "sleeve", "chest") var tattoo: String = "none"
 @export var tattoo_color: Color = Color(0.08, 0.1, 0.2)

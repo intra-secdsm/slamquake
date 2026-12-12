@@ -74,6 +74,153 @@ func test_bald_hides_all_hair() -> void:
 		assert_false(hair.visible)
 
 
+func test_quetzal_crest_follows_mask_changes_and_dyes() -> void:
+	var original: WrestlerLook = Roster.get_entry(Roster.find("quetzal_neon"))["look"]
+	var look := WrestlerLook.from_dict(original.to_dict())
+	assert_eq(look.mask, "quetzal")
+	assert_eq(look.pattern, "plumage")
+	look.hair_style = "mullet"
+	model.look = look
+	var crest := model.skeleton.find_children("*", "BoneAttachment3D", false, false)
+	assert_eq(crest.size(), 1)
+	var mount := crest[0] as BoneAttachment3D
+	assert_eq(mount.get_bone_idx(), model.skeleton.find_bone("head"))
+	var plumes := mount.find_child("plumes", true, false) as MeshInstance3D
+	assert_true(plumes.is_visible_in_tree())
+	var hair := model.skeleton.find_child("hair_mullet", true, false) as MeshInstance3D
+	assert_false(hair.visible)
+	look.mask = "wings"
+	model.apply_look()
+	assert_false(plumes.is_visible_in_tree())
+	assert_true(hair.visible)
+	look.mask = "quetzal"
+	look.mask_color = Color.RED
+	look.mask_trim = Color.WHITE
+	model.apply_look()
+	assert_true(plumes.is_visible_in_tree())
+	var mat := plumes.material_override as ShaderMaterial
+	assert_eq(mat.get_shader_parameter("dye"), Color.RED)
+	assert_eq(mat.get_shader_parameter("gold"), Color.WHITE)
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_overclock_hair_and_optic_can_be_changed_independently() -> void:
+	var original: WrestlerLook = Roster.get_entry(Roster.find("overclock"))["look"]
+	var look := WrestlerLook.from_dict(original.to_dict())
+	assert_eq(look.pattern, "circuit")
+	assert_eq(look.hair_style, "surge")
+	assert_eq(look.face_paint, "optic")
+	model.look = look
+	var optic := model.skeleton.find_child("optic", true, false) as MeshInstance3D
+	var locks := model.skeleton.find_child("surge", true, false) as MeshInstance3D
+	var buzz := model.skeleton.find_child("hair_buzz", true, false) as MeshInstance3D
+	assert_true(optic.is_visible_in_tree())
+	assert_true(locks.is_visible_in_tree())
+	assert_true(buzz.visible)
+	look.mask = "quetzal"
+	model.apply_look()
+	assert_false(optic.is_visible_in_tree())
+	assert_false(locks.is_visible_in_tree())
+	assert_false(buzz.visible)
+	look.mask = "none"
+	look.face_paint = "cyber"
+	model.apply_look()
+	assert_true(locks.is_visible_in_tree())
+	assert_false(optic.is_visible_in_tree())
+	look.hair_style = "bald"
+	look.face_paint = "optic"
+	look.paint_color2 = Color.LIME
+	model.apply_look()
+	assert_false(locks.is_visible_in_tree())
+	assert_false(buzz.visible)
+	assert_true(optic.is_visible_in_tree())
+	assert_eq((optic.material_override as ShaderMaterial).get_shader_parameter("light_color"), Color.LIME)
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_new_roster_looks_round_trip_and_switch_on_one_preview() -> void:
+	var looks := {
+		"thunder_mack": ["tempest", "storm", "warrior"],
+		"zip_volta": ["dynamo", "voltage", "visor"],
+		"nova_reyes": ["flare", "supernova", "stardust"],
+	}
+	for id in looks:
+		var preset: WrestlerLook = Roster.get_entry(Roster.find(id))["look"]
+		var look := WrestlerLook.from_dict(preset.to_dict())
+		assert_eq([look.hair_style, look.pattern, look.face_paint], looks[id], id)
+		model.look = look
+		for style in ["tempest", "dynamo", "flare", "visor"]:
+			var mesh := model.skeleton.find_child(style, true, false) as MeshInstance3D
+			assert_eq(mesh.is_visible_in_tree(), style == look.hair_style or style == look.face_paint, style)
+		var eyes := model.skeleton.find_child("eyes", true, false) as MeshInstance3D
+		var mat := eyes.material_override as ShaderMaterial
+		assert_eq(mat.get_shader_parameter("iris_size"), preset.iris_size)
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_visor_is_independent_of_hair_and_hides_under_a_mask() -> void:
+	var look := WrestlerLook.from_dict({"hair_style": "bald", "face_paint": "visor"})
+	assert_eq(look.iris_size, 0.34, "old looks retain the original iris size")
+	model.look = look
+	var visor := model.skeleton.find_child("visor", true, false) as MeshInstance3D
+	assert_true(visor.is_visible_in_tree())
+	look.hair_style = "flare"
+	look.mask = "quetzal"
+	model.apply_look()
+	assert_false(visor.is_visible_in_tree())
+	assert_false(model.skeleton.find_child("flare", true, false).is_visible_in_tree())
+	look.mask = "none"
+	look.paint_color = Color.RED
+	model.apply_look()
+	assert_true(visor.is_visible_in_tree())
+	assert_eq((visor.material_override as ShaderMaterial).get_shader_parameter("lens"), Color.RED)
+	model.look = WrestlerLook.new()
+	assert_false(visor.is_visible_in_tree())
+	assert_false(model.skeleton.find_child("flare", true, false).is_visible_in_tree())
+
+
+func test_last_five_presets_switch_gear_on_the_same_preview() -> void:
+	var designs := {
+		"bruno_kessler": ["headguard", "iron", 11],
+		"silas_wren": ["gambit", "checkmate", 12],
+		"kai_breakwater": ["breaker", "surf", 13],
+		"roxy_ravage": ["riot", "havoc", 14],
+		"mister_midnight": ["eclipse", "lunar", 15],
+	}
+	for entry in Roster.builtin() + Roster.hidden():
+		if not designs.has(entry.id):
+			continue
+		var expected: Array = designs[entry.id]
+		var look := WrestlerLook.from_dict(entry.look.to_dict())
+		assert_eq(look.pattern, expected[1], entry.id)
+		model.look = look
+		var material := model.body.material_override as ShaderMaterial
+		assert_eq(material.get_shader_parameter("pattern_style"), expected[2])
+		for spec in designs.values():
+			var item := model.skeleton.find_child(spec[0], true, false) as MeshInstance3D
+			assert_not_null(item, spec[0])
+			if item:
+				assert_eq(item.is_visible_in_tree(), spec == expected, spec[0])
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_eclipse_hides_hair_and_releases_it_when_removed() -> void:
+	var look := WrestlerLook.from_dict({"hair_style": "riot", "mask": "eclipse", "face_paint": "visor"})
+	model.look = look
+	var guard := model.skeleton.find_child("eclipse", true, false) as MeshInstance3D
+	assert_not_null(guard)
+	if not guard:
+		return
+	assert_true(guard.is_visible_in_tree())
+	for part in ["riot", "hair_buzz", "visor"]:
+		assert_false(model.skeleton.find_child(part, true, false).is_visible_in_tree(), part)
+	look.mask = "none"
+	model.apply_look()
+	assert_false(guard.is_visible_in_tree())
+	for part in ["riot", "hair_buzz", "visor"]:
+		assert_true(model.skeleton.find_child(part, true, false).is_visible_in_tree(), part)
+
+
 func test_every_audio_file_has_a_license_entry() -> void:
 	var listed := {}
 	for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/licenses.json")):

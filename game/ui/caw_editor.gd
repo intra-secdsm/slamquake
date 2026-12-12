@@ -330,6 +330,7 @@ func _face_rows() -> Array[Dictionary]:
 		_with_help(_look_float("Brow", "face_brow", -1.0, 1.0, 0.25), "Smooth ... a heavy ridge over deep-set eyes."),
 		_with_help(_look_float("Cheeks", "face_cheeks", -1.0, 1.0, 0.25), "Gaunt ... full."),
 		_with_help(_look_float("Eyes", "face_eyes", -1.0, 1.0, 0.25), "Narrow ... wide open."),
+		_look_float("Iris size", "iris_size", 0.24, 0.54, 0.02),
 		_with_help(_look_float("Lips", "face_lips", -1.0, 1.0, 0.25), "Thin ... full."),
 	]
 

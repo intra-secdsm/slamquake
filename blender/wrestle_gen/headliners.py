@@ -1,0 +1,322 @@
+"""Swept hairstyles and accessories for the roster.
+
+Coordinates are in mm in armature rest space. Each style exports one surface.
+Vertex colours encode local coordinates (RG) and the finish (B) for Godot.
+"""
+from math import cos, pi, sin, tau
+
+import bpy
+from mathutils import Vector
+
+HAIR, STREAK, BAND, METAL, RUBBER, LENS, JEWEL = range(7)
+
+
+class Style:
+    def __init__(self):
+        self.vertices = []
+        self.faces = []
+        self.colors = []
+
+    def row(self, points, finish, previous=None):
+        """Stitch a closed section to the previous one."""
+        start = len(self.vertices)
+        for i, (point, u, v) in enumerate(points):
+            self.vertices.append(point * .001)
+            self.colors.append((u, v, finish / 6, 1))
+            if previous is not None:
+                j = (i + 1) % len(points)
+                self.faces.append((previous + i, previous + j, start + j, start + i))
+        return start
+
+    def lock(self, points, width, depth, streak=False, tail=False):
+        """Cubic sweep with an elliptical section, carrying the frame along the curl."""
+        a, b, c, d = map(Vector, points)
+        previous = None
+        across = Vector((1, 0, 0))
+        for step in range(11):
+            t = step / 10
+            ab, bc, cd = a.lerp(b, t), b.lerp(c, t), c.lerp(d, t)
+            left, right = ab.lerp(bc, t), bc.lerp(cd, t)
+            center = left.lerp(right, t)
+            axis = (right - left).normalized()
+            up = axis.cross(across).normalized()
+            across = up.cross(axis)
+            size = .005 + (.6 + .58 * sin(pi * t)) * (1 - t**2)
+            if tail:
+                # Keep the gathered tail thick until the ends turn outwards.
+                size = .01 + (.44 + .6 * sin(pi * t)) * (1 - t**5)
+            ring = []
+            for i in range(10):
+                angle = tau * i / 10
+                v = center + size * (width * cos(angle) * across + depth * sin(angle) * up)
+                ring.append((v, t, .5 + .5 * cos(angle)))
+            previous = self.row(ring, STREAK if streak else HAIR, previous)
+
+    def band(self, center, rx, ry, height, finish, dip=0):
+        """A closed band with a rolled edge, dipping at the middle of the forehead."""
+        previous = None
+        for scale, v in [(.88, 0), (.98, 0), (1, .09), (1, .91), (.98, 1), (.88, 1), (.88, 0)]:
+            ring = []
+            for i in range(64):
+                a = tau * i / 64
+                co = Vector((scale * rx * sin(a), -scale * ry * cos(a), height * (v - .5) - dip * cos(a)))
+                ring.append((Vector(center) + co, abs(sin(a / 2)), v))
+            previous = self.row(ring, finish, previous)
+
+    def stud(self, side):
+        """Bevelled star ear studs aligned to the ear lobes."""
+        prev = None
+        for depth, scale in [(83, .64), (91, 1), (95, .81), (97, .01)]:
+            ring = []
+            for i in range(10):
+                angle = side * tau * i / 10
+                r = scale * (13 if i % 2 == 0 else 6.7)
+                ring.append((Vector((side * depth, -r * sin(angle), 1744 + r * cos(angle))), 0, 0))
+            prev = self.row(ring, JEWEL, prev)
+
+    def object(self, name):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(self.vertices, [], self.faces)
+        colors = mesh.color_attributes.new(name="finish", type="FLOAT_COLOR", domain="POINT")
+        for v, rgba in zip(colors.data, self.colors):
+            v.color = rgba
+        for f in mesh.polygons:
+            f.use_smooth = True
+        mesh.set_sharp_from_angle(angle=1.15)
+        ob = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+
+def tempest():
+    hair = Style()
+    # High, brushed-back forelock and a second row curling out at the temples.
+    for row in range(2):
+        for i in range(-5, 6):
+            x = i * 13
+            y = -62 + row * 44
+            z = 1842 - .001 * x*x
+            peak = 1950 - .009 * x*x + 9 * sin(i * 4 + row)
+            hair.lock([(x, y, z), (x - 9, y - 26, peak), (x * 1.35, y + 36, peak + 19),
+                       (x * 1.31 + 16, y + 141, peak - 70)], 17, 27, i in (-3, 2))
+    # Staggered layers curling outwards at the nape.
+    for layer in range(2):
+        for i in range(-6, 7):
+            x = i * 13
+            end = 1570 + 85 * layer + .009 * x*x + 20 * cos(4*i)
+            hair.lock([(x * .85, 36, 1858), (x * 1.34, 135 + 24 * layer, 1845),
+                       (x * 1.09, 101 + 37 * layer, end + 27), (x * 1.45, 134 + 36 * layer, end)],
+                      20, 31, (i + layer) % 4 == 0)
+    hair.band((0, 3, 1843), 94, 102, 31, BAND, 1)
+    return hair.object("tempest")
+
+
+def dynamo():
+    hair = Style()
+    # Fan from forehead to nape, short outside rows framing a tall centre ridge.
+    for row in (-1, 0, 1):
+        for i in range(14):
+            angle = -.98 + i * .216
+            axis = Vector((0, sin(angle), cos(angle)))
+            root = Vector((row * 12, 12, 1804)) + 82 * axis
+            tip = root + (77 + 35 * cos(angle) + 10 * sin(i * 3.5) - 46 * abs(row)) * axis
+            tip += Vector((13 * row + 6 * sin(i * 3), 39, 18))
+            hair.lock([root, root + axis * 50, tip - Vector((0, 42, 16)), tip], 11, 20, row != 0)
+    return hair.object("dynamo")
+
+
+def flare():
+    hair = Style()
+    # A fountain of individual curls tied high on the crown.
+    for i in range(30):
+        a = tau * i / 30
+        x, y = cos(a), sin(a)
+        end = 1678 + 35 * sin(3*a) - 20 * y
+        hair.lock([(x * 15, 65 + y * 16, 1905), (x * 68, 91 + y * 46, 2038 + y * 37),
+                   (x * 62, 150 + y * 40, 1780), (x * 62 + 21 * sin(2*a), 186 + 39 * y, end)],
+                  21, 24, i % 6 == 1, tail=True)
+    # Pull the front locks tight from the temples into the high hair tie.
+    for i in range(-6, 7):
+        x = i * 12
+        hair.lock([(x * .82, -52 + .008 * x*x, 1825 - .005 * x*x),
+                   (x * 1.38, -86 + .008 * x*x, 1890 - .004 * x*x),
+                   (x * .66, 22, 1921), (x * .34, 72, 1909)], 12, 15)
+    for side in (-1, 1):
+        # Short swoops cross the hairline and taper down in front of the ears.
+        for i in range(4):
+            hair.lock([(side * 2, -42, 1850), (side * 76, -97 + i * 14, 1912 - i * 5),
+                       (side * 98, -29, 1824), (side * (71 + 5*i), -47 + i * 6, 1746 + 18*i)],
+                      11, 16, i == 1)
+        for i in range(5):
+            hair.lock([(side * 64, -31 + i * 14, 1796), (side * 104, -30 + i * 15, 1854),
+                       (side * 77, 60 + i * 6, 1888), (side * 14, 65, 1909)], 13, 10)
+        hair.stud(side)
+    hair.band((0, 65, 1902), 37, 41, 45, BAND)
+    for z in (1886, 1918):
+        hair.band((0, 65, z), 39, 43, 6, JEWEL)
+    return hair.object("flare")
+
+
+def visor():
+    # A curved shield in a stepped frame. Rings run around its cross section,
+    # progressing from the left temple to the right in the wearer's coordinates.
+    frame = Style()
+    for finish, offset, height in [(RUBBER, 0, 28), (METAL, 3, 25), (LENS, 6, 21)]:
+        prev = None
+        for i in range(41):
+            a = (20 - i) * .076
+            half = height - 11 * max(1 - abs(a) / .25, 0) - 10 * max(abs(a) - .8, 0)
+            z = 1797 + 14 * abs(a)
+            ring = []
+            for depth, v in [(-10, -1), (-2, -1), (0, -.87), (0, .87), (-2, 1), (-10, 1)]:
+                x = (98 + offset + depth) * sin(a)
+                y = -(115 + offset + depth) * cos(a)
+                ring.append((Vector((x, y, z + v * half)), i / 40, .5 + v * .5))
+            prev = frame.row(ring, finish, prev)
+    frame.band((0, 13, 1812), 96, 112, 16, RUBBER)
+    for side in (-1, 1):
+        frame.band((side * 95, -4, 1814), 11, 14, 15, METAL)
+    return frame.object("visor")
+
+
+def headguard():
+    """Twin straps, a padded headband and vented hard shells over the ears."""
+    gear = Style()
+    gear.band((0, 10, 1826), 90, 104, 24, RUBBER, -18)
+    gear.band((0, 10, 1826), 92, 106, 15, BAND, -18)
+    for y in (-21, 38):
+        prev = None
+        for i in range(33):
+            a = pi * (i / 32 - .5)
+            ring = []
+            for dy, depth in [(-10, -8), (10, -8), (10, 0), (8, 2), (-8, 2), (-10, 0)]:
+                r = 86 + depth
+                ring.append((Vector((r * sin(a), y + dy, 1799 + (r + 15) * cos(a))), i / 32, dy / 20 + .5))
+            prev = gear.row(ring, RUBBER, prev)
+    for side in (-1, 1):
+        def disk(y, z, radius, profile, finish):
+            prev = None
+            for x, scale in profile:
+                ring = []
+                for i in range(32):
+                    a = side * tau * i / 32
+                    r = radius * scale
+                    point = Vector((side * x, y + r * cos(a), z + 1.15 * r * sin(a)))
+                    ring.append((point, i / 32, scale))
+                prev = gear.row(ring, finish, prev)
+        disk(4, 1778, 52, [(64, .72), (83, 1), (98, .94), (100, .01)], RUBBER)
+        disk(4, 1778, 45, [(93, 1), (104, .93), (108, .72), (108, .01)], JEWEL)
+        disk(4, 1778, 31, [(105, 1), (110, .96), (112, .01)], BAND)
+        for i in range(6):
+            a = tau * i / 6
+            disk(4 + 19 * cos(a), 1778 + 21 * sin(a), 5, [(109, 1), (113, .94), (113, .01)], RUBBER)
+    return gear.object("headguard")
+
+
+def gambit():
+    """A deep side part with silver temples and a rolled front."""
+    hair = Style()
+    for i in range(14):
+        y = -62 + i * 10
+        peak = 1914 - .008 * y*y + (7 if i < 4 else 0)
+        hair.lock([(-46, y, 1840), (-57, y - 33, peak + 17),
+                   (72, y - 21, peak + 7), (80, y + 25, 1809)], 20, 19, i in (2, 9))
+        hair.lock([(-44, y, 1844), (-62, y - 7, peak - 38),
+                   (-88, y + 5, 1856), (-77, y + 30, 1792)], 13, 11, i % 4 == 0)
+    for side in (-1, 1):
+        for i in range(5):
+            z = 1800 + 9 * i
+            hair.lock([(side * 56, -31, z + 6), (side * 93, -20, z + 27),
+                       (side * 89, 73, z - 10), (side * 31, 109, 1754 + 9 * i)], 12, 14, i < 2)
+    # Lower wave over the hairline, and a short taper down the nape.
+    for i in range(9):
+        z = 1831 + i * 4
+        hair.lock([(-44, -54, z), (-13, -96, z + 41 + i * 2), (67, -84, z + i * 3),
+                   (72, -21, z - 19)], 14, 17, i == 4)
+    for i in range(-5, 6):
+        x = 13 * i
+        hair.lock([(x * .75, 27, 1869), (x * 1.1, 72, 1927 - .01 * x*x),
+                   (x * 1.26, 128, 1867 - .01 * x*x), (x, 109 - .006 * x*x, 1761)], 14, 15)
+    return hair.object("gambit")
+
+
+def breaker():
+    """Sun-bleached waves with a loose centre part and layered ends."""
+    hair = Style()
+    for side in (-1, 1):
+        for i in range(12):
+            y = -61 + 12 * i
+            end = 1712 + 76 * cos(i * .35) + 25 * sin(i * 4)
+            hair.lock([(side * 5, y, 1857), (side * 32, y - 57, 1985 - .009 * y*y),
+                       (side * 138, y + 13, 1850), (side * (89 + 29 * cos(i * 3)), y + 35, end)],
+                      20, 27, i % 3 == 1, tail=True)
+        for i in range(7):
+            x = side * (i * 13 + 4)
+            z = 1582 + 44 * sin(i * 4)
+            hair.lock([(x * .7, 50, 1856), (x * 1.34, 163, 1931 - i * 9),
+                       (x * .88, 82, 1640), (x * 1.72, 175 - 10 * i, z)], 26, 32, i % 4 == 0, tail=True)
+        for i in range(4):
+            hair.lock([(side * 8, -57, 1856), (side * 29, -146 + 12 * i, 1936),
+                       (side * 91, -67, 1856), (side * (68 + i * 12), -63 + i * 13, 1772 - i * 9)],
+                      13, 19, i == 2)
+    for i in range(6):
+        hair.lock([(-8, -51, 1866), (23, -125 + i * 9, 1934 - i * 6),
+                   (88, -86, 1870 - i * 16), (68 - 8 * i, -62 - i * 9, 1785 + i * 6)],
+                  16, 19, i == 4)
+    for i in range(5):
+        hair.lock([(-3, -58, 1861), (-41, -95, 1893 - 6 * i),
+                   (-71, -75, 1840 - 5 * i), (-76 - i * 4, -37, 1752 + i * 12)],
+                  14, 18, i == 3)
+    return hair.object("breaker")
+
+
+def riot():
+    """Side-swept pink quills over a shaved temple and studded ear cuffs."""
+    hair = Style()
+    for layer in range(3):
+        for i in range(13):
+            y = -61 + i * 12
+            x = 18 + 28 * layer
+            peak = 2004 - .011 * y*y - layer * 34 + 18 * sin(i * 3)
+            hair.lock([(-40 + layer * 32, y, 1840 - .005 * y*y),
+                       (x - 82, y - 12, peak - 49), (x + 2, y - 20, peak + 6),
+                       (x + 63 + 18 * sin(i * 4), y + i * 6, peak - 7)],
+                      21, 20, (i + layer) % 5 == 1)
+    for i in range(6):
+        hair.lock([(-36, -49 + i * 8, 1840), (12, -130 + i * 12, 1937),
+                   (88 + i * 5, -98 + i * 11, 1842), (72 + i * 7, -66 + i * 8, 1776 - i * 19)],
+                  16, 19, i == 1, tail=True)
+    for side in (-1, 1):
+        for i in range(3):
+            hair.band((side * (85 + i), 0, 1747 + 14 * i), 12, 19, 7, JEWEL)
+    return hair.object("riot")
+
+
+def eclipse():
+    """A pair of ridged crescents cradling a faceted jewel on the forehead."""
+    crown = Style()
+    crown.band((0, 12, 1842), 84, 97, 13, JEWEL, 4)
+    for side in (-1, 1):
+        prev = None
+        for i in range(29):
+            t = i / 28
+            a = 2.38 * t
+            x = 82 * sin(a)
+            z = 1828 + 66 * (1 - cos(a))
+            y = -106 + 56 * sin(a * .82)**2
+            r = .04 + (.45 + .74 * sin(pi * t)) * (1 - t**3)
+            ring = []
+            for u, v in [(0, -11), (17, -2), (14, 7), (-14, 7), (-17, -2)]:
+                point = Vector((side * x + u * r * sin(a), y + v * r, z - side * u * r * cos(a)))
+                ring.append((point, t, (u + 17) / 34))
+            prev = crown.row(ring, JEWEL, prev)
+    prev = None
+    for y, size in [(-93, .76), (-110, 1), (-118, .74), (-125, .02)]:
+        ring = [(Vector((x * size, y, 1852 + z * size)), 0, size)
+                for x, z in [(16, 0), (0, 32), (-16, 0), (0, -32)]]
+        prev = crown.row(ring, METAL, prev)
+    return crown.object("eclipse")
+
+
+def build():
+    return [tempest(), dynamo(), flare(), visor(), headguard(), gambit(), breaker(), riot(), eclipse()]
