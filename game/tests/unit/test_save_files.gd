@@ -11,8 +11,8 @@ func before_each() -> void:
 	old_dir = "user://test_old_saves_%d" % OS.get_process_id()
 	new_dir = "user://test_new_saves_%d" % OS.get_process_id()
 	for d in [old_dir, new_dir]:
-		_clear(d)
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(d))
+		_clear(d)
 
 
 func after_all() -> void:
