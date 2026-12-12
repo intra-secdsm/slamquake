@@ -48,6 +48,7 @@ const TIEUP_TIMEOUT := 1.8
 const CORNER_TIME := 2.4         # total time stuck in a corner, however often you're hit there
 const CORNER_MAX_HITS := 3        # strikes soaked in the corner before stumbling out
 const DOWN_MAX := 4.5             # total time on the mat before you're up, whatever they do to you
+const TIRED_HEALTH := MAX_HEALTH * 0.3   # visual only
 const WAKE_GRACE := 0.6           # can't be hit or grabbed just after getting back up
 const MOMENTUM_MAX := 100.0
 const SPECIAL_TIME := 20.0        # how long a full meter stays banked as a SPECIAL
@@ -103,6 +104,7 @@ var momentum := 0.0
 var special_left := 0.0          ## seconds left on a banked SPECIAL (finisher available)
 ## slot -> move id (see Movesets); resolved against the built animations when the match starts
 var moves: Dictionary = Movesets.defaults()
+var motion_id := "thunder_mack"
 var stats: Dictionary = Stats.defaults()   ## power / speed / toughness / charisma, 1-5
 var finisher: String:
 	get:
@@ -196,6 +198,18 @@ func move_for(slot_id: String) -> String:
 	if id == "" or not Movesets.is_available(id):
 		id = Movesets.slot(slot_id)["default"]
 	return id
+
+
+## Custom wrestlers borrow the movement of the closest fighting style.
+static func motion_for(entry: Dictionary) -> String:
+	var id := String(entry.get("id", ""))
+	var clips: Dictionary = WrestlerModel.manifest()["animations"]
+	if clips.has_all(["idle_" + id, "walk_" + id, "run_" + id, "entrance_" + id]):
+		return id
+	return {
+		"brawler": "thunder_mack", "highflyer": "zip_volta", "powerhouse": "bruno_kessler",
+		"technician": "silas_wren", "showman": "kai_breakwater",
+	}[CpuController.style_for(entry)]
 
 
 func model_scale() -> float:
@@ -394,7 +408,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _buffer_inputs(delta: float) -> void:
-	_buffer_time -= delta
+	# Collect presses during hitstop, but only age them while the move advances.
+	if _freeze <= 0.0:
+		_buffer_time -= delta
 	if controller.block_pressed:
 		_press_prev = _press_t
 		_press_t = _clock
@@ -423,7 +439,11 @@ func _take_buffered() -> String:
 
 # ---------------------------------------------------------------- basic states
 
-func _enter(s: State, blend: float = -1.0) -> void:
+func _idle_clip() -> String:
+	return "idle_tired" if health <= TIRED_HEALTH else "idle_" + motion_id
+
+
+func _enter(s: State, blend: float = -1.0, clip: String = "") -> void:
 	if held_item and s not in ITEM_OK:
 		drop_item(facing() * 1.5 + Vector3.UP * 2.0)
 	_to_apron = false     # put somewhere else mid-climb (a skipped entrance): the climb is over
@@ -433,10 +453,12 @@ func _enter(s: State, blend: float = -1.0) -> void:
 	invulnerable = s == State.GETUP
 	_stun_len = STUN_TIME
 	var anims := {
-		State.IDLE: ["idle", 0.2], State.RUN: ["run", 0.12], State.BLOCK: ["block", 0.08],
-		State.KNOCKDOWN: ["knockdown", 0.05], State.DOWN: ["down", 0.25], State.GETUP: ["getup", 0.15],
+		State.IDLE: [_idle_clip(), 0.2], State.RUN: ["run_" + motion_id, 0.12], State.BLOCK: ["block", 0.08],
+		State.KNOCKDOWN: ["knockdown", 0.05], State.DOWN: ["down", 0.25],
+		State.GETUP: ["getup_tired" if health <= TIRED_HEALTH else "getup", 0.15],
 		State.TAUNT: ["taunt", 0.15], State.REBOUND: ["rope_rebound", 0.06], State.GRAB_WHIFF: ["grab_whiff", 0.06],
-		State.WHIPPED: ["run", 0.1], State.CORNER_HIT: ["corner_hit", 0.05], State.CORNERED: ["corner_slump", 0.2],
+		State.WHIPPED: ["run_" + motion_id, 0.1],
+		State.CORNER_HIT: ["corner_hit", 0.05], State.CORNERED: ["corner_slump", 0.2],
 		State.CORNER_EXIT: ["corner_exit", 0.15], State.STOMP: ["stomp", 0.08], State.DOWN_HIT: ["down_hit", 0.04],
 		State.PINNING: ["cover_hold", 0.0], State.PINNED: ["down", 0.0], State.KICKOUT: ["kickout", 0.05],
 		State.COVER_RELEASE: ["cover_release", 0.0], State.STUN: ["groggy", 0.15], State.CELEBRATE: ["taunt", 0.2],
@@ -444,8 +466,13 @@ func _enter(s: State, blend: float = -1.0) -> void:
 		State.CHAIR_SWING: ["chair_swing", 0.06], State.PARRY: ["parry", 0.04], State.APRON: ["apron_wait", 0.2],
 	}
 	if anims.has(s):
-		var anim_name: String = move_for("taunt") if s == State.TAUNT or s == State.CELEBRATE else anims[s][0]
-		_play(anim_name, anims[s][1] if blend < 0.0 else blend, true)
+		if s == State.TAUNT or s == State.CELEBRATE:
+			clip = move_for("taunt")
+		elif clip.is_empty():
+			clip = anims[s][0]
+		_play(clip, anims[s][1] if blend < 0.0 else blend, true)
+		if s == State.RUN or s == State.WHIPPED:
+			_set_stride_rate(WHIP_SPEED if s == State.WHIPPED else RUN_SPEED * _speed())
 
 
 func _st_idle(delta: float) -> void:
@@ -493,11 +520,10 @@ func _st_idle(delta: float) -> void:
 		_face(flat_dir_to(target), delta * 4.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed > 0.3:
-		_play("walk", 0.2)
-		model.anim_player.speed_scale = clampf(speed / (WALK_SPEED * _speed()), 0.5, 1.3)
+		_play("walk_" + motion_id, 0.12)
+		_set_stride_rate(speed)
 	else:
-		_play("idle", 0.25)
-		model.anim_player.speed_scale = 1.0
+		_play(_idle_clip(), 0.18)
 
 
 ## Context-sensitive offence from a buffered button. Returns true if something started.
@@ -760,6 +786,7 @@ func receive_strike(attacker: Wrestler, mv: Dictionary) -> void:
 		return
 	if state == State.BLOCK and facing().dot(from) > 0.3:
 		_push = -from * 2.0
+		_play("guard_hit", 0.03, true)
 		freeze(0.05)
 		attacker.freeze(0.05)
 		AudioDirector.play("block", global_position + Vector3.UP * 1.3, -2.0)
@@ -801,14 +828,15 @@ func receive_strike(attacker: Wrestler, mv: Dictionary) -> void:
 	if knock:
 		_push = -from * float(mv.get("knockback", 3.0))
 		_combo_hits = 0
-		_enter(State.KNOCKDOWN)
+		_enter(State.KNOCKDOWN, -1.0, mv.get("fall", ""))
 		knocked_down.emit(self)
 	else:
 		_push = -from * 1.3
 		_move = mv
 		state = State.HITSTUN
 		state_time = 0.0
-		_play("hit_body" if mv.get("region", "head") == "body" else "hit_head", 0.03, true)
+		var reaction := "hit_body" if mv.get("region", "head") == "body" else "hit_head"
+		_play(mv.get("reaction", reaction), 0.03, true)
 
 
 func _st_block(_delta: float) -> void:
@@ -822,6 +850,8 @@ func _st_block(_delta: float) -> void:
 		return
 	if controller == null or not controller.block_held:
 		_enter(State.IDLE)
+	elif _anim == "guard_hit" and not model.anim_player.is_playing():
+		_play("block", 0.06)
 
 
 func _st_timed(duration: float) -> void:
@@ -841,11 +871,11 @@ func _st_anim_then_idle(anim_name: String) -> void:
 func _st_knockdown(_delta: float) -> void:
 	velocity.x = _push.x
 	velocity.z = _push.z
-	var impact := _event("knockdown", "impact", 0.5)
+	var impact := _event(_anim, "impact", 0.5)
 	if state_time >= impact and state_time - get_physics_process_delta_time() < impact:
 		AudioDirector.play("body_fall", global_position + Vector3.UP * 0.3)
 		landed_on_canvas.emit(self)
-	if state_time >= _anim_length("knockdown"):
+	if state_time >= _anim_length(_anim):
 		_go_down()
 
 
@@ -880,7 +910,7 @@ func _st_down(delta: float) -> void:
 func _st_getup(_delta: float) -> void:
 	velocity.x = _push.x
 	velocity.z = _push.z
-	if state_time >= _anim_length("getup") - 0.02:
+	if state_time >= _anim_length(_anim) - 0.02:
 		_enter(State.IDLE)
 		_grace = WAKE_GRACE
 
@@ -1497,13 +1527,26 @@ func _face(dir: Vector3, weight: float, instant: bool = false) -> void:
 func _play(anim_name: String, blend: float, restart: bool = false) -> void:
 	if _anim == anim_name and not restart:
 		return
+	# A stride starts at left heel contact. Keep the same supporting leg when accelerating.
+	var phase := -1.0
+	if _anim.begins_with("walk_") and anim_name.begins_with("run_"):
+		phase = model.anim_player.current_animation_position / _anim_length(_anim)
 	_anim = anim_name
-	model.anim_player.speed_scale = 1.0
+	# Switching to a reaction clip must not cancel the victim's hitstop.
+	model.anim_player.speed_scale = 0.0 if _freeze > 0.0 else 1.0
 	if restart and model.anim_player.current_animation == anim_name:
 		model.anim_player.seek(0.0, true)
 	model.play(anim_name, blend)
-	if blend <= 0.0:
+	if phase >= 0.0:
+		model.anim_player.seek(phase * _anim_length(anim_name))
+	elif blend <= 0.0:
 		model.anim_player.seek(0.0, true)
+
+
+func _set_stride_rate(speed: float) -> void:
+	var info: Dictionary = WrestlerModel.manifest()["animations"][_anim]
+	var stride := float(info["stride"]) * model_scale()
+	model.anim_player.speed_scale = clampf(speed * float(info["length"]) / stride, 0.15, 2.0)
 
 
 func _anim_length(anim_name: String) -> float:
@@ -2076,11 +2119,10 @@ func entrance_walk(to: Vector3, speed: float, delta: float) -> bool:
 	global_position += flat.normalized() * step
 	global_position.y = to.y if flat.length() < 0.3 else lerpf(global_position.y, to.y, step / flat.length())
 	_face(flat, delta * 8.0)
-	_play("walk", 0.2)
-	model.anim_player.speed_scale = speed / WALK_SPEED
+	_play("entrance_" + motion_id, 0.2)
+	_set_stride_rate(speed)
 	return false
 
 
 func entrance_pose(anim_name: String) -> void:
-	model.anim_player.speed_scale = 1.0
-	_play(anim_name, 0.2)
+	_play(_idle_clip() if anim_name == "idle" else anim_name, 0.2)

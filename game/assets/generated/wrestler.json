@@ -1037,6 +1037,226 @@
         "yaw": 0.0
       }
     },
+    "entrance_bruno_kessler": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_kai_breakwater": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_mister_midnight": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_nova_reyes": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_overclock": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_quetzal_neon": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_roxy_ravage": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_silas_wren": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_thunder_mack": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_zip_volta": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
     "exit_ring": {
       "events": {},
       "length": 1.3,
@@ -1046,6 +1266,29 @@
           0.0,
           -1.15,
           1.25
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "fall_dropkick": {
+      "events": {
+        "impact": 0.5
+      },
+      "length": 0.8,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
         ],
         "yaw": 0.0
       },
@@ -1071,6 +1314,29 @@
           -1.6
         ],
         "yaw": 180
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "fall_tackle": {
+      "events": {
+        "impact": 0.5
+      },
+      "length": 0.8,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
       },
       "root_start": {
         "pos": [
@@ -1148,6 +1414,27 @@
         "yaw": 0.0
       }
     },
+    "getup_tired": {
+      "events": {},
+      "length": 1.2,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
     "grab_whiff": {
       "events": {},
       "length": 0.5,
@@ -1173,6 +1460,27 @@
       "events": {},
       "length": 1.6,
       "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "guard_hit": {
+      "events": {},
+      "length": 0.3,
+      "loop": false,
       "root_end": {
         "pos": [
           0.0,
@@ -1370,9 +1678,261 @@
         "yaw": 0.0
       }
     },
+    "hit_jab": {
+      "events": {},
+      "length": 0.4,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
     "idle": {
       "events": {},
       "length": 1.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_bruno_kessler": {
+      "events": {},
+      "length": 2.3333333333333335,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_kai_breakwater": {
+      "events": {},
+      "length": 1.5333333333333334,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_mister_midnight": {
+      "events": {},
+      "length": 2.7333333333333334,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_nova_reyes": {
+      "events": {},
+      "length": 1.1333333333333333,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_overclock": {
+      "events": {},
+      "length": 2.066666666666667,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_quetzal_neon": {
+      "events": {},
+      "length": 1.2,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_roxy_ravage": {
+      "events": {},
+      "length": 1.2666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_silas_wren": {
+      "events": {},
+      "length": 1.9333333333333333,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_thunder_mack": {
+      "events": {},
+      "length": 1.6,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_tired": {
+      "events": {},
+      "length": 1.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_zip_volta": {
+      "events": {},
+      "length": 0.9333333333333333,
       "loop": true,
       "root_end": {
         "pos": [
@@ -2090,6 +2650,226 @@
         "yaw": 0.0
       }
     },
+    "run_bruno_kessler": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_kai_breakwater": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_mister_midnight": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_nova_reyes": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_overclock": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_quetzal_neon": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_roxy_ravage": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_silas_wren": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_thunder_mack": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
+    "run_zip_volta": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
     "running_knee": {
       "events": {
         "hit": 0.2
@@ -2583,7 +3363,7 @@
     "tieup_a": {
       "events": {},
       "length": 1.2,
-      "loop": false,
+      "loop": true,
       "root_end": {
         "pos": [
           0.0,
@@ -2604,7 +3384,7 @@
     "tieup_d": {
       "events": {},
       "length": 1.2,
-      "loop": false,
+      "loop": true,
       "root_end": {
         "pos": [
           0.0,
@@ -2688,6 +3468,226 @@
         ],
         "yaw": 0.0
       }
+    },
+    "walk_bruno_kessler": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_kai_breakwater": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_mister_midnight": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_nova_reyes": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_overclock": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_quetzal_neon": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_roxy_ravage": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_silas_wren": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_thunder_mack": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_zip_volta": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
     },
     "whip_a": {
       "events": {

@@ -69,6 +69,23 @@ func test_grapple_locks_up() -> void:
 	assert_eq(a.partner, b)
 
 
+func test_tieup_keeps_both_wrestlers_moving_until_a_late_throw() -> void:
+	ca.press = "grapple"
+	# The struggle lasts 1.2 s, but the attacker can hold for 1.8 s.
+	await wait_physics_frames(90)
+	assert_eq(a.state, S.TIEUP)
+	assert_eq(b.state, S.HELD)
+	var lead := a.model.anim_player
+	var held := b.model.anim_player
+	assert_true(lead.is_playing())
+	assert_true(held.is_playing())
+	assert_almost_eq(lead.current_animation_position, held.current_animation_position, 0.02)
+	ca.press = "kick"
+	await wait_physics_frames(3)
+	assert_eq(a.state, S.PAIRED)
+	assert_eq(b.state, S.PAIRED)
+
+
 func test_tieup_times_out_into_a_shove() -> void:
 	ca.press = "grapple"
 	await wait_physics_frames(3)

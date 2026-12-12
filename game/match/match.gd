@@ -66,6 +66,7 @@ func _ready() -> void:
 		w.team = int(e.get("team", i % 2))
 		w.set_meta("roster", e["roster"])
 		w.display_name = entry["name"]
+		w.motion_id = Wrestler.motion_for(entry)
 		w.moves = (entry.get("moves", {}) as Dictionary).duplicate()
 		w.stats = (entry.get("stats", Stats.defaults()) as Dictionary).duplicate()
 		w.ring = ring
@@ -345,8 +346,22 @@ func _on_struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked:
 		_finish(victim, attacker, "DISQUALIFIED")
 	var heavy := float(move.get("damage", 0)) >= 8.0
 	excite(float(move.get("damage", 0)) * 0.006)
-	var at := victim.body_center().lerp(attacker.global_position + Vector3.UP * 1.3, 0.25)
-	HitFx.spawn(self, at, heavy)
+	# Sample the struck bone before the recoil starts. Both bones run up local Y.
+	# Ground hits and paired moves have no strike region, and can share a root.
+	var head: bool = move.get("region", "") == "head"
+	var sk := victim.model.skeleton
+	var bone := sk.find_bone("head" if head else "chest")
+	var at := victim.body_center()
+	var blow := Vector3.ZERO
+	if bone >= 0:
+		var pose := sk.get_bone_global_pose(bone)
+		at = sk.to_global(pose * (Vector3.UP * (0.12 if head else 0.09)))
+		if move.has("region"):
+			blow = attacker.flat_dir_to(victim)
+			at -= blow * (0.10 if head else 0.14) * victim.model_scale()
+		else:
+			at += Vector3.UP * 0.12 * victim.model_scale()
+	HitFx.spawn(self, at, heavy, blow)
 	camera.shake(1.0 if heavy else 0.35)
 
 

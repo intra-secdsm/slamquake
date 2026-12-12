@@ -75,7 +75,7 @@ PUNCH_EXTEND = merge(STANCE, {
     "chest": {"turn": 18, "bend": 8},
     "head": {"turn": -12, "bend": -4},
     "clavicle.R": {"reach": 25, "shrug": 0},
-    "upper_arm.R": {"raise": 38, "swing": 82, "twist": -30},
+    "upper_arm.R": {"raise": 60, "swing": 76, "twist": -30},
     "forearm.R": {"bend": 8},
     "hand.R": {"bend": 0},
     "thigh.L": {"raise": 30},
@@ -90,7 +90,11 @@ punch = Anim("punch", [
     (0.0, STANCE),
     (0.12, PUNCH_WINDUP),
     (0.22, PUNCH_EXTEND),
-    (0.30, PUNCH_EXTEND),
+    # Keep turning through the hit, then let the elbow lead the return to guard.
+    (0.30, add(PUNCH_EXTEND, {"chest": {"turn": 5, "bend": 3}, "head": {"turn": -6},
+                              "forearm.R": {"bend": 12}, "upper_arm.L": {"swing": -7}})),
+    (0.4, merge(STANCE, {"chest": {"turn": 14, "bend": 10}, "head": {"turn": -9},
+                         "upper_arm.R": {"raise": -13, "swing": 50}, "forearm.R": {"bend": 78}})),
     (0.55, STANCE),
 ], events={"hit": 0.22})
 
