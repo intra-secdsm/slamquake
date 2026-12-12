@@ -8,13 +8,15 @@ class_name Roster
 ## "champion" is earned in career mode (Unlocks "pyro_champion")
 const PYRO_STYLES := ["classic", "fireworks", "flames", "sparks", "none", "champion"]
 const MOTIFS := ["grid", "storm", "bolts", "steel", "feathers", "checker", "waves", "circuit", "stars"]
-## every theme a created wrestler can walk out to (roster themes first)
+## Every theme a created wrestler can walk out to. Keep earlier selection indices stable.
 const THEMES := ["theme_thunder", "theme_zip", "theme_bruno", "theme_quetzal", "theme_silas", "theme_kai",
-	"theme_overclock", "theme_nova", "theme_anthem", "theme_groove", "theme_grunge"]
+	"theme_overclock", "theme_nova", "theme_anthem", "theme_groove", "theme_grunge",
+	"theme_roxy", "theme_midnight"]
 const THEME_NAMES := {"theme_thunder": "Southside Storm", "theme_zip": "High Voltage", "theme_bruno": "Iron Wall",
 	"theme_quetzal": "Alas de Neón", "theme_silas": "Opening Gambit", "theme_kai": "Breakwater",
 	"theme_overclock": "Overclocked", "theme_nova": "Supernova", "theme_anthem": "Main Event Anthem",
-	"theme_groove": "Ringside Groove", "theme_grunge": "Flannel Fury"}
+	"theme_groove": "Ringside Groove", "theme_grunge": "Flannel Fury",
+	"theme_roxy": "Hurricane Warning", "theme_midnight": "The Last Hour"}
 
 static var _builtin: Array[Dictionary] = []
 static var _hidden: Array[Dictionary] = []
@@ -39,7 +41,7 @@ static func pyro_styles() -> Array:
 static func hidden() -> Array[Dictionary]:
 	if _hidden.is_empty():
 		_hidden = [
-			{"id": "roxy_ravage", "style": "brawler", "name": "Roxy Ravage", "look": _roxy(), "theme": "theme_grunge",
+			{"id": "roxy_ravage", "style": "brawler", "name": "Roxy Ravage", "look": _roxy(), "theme": "theme_roxy",
 				"color": Color("ff9ec8"), "tagline": "THE HEAVY METAL HURRICANE", "pyro": "flames", "motif": "bolts",
 				"stats": {"power": 4, "speed": 3, "toughness": 3, "charisma": 2},
 				"moves": {"kick": "big_boot", "running": "clothesline", "tieup_punch": "headbutt",
@@ -47,7 +49,7 @@ static func hidden() -> Array[Dictionary]:
 					"back_grapple": "german", "ground_punch": "elbow_drop", "dive_punch": "dive_elbow",
 					"dive_kick": "dive_splash", "taunt": "taunt_roar", "finisher": "wipeout"}},
 			{"id": "mister_midnight", "style": "technician", "name": "Mister Midnight", "look": _midnight(),
-				"theme": "theme_anthem", "color": Color("6a5cff"), "tagline": "THE LAST THING YOU SEE", "pyro": "none",
+				"theme": "theme_midnight", "color": Color("6a5cff"), "tagline": "THE LAST THING YOU SEE", "pyro": "none",
 				"motif": "stars", "stats": {"power": 4, "speed": 2, "toughness": 4, "charisma": 2},
 				"moves": {"kick": "superkick", "running": "shoulder_tackle", "tieup_punch": "chop",
 					"tieup_punch_dir": "body_slam", "tieup_kick": "gutwrench", "tieup_kick_dir": "powerslam",

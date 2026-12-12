@@ -29,6 +29,23 @@ geometry. It can't see past a different triangulation, though: keep round caps a
 (the builder's `cylinder` and `tube` do) rather than n-gons, which Blender cuts up differently
 each time.
 
+## Audio
+
+[Listen to the 41-second stereo preview](audio/arena-preview.ogg). It opens with a
+blocked strike, a combo and a suplex. Listen for the crowd at 0:06, Roxy Ravage at
+0:13, Mister Midnight at 0:19 and Zip at 0:25. Zip's victory cue and the
+championship fanfare close the clip.
+
+Run `python3 tools/synth_sfx.py` for positional impacts and crowd reactions, then
+`tools/synth_music.sh` for stereo music and crowd loops. Reimport the WAVs in Godot.
+Each selectable entrance theme has a short victory reprise. Keep theme IDs in
+`game/data/roster.gd` in sync with the music generator and list new recordings in
+[`licenses.json`](../game/assets/audio/licenses.json).
+
+To check the mix, mute **Crowd** during a two-count. The gasp and arena ambience
+should disappear while the referee's count stays audible. **SFX** controls the
+count and impacts. **Music** controls the entrances and victory cues.
+
 ## Layout
 
 | File | What it does |

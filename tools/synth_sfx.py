@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Synthesizes placeholder impact sounds (pure stdlib, deterministic).
+"""Synthesizes ring impacts and crowd reactions (pure stdlib, deterministic).
 
     python3 tools/synth_sfx.py      -> game/assets/audio/sfx/*.wav
 
-These are original procedural sounds (no third-party audio). Recorded CC0 audio
-replaces or layers on top of them in the presentation milestone.
+These are original procedural sounds (no third-party audio).
 """
 import math
 import random
@@ -222,11 +221,103 @@ def write(name, samples):
     print(f"wrote {name}.wav")
 
 
+def mix_at(dst, source, delay, gain):
+    start = int(delay * RATE)
+    for i in range(min(len(source), len(dst) - start)):
+        dst[start + i] += source[i] * gain
+
+
+def fade_tail(samples, seconds):
+    count = min(len(samples), int(seconds * RATE))
+    for i in range(count):
+        samples[-1 - i] *= i / count
+    return samples
+
+
+def contact(seed, pitch, decay, snap, cloth, second=0, canvas=0):
+    """A short surface crack, a falling body resonance and the rustle after contact.
+
+    second is the delay between two contacts in seconds. Canvas adds a separate
+    low ring frame, board resonances and spring chatter after the initial hit.
+    """
+    lp, mid, air = Lowpass(1200), Lowpass(4200), Lowpass(7500)
+    length = decay * 6 + second + (.52 if canvas else .10)
+
+    def fn(t, rnd):
+        noise = rnd.uniform(-1, 1)
+        dull = lp(noise)
+        band = mid(noise) - dull
+        edge = air(noise) - mid.y
+        # Integral of a falling pitch envelope. The second mode breaks up the pure tone.
+        ph = math.tau * pitch * (t + .023 * (1 - math.exp(-t / .015)))
+        body = (.78 * math.sin(ph) + .29 * math.sin(1.78 * ph)) * env(t, .002, decay)
+        skin = (band * 2.8 + edge * 2) * env(t, .0007, .016) * snap
+        scrape = (2.4 * dull + .63 * band) * env(t, .012, .057) * cloth
+        return body + skin + scrape
+
+    dry = render(length, fn, seed)
+    out = dry.copy()
+    if second:
+        mix_at(out, dry, second, .72)
+    if canvas:
+        def frame(t, rnd):
+            boards = sum(g * math.sin(math.tau * hz * t) * env(t, .006, d)
+                         for hz, g, d in [(47, .74, .145), (79, .42, .102), (136, .27, .074), (213, .14, .055)])
+            return boards + rnd.uniform(-1, 1) * .075 * env(t, .023, .068)
+        mix_at(out, render(length, frame, seed + 740), .013, canvas)
+        for i, delay in enumerate((.048, .073, .121, .185)):
+            mix_at(out, thump(310, 149, .09, 2000, .55, seed + i), delay, canvas * .14 / (1 + i))
+    # Short, quiet arena reflections arrive after the direct sound.
+    mix_at(out, dry, .054, .12)
+    mix_at(out, dry, .092, .066)
+    return fade_tail([math.tanh(x * .85) for x in out], .055)
+
+
+def chant():
+    """Three sections of the stands trading two shouts and a clap in time."""
+    out = [0.0] * int(4.5 * RATE)
+    for bar in range(3):
+        for beat, vowel in enumerate([(610, 1060, 1850), (470, 840, 1530)]):
+            shout = crowd(.52, 96 + bar * 3 + beat, .07, .105, vowel, claps=6)
+            mix_at(out, normalize(fade_tail(shout, .14)), .04 + bar * 1.36 + beat * .34, .72)
+        for k in range(12):
+            clap = thump(275, 169, .115, 4700, 1, 37 + bar * 12 + k, click=1.1)
+            mix_at(out, clap, bar * 1.36 + .715 + (k * 7 % 13) * .008, .072)
+    return out
+
+
+def nearfall():
+    """An intake of breath breaks into applause as the shoulder comes up."""
+    gasp = crowd(.63, 65, .06, .15, (385, 690, 1130))
+    roar = crowd(2.6, 66, .25, .61, (590, 920, 1520, 2340), claps=85)
+    out = [0.0] * (3 * RATE)
+    mix_at(out, normalize(fade_tail(gasp, .19)), .025, .82)
+    mix_at(out, normalize(fade_tail(roar, .5)), .26, 1)
+    return out
+
+
 SOUNDS = {
+    "jab": lambda: contact(21, 137, .031, .86, .34),
+    "cross": lambda: contact(22, 91, .058, 1.08, .64),
+    "big_boot": lambda: contact(23, 77, .076, .62, 1.08),
+    "clothesline": lambda: contact(24, 98, .045, 1.24, .88, second=.021),
+    "dropkick": lambda: contact(25, 84, .057, .81, .87, second=.043),
+    "superkick": lambda: contact(26, 119, .061, 1.7, .46, second=.009),
+    "tackle": lambda: contact(27, 60, .093, .36, 1.3),
+    "knee": lambda: contact(28, 103, .043, .5, .74, second=.015),
+    "crossbody": lambda: contact(29, 68, .064, .43, 1.15, second=.062),
+    "chop": lambda: contact(30, 178, .024, 1.86, .4),
+    "slam": lambda: contact(31, 70, .103, .74, .89, canvas=1.24),
+    "suplex": lambda: contact(32, 74, .084, .67, .94, second=.064, canvas=1.1),
+    "stomp": lambda: contact(33, 92, .045, .51, .37, canvas=.51),
+    "crowd_chant": chant,
+    "crowd_nearfall": nearfall,
+    "crowd_boo": lambda: fade_tail(crowd(3.15, 68, .34, 1.16, (310, 540, 805)), .62),
+    "crowd_gasp": lambda: fade_tail(crowd(.82, 69, .075, .13, (470, 760, 1040)), .17),
     "hit_light": lambda: thump(180, 95, 0.16, 2500, 0.35, 1, click=0.6),
     "hit_heavy": lambda: thump(140, 62, 0.26, 1600, 0.5, 2, click=0.8),
-    "block": lambda: thump(320, 220, 0.09, 4000, 0.4, 3, click=0.4),
-    "body_fall": lambda: thump(90, 42, 0.55, 700, 0.9, 4, click=0.2),
+    "block": lambda: contact(34, 167, .028, .42, .89, second=.023),
+    "body_fall": lambda: contact(35, 82, .07, .48, .84, canvas=.78),
     "whoosh": lambda: whoosh(0.22, 5),
     "rope": lambda: rope(0.45, 6),
     "mat_slap": lambda: thump(240, 120, 0.12, 3500, 0.7, 7, click=0.9),

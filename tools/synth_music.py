@@ -182,12 +182,19 @@ def reverb_ir(seconds, tone, spring, rng):
     return ir
 
 
+# Mid/side mix. Keep bass, kick and snare centred. Fold-down retains the original balance.
+PAN = {"guitar": -.32, "hat": .5, "crash": -.42, "cymbal": -.39, "perc": .38, "lead": .14,
+       "organ": -.32, "harpsichord": .36, "arp": -.4, "stab": .34, "pad": -.28, "choir": .32,
+       "clap": -.22, "tom": .24, "brass": -.23}
+
+
 class Track:
     def __init__(self, bpm, bars, seed):
         self.bpm = bpm
         self.beat = 60.0 / bpm
         self.bars = bars
         self.buf = np.zeros(int(bars * 4 * self.beat * R) + R * 2)
+        self.side = np.zeros_like(self.buf)
         self.rng = np.random.default_rng(seed)
         self.wet = None         # reverb bus, see room()
         self.sends = {}
@@ -198,7 +205,9 @@ class Track:
     def add(self, start, sig, gain=1.0, ch=""):
         """Mixes a sound in; ch names the instrument for its reverb send."""
         end = min(len(self.buf), start + len(sig))
-        self.buf[start:end] += sig[:end - start] * gain
+        part = sig[:end - start] * gain
+        self.buf[start:end] += part
+        self.side[start:end] += part * PAN.get(ch, 0)
         send = self.sends.get(ch, 0.0)
         if send:
             self.wet[start:end] += sig[:end - start] * (gain * send)
@@ -508,26 +517,45 @@ class Track:
         for k, g in enumerate((1.0, 0.35, 0.15)):
             self.add(start + int(k * 0.75 * self.beat * R), s, gain * g, "lead")
 
-    def render(self):
-        n = int(self.bars * 4 * self.beat * R)
-        out = self.buf[:n].copy()
-        out[:len(self.buf) - n] += self.buf[n:]      # wrap tails into the start for a clean loop
+    def render(self, loop=True):
+        n = self.at(self.bars, 0)
+
+        def mix(bus):
+            out = bus[:n].copy()
+            if loop:
+                out[:len(bus) - n] += bus[n:]
+            return out
+
+        mid, side = mix(self.buf), mix(self.side)
         if self.wet is not None:
-            wet = self.wet[:n].copy()
-            wet[:len(self.wet) - n] += self.wet[n:]
-            # circular convolution over the loop, so the reverb tail wraps around too
-            out += np.fft.irfft(np.fft.rfft(wet) * np.fft.rfft(self.ir, n), n)
-        return out
+            # Circular convolution for loops only. A sting must start dry.
+            size = n if loop else n + len(self.ir) - 1
+            room = np.fft.irfft(np.fft.rfft(mix(self.wet), size) * np.fft.rfft(self.ir, size), size)[:n]
+            mid += room
+            side += .42 * room
+        # Opposing early reflections widen the sound above the bass range.
+        reflections = bandpass(mid, 420, 5500)
+        for delay, level in ((.017, .16), (.031, -.13), (.053, .085)):
+            shift = round(delay * R)
+            echo = np.roll(reflections, shift)
+            if not loop:
+                echo[:shift] = 0
+            side += level * echo
+        side = 1.35 * bandpass(side, 155, 8200)
+        return np.column_stack((mid + side, mid - side))
 
 
 def write(path, x, peak=0.85, tone=None):
     if tone:
-        x = lowpass(x, tone, order=1)       # warm the mix up: tame fizzy saws and hats
-    x = np.tanh(x / (np.max(np.abs(x)) + 1e-9) * 1.4)
-    x = x / np.max(np.abs(x)) * peak
+        x = np.column_stack([lowpass(c, tone, order=1) for c in x.T])
+    # Keep the stereo balance and leave room for the ring bell and the audience.
+    x = np.tanh(x * (.23 / np.std(x))) * peak
+    if path.stem.startswith("victory"):
+        x *= np.clip(np.arange(len(x), 0, -1) / (.48 * R), 0, 1)[:, None]
+        x[:64] *= np.linspace(0, 1, 64)[:, None]
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(R)
         w.writeframes((x * 32767).astype("<i2").tobytes())
@@ -571,6 +599,7 @@ def menu_theme():
 def thunder_theme():
     """Thunder Mack: driving hard rock in E."""
     s = Track(132, 16, 2)
+    s.room(1.4, snare=.29, guitar=.15, lead=.26)
     riff = [40, 40, 43, 40, 45, 40, 43, 42]      # E5 E5 G5 E5 A5 E5 G5 F#5 (eighths)
     lead = [(64, 1), (67, 1), (69, 1.5), (67, 0.5), (64, 2), (62, 1), (64, 1),
             (67, 1), (69, 1), (71, 1.5), (69, 0.5), (67, 1), (69, 1), (64, 2),
@@ -592,6 +621,8 @@ def thunder_theme():
         if bar in (7, 15):
             for k, tn in enumerate((50, 47, 45, 43)):
                 s.tom(bar, 3 + k * 0.25, tn, 0.8)
+    # Introduce the signature lick before the walkout camera leaves the ramp.
+    s.line(0, lead[:7], s.pick, gain=.54, ch="lead")
     pos = 8 * 4.0
     for note, beats in lead:
         bar, beat = divmod(pos, 4)
@@ -606,6 +637,7 @@ def thunder_theme():
 def zip_theme():
     """Zip Volta: fast electro in D minor with a buzzing arpeggio."""
     s = Track(148, 16, 3)
+    s.room(1.1, clap=.24, lead=.13, pad=.22)
     prog = [(50, [62, 65, 69]), (46, [58, 62, 65]), (48, [60, 64, 67]), (45, [57, 61, 64])]
     hook = [74, 77, 81, 77, 74, 72, 74, 69]
     for bar in range(16):
@@ -619,7 +651,7 @@ def zip_theme():
             s.bass(bar, k * 0.25, root - 12 + (12 if k % 2 else 0), 0.22, 0.55, cutoff=900)
             s.hat(bar, k * 0.25, 0.2)
             s.lead(bar, k * 0.25, notes[(k * 2) % 3] + 12, 0.2, 0.18, width=0.25, cutoff=4000)
-        if bar >= 8:
+        if bar >= 8 or bar in (0, 2, 4):
             for k, n in enumerate(hook):
                 s.lead(bar, k * 0.5, n + (2 if bar % 4 == 3 and k > 5 else 0), 0.45, 0.4, width=0.4)
         s.pad(bar, 0, notes, 4, 0.25, cutoff=1200)
@@ -631,9 +663,11 @@ def zip_theme():
 def bruno_theme():
     """Bruno Kessler: slow, heavy, ominous; low power chords and toms."""
     s = Track(84, 8, 4)
+    s.room(1.8, tom=.26, snare=.25, choir=.37)
     roots = [36, 36, 37, 36, 36, 36, 39, 37]
     for bar in range(8):
         r = roots[bar]
+        s.choir(bar, 0, [r + 12, r + 19], 3.75, .41)
         s.guitar(bar, 0, r, 1.5, 0.7)
         s.guitar(bar, 1.5, r, 0.5, 0.5, mute=True)
         s.guitar(bar, 2, r + (1 if bar % 2 else 3), 2, 0.6)
@@ -665,8 +699,7 @@ def victory_sting():
         s.snare(0, 2 + k * 0.125, 0.4 + k * 0.06)
     s.kick(0, 3, 1.2)
     s.crash(0, 3, 1.0)
-    out = s.buf[:int(4 * s.beat * R * 2)]
-    return out * np.clip((len(out) / R - tt(len(out) / R)) / 0.4, 0, 1)
+    return s.render(loop=False)
 
 
 # ---------------------------------------------------------------- roster themes (M8)
@@ -991,6 +1024,104 @@ def grunge_theme():
     return s.render()
 
 
+def roxy_theme():
+    """Roxy Ravage, Hurricane Warning. Drop D, galloping verse and a half-time shout chorus."""
+    s = Track(156, 16, 14)
+    s.room(1.25, guitar=0.11, snare=0.3, choir=0.45, lead=0.24)
+    for bar, root in enumerate([38, 38, 41, 43, 38, 46, 43, 45] + [38, 46, 41, 36] * 2):
+        chorus = bar >= 8
+        riff = [(0, 0, 1.4), (1.5, 0, .45), (2, 7, 1.9)] if chorus else [
+            (0, 0, .46), (.5, 0, .22), (.75, 0, .22), (1, 12, .92),
+            (2, 0, .45), (2.5, 0, .22), (2.75, 0, .22), (3, 7, .45), (3.5, 5, .45)]
+        for at, step, beats in riff:
+            s.fuzz(bar, at, root + step, beats, .63, mute=beats < .3)
+            s.pbass(bar, at, root - 12, beats, .6, slap=.24)
+            if step == 0:
+                s.thump(bar, at, .92, low=60, click=.7, decay=.095)
+        for at in ([2] if chorus else [1, 3]):
+            s.crack(bar, at, .85, drive=.6)
+        for i in range(8):
+            s.tick(bar, i / 2, .55, decay=.065 if i % 2 else .03)
+        if bar % 4 == 0:
+            s.cymbal(bar, 0, .75)
+        if chorus:
+            s.choir(bar, 0, [root + 12, root + 19], 1.42, .66)
+            s.choir(bar, 2, [root + 19, root + 24], 1.5, .55)
+        elif bar % 4 in (0, 1):
+            for at, n, beats in [(0, 74, .7), (.75, 77, .24), (1, 79, 1.4), (2.5, 77, .48), (3, 74, .95)]:
+                s.pick(bar, at, n - (12 if bar % 4 else 0), beats, .58, ch="lead")
+        if bar % 4 == 3:
+            for i, n in enumerate([52, 50, 45, 38]):
+                s.tom(bar, 3 + i / 4, n, .65)
+    return s.render()
+
+
+def midnight_theme():
+    """Mister Midnight, The Last Hour. Detuned chimes answer a slow organ procession in F minor."""
+    s = Track(78, 12, 15)
+    s.room(2.8, tone=2800, lead=.48, organ=.24, choir=.4, tom=.28, snare=.3)
+    for bar, root in enumerate([41, 41, 37, 36, 41, 44, 37, 36, 41, 37, 42, 36]):
+        third = 3 if root == 41 else 4
+        chord = [root + 12, root + 12 + third, root + 19]
+        s.organ(bar, 0, chord, 3.9, .55, leslie=1.1)
+        s.pbass(bar, 0, root - 12, 3.88, .8)
+        s.choir(bar, 1, chord, 2.8, .46)
+        for at in (0, 2.5):
+            s.thump(bar, at, .96, low=40, decay=.3, drive=.6)
+        s.tom(bar, 2, 40, .76)
+        if bar >= 4:
+            s.crack(bar, 2, .62, body=145, decay=.22)
+            for i in range(8):
+                s.harpsichord(bar, i / 2, chord[[0, 2, 1, 2][i % 4]], .42, .18)
+        for at, step in [(0, 24), (1.5, 19), (2, 12 + third), (3.5, 19)]:
+            t = tt(1.7)
+            f = midi(root + step)
+            bell = sum(g * np.sin(2 * np.pi * f * k * t) * np.exp(-t * (2 + k))
+                       for k, g in [(1, .66), (1.007, .42), (2.01, .36), (2.71, .24), (4.17, .16)])
+            s.add(s.at(bar, at), bell * adsr(len(t), .003, .1, .8, .2), .52 if at == 0 else .27, "lead")
+    return s.render()
+
+
+def reprise(theme, bpm, tonic):
+    """Quote the opening bar at its original tempo, then resolve with a two-hit stop."""
+    s = Track(bpm, 3, tonic)
+    s.room(1.4, snare=.18, brass=.25, cymbal=.16)
+    bar = s.at(1, 0)
+    fill = theme[:bar] * (.31 / np.std(theme[:bar]))
+    # Leave the pickup intact and make room for the drum fill before the cadence.
+    fill *= np.minimum(1, np.arange(bar, 0, -1) / (bar * .16))[:, None]
+    for i, note in enumerate([55, 52, 48, 43]):
+        s.tom(0, 3 + i * .25, note, .42 + .08 * i)
+    for beat, offset, length in [(0, 7, .46), (.5, 12, 2.7)]:
+        s.thump(1, beat, 1, click=.35)
+        s.brass(1, beat, [tonic + offset, tonic + offset + 7, tonic + offset + 12], length, .84)
+        s.pbass(1, beat, tonic - 12, length, .64)
+    s.cymbal(1, .5, .65, decay=.46)
+    out = s.render(loop=False)[:s.at(1, 3.2) + int(.76 * R)]
+    out[:bar] += fill
+    return out
+
+
+def title_theme():
+    """An extended brass and choir fanfare for a title win or defence."""
+    s = Track(126, 4, 16)
+    s.room(2.1, brass=.27, choir=.35, snare=.23)
+    for bar, root in enumerate([38, 34, 36, 38]):
+        chord = [root + 24, root + 28, root + 31]
+        s.choir(bar, 0, chord, 3.7, .56)
+        s.pbass(bar, 0, root - 12, 3.8, .7)
+        s.thump(bar, 0, 1.1, click=.42)
+        s.cymbal(bar, 0, .6)
+        if bar == 3:
+            s.brass(bar, 0, chord, 3.2, .95)
+            break
+        for at, length in [(0, .68), (.75, .2), (1, .48), (1.5, 2.12)]:
+            s.brass(bar, at, chord, length, .9)
+        for i in range(8):
+            s.crack(bar, 3 + i / 8, .16 + i * .055, decay=.055)
+    return s.render(loop=False)
+
+
 # ---------------------------------------------------------------- crowd ambience loops
 
 def crowd_loop(seconds, formants, width, swell, claps, seed, rumble=0.3):
@@ -1017,22 +1148,31 @@ def crowd_loop(seconds, formants, width, swell, claps, seed, rumble=0.3):
     return out
 
 
+def stands(formants, width, swell, claps, seed, rumble=.3):
+    # Common room sound plus different banks of fans on either side.
+    centre, left, right = [crowd_loop(8.0, formants, width, swell, claps, seed + i, rumble) for i in range(3)]
+    return np.column_stack((centre + .9 * left, centre + .9 * right))
+
+
 def main():
-    write(MUSIC / "theme_menu.wav", tone=4500, x=menu_theme())
-    write(MUSIC / "theme_thunder.wav", tone=4500, x=thunder_theme())
-    write(MUSIC / "theme_zip.wav", tone=4500, x=zip_theme())
-    write(MUSIC / "theme_bruno.wav", tone=4500, x=bruno_theme())
-    write(MUSIC / "victory.wav", tone=4500, x=victory_sting())
-    write(MUSIC / "theme_quetzal.wav", tone=4500, x=quetzal_theme())
-    write(MUSIC / "theme_silas.wav", tone=4500, x=silas_theme())
-    write(MUSIC / "theme_kai.wav", tone=4500, x=kai_theme())
-    write(MUSIC / "theme_overclock.wav", tone=4500, x=overclock_theme(), peak=0.63)
-    write(MUSIC / "theme_nova.wav", tone=4500, x=nova_theme())
-    write(MUSIC / "theme_anthem.wav", tone=4500, x=anthem_theme())
-    write(MUSIC / "theme_groove.wav", tone=4500, x=groove_theme())
-    write(MUSIC / "theme_grunge.wav", tone=4500, x=grunge_theme())
-    write(SFX / "crowd_murmur_loop.wav", crowd_loop(8.0, (420, 700, 1100), 0.35, 0.25, 0, 11), peak=0.6)
-    write(SFX / "crowd_cheer_loop.wav", crowd_loop(8.0, (520, 900, 1500, 2600), 0.45, 0.4, 260, 12, 0.5), peak=0.8)
+    write(MUSIC / "theme_menu.wav", menu_theme(), tone=4500)
+    write(MUSIC / "victory.wav", victory_sting(), tone=4500)
+    write(MUSIC / "victory_title.wav", title_theme(), tone=5200)
+    # Theme, opening tempo, tonic. Each winner gets a short non-looping reprise.
+    for name, score, bpm, root in [
+        ("thunder", thunder_theme, 132, 40), ("zip", zip_theme, 148, 38),
+        ("bruno", bruno_theme, 84, 36), ("quetzal", quetzal_theme, 150, 34),
+        ("silas", silas_theme, 112, 36), ("kai", kai_theme, 165, 40),
+        ("overclock", overclock_theme, 132, 41), ("nova", nova_theme, 140, 44),
+        ("roxy", roxy_theme, 156, 38), ("midnight", midnight_theme, 78, 41),
+        ("anthem", anthem_theme, 128, 45), ("groove", groove_theme, 95, 38),
+        ("grunge", grunge_theme, 108, 38),
+    ]:
+        theme = score()
+        write(MUSIC / f"theme_{name}.wav", theme, tone=5100)
+        write(MUSIC / f"victory_{name}.wav", reprise(theme, bpm, root), tone=5100)
+    write(SFX / "crowd_murmur_loop.wav", stands((420, 700, 1100), 0.35, 0.25, 0, 11), peak=0.6)
+    write(SFX / "crowd_cheer_loop.wav", stands((520, 900, 1500, 2600), 0.45, 0.4, 260, 21, 0.5), peak=0.8)
 
 
 if __name__ == "__main__":

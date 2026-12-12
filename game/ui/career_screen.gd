@@ -65,8 +65,13 @@ func _ready() -> void:
 	if career and GameState.career_result != "":
 		var result := GameState.career_result
 		GameState.career_result = ""
+		# Preserve the partner's reprise on tag wins, and the fanfare on title nights.
+		var music := AudioDirector.music_playing()
 		GameState.end_career_match()
-		_show_results(career.record(result))
+		var report := career.record(result)
+		if music.begins_with("victory_"):
+			report["music"] = music
+		_show_results(report)
 	elif career:
 		GameState.end_career_match()
 		_show_hub()
@@ -316,7 +321,7 @@ func _show_results(report: Dictionary) -> void:
 	_report = report
 	var verdict := {"win": "VICTORY!", "loss": "DEFEAT", "draw": "DRAW"}
 	_layout(verdict.get(report["result"], ""), report["headline"])
-	AudioDirector.play_music("victory" if report["result"] == "win" else "theme_menu", 0.4,
+	AudioDirector.play_music(report.get("music", "victory") if report["result"] == "win" else "theme_menu", 0.4,
 		report["result"] != "win", AudioDirector.MENU_DB)
 	var t := ""
 	if not report["unlocked"].is_empty():

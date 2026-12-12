@@ -287,3 +287,40 @@ func test_cpu_drops_the_chair_when_the_opponent_is_down() -> void:
 		asked = asked or cpu.grapple
 	w.held_item = null
 	assert_true(asked, "it lets go of the chair to get on with the ground game")
+
+
+func test_two_count_and_clean_kickout_have_distinct_reactions() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	m._on_pin_started(a, b)
+	m.referee.count = 2
+	var gasp := AudioDirector._reactions[AudioDirector._next_reaction]
+	m._on_count(2)
+	assert_eq(gasp.stream, AudioDirector._streams["crowd_gasp"])
+	var roar := AudioDirector._reactions[AudioDirector._next_reaction]
+	m._on_kicked_out(b)
+	assert_eq(roar.stream, AudioDirector._streams["crowd_nearfall"])
+	m._on_pin_started(a, b)
+	m.referee.count = 2
+	m._on_pin_saved(a, b)
+	var next := AudioDirector._next_reaction
+	m._on_kicked_out(b)
+	assert_eq(AudioDirector._next_reaction, next, "a save has already played its own reaction")
+
+
+func test_chant_waits_for_heat_and_does_not_repeat_each_tick() -> void:
+	m._chant_wait = 0.0
+	var next := AudioDirector._next_reaction
+	await wait_physics_frames(3)
+	assert_eq(AudioDirector._next_reaction, next)
+	m.excite(1.0)
+	await wait_physics_frames(6)
+	assert_eq(AudioDirector._reactions[next].stream, AudioDirector._streams["crowd_chant"])
+	assert_eq(AudioDirector._next_reaction, (next + 1) % AudioDirector._reactions.size())
+
+
+func test_victory_uses_the_actual_winners_theme() -> void:
+	m._finish(m.wrestlers[1], m.wrestlers[0], "COUNT-OUT")
+	await wait_for_signal(m.match_ended, 2.0)
+	assert_eq(AudioDirector.music_playing(), "victory_zip")
+	assert_eq(AudioDirector._music[AudioDirector._music_on].stream.loop_mode, AudioStreamWAV.LOOP_DISABLED)
