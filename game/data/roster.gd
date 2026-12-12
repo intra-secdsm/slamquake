@@ -168,30 +168,52 @@ static func referee_look() -> WrestlerLook:
 
 static func _thunder_mack() -> WrestlerLook:
 	var l := WrestlerLook.new()
-	_face(l, 0.5, 0.4, 0.1, 0.2, 0.0, 0.0, 0.0)
-	l.muscle = 0.6
-	l.hair_style = "mullet"
-	l.hair_color = Color(0.55, 0.38, 0.18)
+	_face(l, 0.68, 0.32, 0.12, 0.42, -0.08, -0.8, 0.06)
+	l.mass = 0.36
+	l.muscle = 0.97
+	l.hair_style = "tempest"
+	l.facial_hair = "horseshoe"
+	l.hair_color = Color("aa6320")
+	l.brow_color = Color("562814")
+	l.eye_color = Color("17638d")
+	l.iris_size = 0.42
+	l.trunks_color = Color("d40962")
+	l.trim_color = Color("ffbb26")
+	l.pattern = "storm"
+	l.pattern_color = Color("fff5d8")
+	l.pads_color = Color("aa094e")
+	l.boots_color = Color("211331")
+	l.boot_top = 0.44
+	l.elbowpads = true
+	l.tattoo = "armband"
+	l.face_paint = "warrior"
+	l.paint_color = Color("38162a")
+	l.paint_color2 = l.trunks_color
 	return l
 
 
 static func _zip_volta() -> WrestlerLook:
 	var l := WrestlerLook.new()
-	_face(l, -0.5, -0.2, -0.3, -0.2, -0.5, 0.3, 0.1)
+	_face(l, -0.45, -0.22, -0.28, -0.2, -0.4, 0.25, 0.1)
 	l.mass = -0.6
-	l.muscle = 0.2
+	l.muscle = 0.62
 	l.height = 0.95
 	l.skin_color = Color(0.55, 0.36, 0.24)
-	l.hair_style = "mohawk"
-	l.hair_color = Color(0.1, 0.9, 0.8)
-	l.trunks_color = Color(0.1, 0.8, 0.9)
-	l.trim_color = Color(0.95, 0.95, 0.95)
-	l.pads_color = Color(0.1, 0.8, 0.9)
+	l.hair_style = "dynamo"
+	l.hair_color = Color("00acbf")
+	l.face_paint = "visor"
+	l.paint_color = Color("00deff")
+	l.paint_color2 = Color("dcff32")
+	l.trunks_color = Color("1643ad")
+	l.trim_color = Color("ceff1a")
+	l.pads_color = Color("062453")
+	l.singlet = true
 	l.tights = true
-	l.tights_color = Color(0.1, 0.12, 0.35)
-	l.pattern = "bolt"
-	l.pattern_color = Color(0.1, 0.9, 1.0)
-	l.boots_color = Color(0.9, 0.9, 0.95)
+	l.tights_color = Color("111035")
+	l.pattern = "voltage"
+	l.pattern_color = Color("00f4fe")
+	l.boots_color = Color("1266cb")
+	l.boot_top = 0.355
 	return l
 
 
@@ -356,24 +378,29 @@ static func _overclock() -> WrestlerLook:
 
 static func _nova() -> WrestlerLook:
 	var l := WrestlerLook.new()
-	_face(l, -0.4, -0.3, -0.4, -0.5, 0.5, 0.7, 0.5)
+	_face(l, -0.55, -0.45, -0.45, -0.62, 0.42, -0.65, 0.48)
 	l.feminine = 1.0
 	l.mass = -0.35
-	l.muscle = 0.35
+	l.muscle = 0.62
 	l.height = 0.95
 	l.skin_color = Color(0.68, 0.46, 0.32)
-	l.hair_style = "ponytail"
-	l.hair_color = Color(0.12, 0.07, 0.05)
+	l.hair_style = "flare"
+	l.hair_color = Color("421327")
+	l.eye_color = Color("763914")
+	l.iris_size = 0.46
+	l.brow_color = Color("371428")
 	l.top = true
-	l.top_color = Color("ff3b4e")
-	l.trunks_color = Color("ff3b4e")
-	l.trim_color = Color("ffd400")
-	l.pattern = "stars"
-	l.pattern_color = Color("ffd400")
-	l.face_paint = "star"
-	l.paint_color = Color("ffd400")
-	l.pads_color = Color("ffd400")
-	l.boots_color = Color(0.95, 0.95, 0.95)
+	l.top_color = Color("d30d32")
+	l.trunks_color = Color("b90830")
+	l.trim_color = Color("ffb339")
+	l.pattern = "supernova"
+	l.pattern_color = Color("ff5936")
+	l.face_paint = "stardust"
+	l.paint_color = l.trim_color
+	l.paint_color2 = Color("861034")
+	l.pads_color = Color("8c0b37")
+	l.boots_color = Color("fff0ce")
+	l.boot_top = 0.44
 	return l
 
 

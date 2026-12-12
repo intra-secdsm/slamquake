@@ -8,6 +8,7 @@ tools/build_assets.sh                 # all targets, full quality (~2 min, nearl
 tools/build_assets.sh wrestler --quick  # coarse mesh for fast iteration (~25 s)
 tools/build_assets.sh crest           # Quetzal Neón’s mask crest, independent of the rig
 tools/build_assets.sh overclock       # Overclock’s hair and optic
+tools/build_assets.sh headliners      # Mack, Zip and Nova hairstyles plus the visor
 tools/build_assets.sh arena           # seating, stage, titantron, ramp, truss (crowd is instanced in Godot)
 blender -b --factory-startup -P blender/preview.py -- /tmp/clay front face hand   # clay renders of the body
 blender -b --factory-startup -P blender/preview.py -- /tmp/clay face --region=head --h=0.0015 fem=1
@@ -32,13 +33,14 @@ each time.
 
 | File | What it does |
 |---|---|
-| `blender/build.py` | Entry point; targets `wrestler`, `crest`, `overclock`, `ring`, `props`, `arena` |
+| `blender/build.py` | Entry point; targets `wrestler`, `crest`, `overclock`, `headliners`, `ring`, `props`, `arena` |
 | `blender/preview.py` | Clay renders of the body (Cycles, no display needed) for judging its shape |
 | `wrestle_gen/rig.py` | The shared 26-bone humanoid rig (A-pose, metres, feet at z=0) |
 | `wrestle_gen/sdf.py` | numpy signed-distance primitives, smooth blends, sparse surface-nets meshing |
 | `wrestle_gen/body.py` | Body, hair styles and eyes; skin weights; blend shapes; shader data |
 | `wrestle_gen/quetzal.py` | Quetzal Neón’s feather crest, beak and jewels |
 | `wrestle_gen/overclock.py` | Overclock’s swept hair and eyepiece |
+| `wrestle_gen/headliners.py` | Hair, headband, visor and ear studs for Mack, Zip and Nova |
 | `wrestle_gen/poses.py` | Readable pose authoring and baking poses into Blender actions |
 | `wrestle_gen/anims/*.py` | The animation library (each module exports `ALL`) |
 | `wrestle_gen/ring.py` | Ring, turnbuckles, apron lettering, steps, floor mats, barricade (sizes from `game/data/ring_spec.json`); also the shared mesh builder |
@@ -67,6 +69,26 @@ pattern adds an armoured right arm and matching ring gear. The body shader lifts
 the shoulder and forearm panels along the surface normals and tapers them at the
 joints. Check the fit with the arms raised using
 `tools/screenshot.sh res://dev/look_lineup.tscn /tmp/robot.png 20 --looks=overclock --anim=taunt_robot@0.9 --ring=0`.
+
+### Thunder Mack, Zip Volta and Nova Reyes
+
+| Before and after | Hair | Face paint | Pattern |
+|---|---|---|---|
+| [Thunder Mack](img/thunder_mack.png) | Tempest | Warrior | Storm |
+| [Zip Volta](img/zip_volta.png) | Dynamo | Visor | Voltage |
+| [Nova Reyes](img/nova_reyes.png) | Flare | Stardust | Supernova |
+
+The three hairstyles share a dark buzz cut underneath curved locks. Each style
+exports one surface. Vertex red and green follow the length and width of a lock
+or accessory, and blue selects a finish in `game/fx/headliners.gdshader`.
+The headband and ponytail tie use the trunks and trim colours. Zip’s visor
+uses both paint colours and hides under a mask. Iris size is a separate Face
+setting, defaulting to 0.34 for existing saves.
+
+To compare all three at match scale, run
+`tools/screenshot.sh res://dev/look_lineup.tscn /tmp/trio.png 20 --looks='thunder_mack|zip_volta|nova_reyes' --ring=0`.
+
+### Shared body
 
 The body is one signed-distance shape built from about 190 bone-tagged primitives (ellipsoids,
 tapered capsules, rounded boxes), blended with smooth unions. Big soft blends make the masses;

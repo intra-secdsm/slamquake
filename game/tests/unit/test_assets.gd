@@ -138,6 +138,47 @@ func test_overclock_hair_and_optic_can_be_changed_independently() -> void:
 	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
 
 
+func test_new_roster_looks_round_trip_and_switch_on_one_preview() -> void:
+	var looks := {
+		"thunder_mack": ["tempest", "storm", "warrior"],
+		"zip_volta": ["dynamo", "voltage", "visor"],
+		"nova_reyes": ["flare", "supernova", "stardust"],
+	}
+	for id in looks:
+		var preset: WrestlerLook = Roster.get_entry(Roster.find(id))["look"]
+		var look := WrestlerLook.from_dict(preset.to_dict())
+		assert_eq([look.hair_style, look.pattern, look.face_paint], looks[id], id)
+		model.look = look
+		for style in ["tempest", "dynamo", "flare", "visor"]:
+			var mesh := model.skeleton.find_child(style, true, false) as MeshInstance3D
+			assert_eq(mesh.is_visible_in_tree(), style == look.hair_style or style == look.face_paint, style)
+		var eyes := model.skeleton.find_child("eyes", true, false) as MeshInstance3D
+		var mat := eyes.material_override as ShaderMaterial
+		assert_eq(mat.get_shader_parameter("iris_size"), preset.iris_size)
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_visor_is_independent_of_hair_and_hides_under_a_mask() -> void:
+	var look := WrestlerLook.from_dict({"hair_style": "bald", "face_paint": "visor"})
+	assert_eq(look.iris_size, 0.34, "old looks retain the original iris size")
+	model.look = look
+	var visor := model.skeleton.find_child("visor", true, false) as MeshInstance3D
+	assert_true(visor.is_visible_in_tree())
+	look.hair_style = "flare"
+	look.mask = "quetzal"
+	model.apply_look()
+	assert_false(visor.is_visible_in_tree())
+	assert_false(model.skeleton.find_child("flare", true, false).is_visible_in_tree())
+	look.mask = "none"
+	look.paint_color = Color.RED
+	model.apply_look()
+	assert_true(visor.is_visible_in_tree())
+	assert_eq((visor.material_override as ShaderMaterial).get_shader_parameter("lens"), Color.RED)
+	model.look = WrestlerLook.new()
+	assert_false(visor.is_visible_in_tree())
+	assert_false(model.skeleton.find_child("flare", true, false).is_visible_in_tree())
+
+
 func test_every_audio_file_has_a_license_entry() -> void:
 	var listed := {}
 	for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/licenses.json")):

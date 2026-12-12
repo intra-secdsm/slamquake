@@ -90,6 +90,8 @@ func test_face_tab_shapes_the_face() -> void:
 	assert_gt(ed._look.face_jaw, 0.0)
 	_step("Nose", -1)
 	assert_lt(ed._look.face_nose, 0.0)
+	_step("Iris size", 1)
+	assert_almost_eq(ed._look.iris_size, 0.36, 0.001)
 
 
 func test_stats_never_exceed_the_budget() -> void:

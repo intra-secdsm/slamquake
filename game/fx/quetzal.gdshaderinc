@@ -3,31 +3,12 @@
 const vec3 INK = vec3(0.002, 0.006, 0.017);
 const vec3 RUBY = vec3(0.83, 0.006, 0.044);
 
-// Alternating diagonal threads. Fade out before a repeat gets smaller than two pixels.
-float weave(vec2 uv, float px) {
-	float visibility = 1.0 - smoothstep(0.0004, 0.0015, px);
-	return 1.0 + 0.12 * visibility * sin(uv.x * 2050.0) * sin(uv.y * 2050.0);
-}
-
 // Diamond cabochon with a stepped gold setting.
 vec3 jewel(vec2 q, float r, float px, vec3 base, inout float foil) {
 	float d = abs(q.x) + abs(q.y) * 0.72;
 	base = mix(base, INK, fill(d - r, px));
 	base = mix(base, RUBY * (0.6 + 0.6 * step(abs(q.x), q.y)), fill(d - 0.43 * r, px));
 	foil = mix(foil, stroke(d - 0.72 * r, 0.13 * r, px), fill(d - r, px));
-	return base;
-}
-
-// Cross-lacing through pairs of eyelets, with a recessed tongue and bound edges.
-vec3 laces(vec2 q, float px, vec3 base, inout float foil) {
-	float edge = q.x - 0.018;
-	float row = abs(mod(q.y, 0.019) - 0.0095);
-	float hole = length(vec2(edge, row));
-	float cord = stroke(row - q.x * 0.53, 0.0016, px) * fill(edge, px);
-	base = mix(base, INK, fill(edge, px));
-	base = mix(base, vec3(0.86), cord);
-	foil = mix(foil, max(stroke(edge - 0.007, 0.0015, px), stroke(hole - 0.003, 0.001, px)),
-		fill(edge - 0.01, px));
 	return base;
 }
 

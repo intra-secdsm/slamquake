@@ -34,10 +34,10 @@ uniform float wristbands = 1.0;
 uniform float elbowpads = 0.0;
 uniform float shirt = 0.0;
 uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
-// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit
-uniform int pattern_style : hint_range(0, 7) = 0;
-// face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic
-uniform int paint_style : hint_range(0, 7) = 0;
+// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit, 8 storm, 9 voltage, 10 supernova
+uniform int pattern_style : hint_range(0, 10) = 0;
+// face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic, 8 visor, 9 stardust
+uniform int paint_style : hint_range(0, 9) = 0;
 // luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal
 uniform int mask_style : hint_range(0, 4) = 0;
 // tattoo (left side): 0 none, 1 armband, 2 sleeve, 3 chest
@@ -136,8 +136,28 @@ float feather(vec2 p, vec2 o, float a, float len, float wid) {
 	return max(abs(q.y - 0.18 * len * s * s) - hw, max(-q.x, q.x - len));
 }
 
+// Alternating diagonal threads. Fade out before a repeat gets smaller than two pixels.
+float weave(vec2 uv, float px) {
+	float visibility = 1.0 - smoothstep(0.0004, 0.0015, px);
+	return 1.0 + 0.12 * visibility * sin(uv.x * 2050.0) * sin(uv.y * 2050.0);
+}
+
+// Cross-lacing through pairs of eyelets, with a recessed tongue and bound edges.
+vec3 laces(vec2 q, float px, vec3 base, inout float foil) {
+	float edge = q.x - 0.018;
+	float row = abs(mod(q.y, 0.019) - 0.0095);
+	float hole = length(vec2(edge, row));
+	float cord = stroke(row - q.x * 0.53, 0.0016, px) * fill(edge, px);
+	base = mix(base, vec3(0.002, 0.006, 0.017), fill(edge, px));
+	base = mix(base, vec3(0.86), cord);
+	foil = mix(foil, max(stroke(edge - 0.007, 0.0015, px), stroke(hole - 0.003, 0.001, px)),
+		fill(edge - 0.01, px));
+	return base;
+}
+
 #include "res://fx/quetzal.gdshaderinc"
 #include "res://fx/overclock.gdshaderinc"
+#include "res://fx/headliner_gear.gdshaderinc"
 
 void vertex() {
 	rest = vec3((UV.x - 0.5) * 4.0, ((1.0 - UV2.y) - 0.5) * 4.0, (1.0 - UV.y) * 4.0);
@@ -248,8 +268,12 @@ void fragment() {
 			col = mix(col, paint_color2, head * fill(sd - 0.0028, px));
 			col = mix(col, paint_color, head * fill(sd, px));
 			paint = head * fill(sd - 0.0028, px);
-		} else if (paint_style == 7) {
-			if (head > 0.5 && mask_style == 0) {
+		} else if (paint_style >= 7) {
+			// The visor (8) is a separate mesh attached to the head.
+			if (paint_style == 9 && head > 0.5 && mask_style == 0) {
+				float lip = ellipse(vec2(p.x, z - mz + 0.001), vec2(0.022, 0.007));
+				stardust(vec2(hu, z), px, mouth * fill(lip, px), col, paint);
+			} else if (paint_style == 7 && head > 0.5 && mask_style == 0) {
 				optic_paint(vec2(-hu, z), px, col, plate, glow);
 			}
 		} else {
@@ -400,7 +424,7 @@ void fragment() {
 	col = mix(col, pads_color, knee_m);
 
 	float wrist_m = pattern_style >= 6 ? 0.0 : arm * band(limb_t, 0.67, 0.75, max(0.004, px)) * wristbands;
-	float elbow_m = pattern_style == 7 ? 0.0 : arm * band(limb_t, 0.36, 0.45, max(0.004, px)) * elbowpads;
+	float elbow_m = pattern_style >= 7 ? 0.0 : arm * band(limb_t, 0.36, 0.45, max(0.004, px)) * elbowpads;
 	col = mix(col, pads_color, max(wrist_m, elbow_m));
 
 	// shirt: torso above the waist plus short sleeves
@@ -459,6 +483,11 @@ void fragment() {
 	vec3 diodes = vec3(0.0);
 	if (pattern_style == 7) {
 		gear = apply_circuit(p, px, arm, lower, shirt_m, boot_m, knee_m, col, foil, diodes);
+	}
+
+	if (pattern_style >= STORM) {
+		gear = apply_headliner_gear(p, px, arm, lower, shirt_m, upper_m, singlet_m, tank_d,
+			top_m, boot_m, knee_m, col, foil);
 	}
 
 	// championship belt: a black leather strap round the waist, a big oval plate over the navel

@@ -14,6 +14,10 @@ const OVERCLOCK_SCENE := preload("res://assets/generated/overclock.glb")
 const OPTIC_SHADER := preload("res://fx/overclock_optic.gdshader")
 const SURGE_SHADER := preload("res://fx/overclock_hair.gdshader")
 
+const HEADLINERS := preload("res://assets/generated/headliners.glb")
+const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
+const LOCKS := ["tempest", "dynamo", "flare"]
+
 static var _manifest: Dictionary = {}
 
 @export var look: WrestlerLook:
@@ -34,6 +38,8 @@ var _head_mount: BoneAttachment3D
 var _crest: Node3D
 var _optic: MeshInstance3D
 var _surge: MeshInstance3D
+var _headliners: Dictionary[String, MeshInstance3D] = {}
+var _headliner_mat: ShaderMaterial
 var _crest_mat: ShaderMaterial
 var _model: Node3D
 # Clips that end at another arena level (floor, apron, turnbuckle): this model's own copy of each,
@@ -101,7 +107,9 @@ func apply_look() -> void:
 				mi.set_blend_shape_value(idx, amount)
 	_update_crest(l)
 	_update_overclock(l)
-	var base_hair := "buzz" if l.hair_style == "surge" else l.hair_style
+	_update_headliners(l)
+	var undercut := l.hair_style == "surge" or l.hair_style in LOCKS
+	var base_hair := "buzz" if undercut else l.hair_style
 	for style in _hair:
 		_hair[style].visible = style == base_hair and l.mask != "quetzal"
 	# a full mask covers the face, beard and all
@@ -145,9 +153,12 @@ func apply_look() -> void:
 	m.set_shader_parameter("tattoo_style", _choice(l, "tattoo"))
 	m.set_shader_parameter("tattoo_color", l.tattoo_color)
 	# The buzz mesh forms a dark undercut underneath the swept locks.
-	var dye := l.hair_color.darkened(0.75) if l.hair_style == "surge" else l.hair_color
+	var dye := l.hair_color.darkened(0.75) if undercut else l.hair_color
 	_hair_mat.set_shader_parameter("hair_color", dye)
 	_eyes_mat.set_shader_parameter("iris_color", l.eye_color)
+	var iris := clampf(l.iris_size, 0.24, 0.54)
+	_eyes_mat.set_shader_parameter("iris_size", iris)
+	_eyes_mat.set_shader_parameter("pupil_size", iris * (0.14 / 0.34))
 
 
 ## Head pieces share one attachment and are modelled in the body's rest coordinates.
@@ -160,6 +171,27 @@ func _mount_head_piece(scene: PackedScene) -> Node3D:
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
 	_head_mount.add_child(piece)
 	return piece
+
+
+func _update_headliners(l: WrestlerLook) -> void:
+	var visor := l.face_paint == "visor" and l.mask == "none"
+	if not _headliner_mat:
+		if not visor and l.hair_style not in LOCKS:
+			return
+		var piece := _mount_head_piece(HEADLINERS)
+		_headliner_mat = ShaderMaterial.new()
+		_headliner_mat.shader = HEADLINER_SHADER
+		for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+			_headliners[String(mi.name)] = mi
+			mi.material_override = _headliner_mat
+	for style in LOCKS:
+		_headliners[style].visible = l.hair_style == style and l.mask != "quetzal"
+	_headliners["visor"].visible = visor
+	_headliner_mat.set_shader_parameter("dye", l.hair_color)
+	_headliner_mat.set_shader_parameter("band_color", l.trunks_color)
+	_headliner_mat.set_shader_parameter("edging", l.trim_color)
+	_headliner_mat.set_shader_parameter("lens", l.paint_color)
+	_headliner_mat.set_shader_parameter("frame", l.paint_color2)
 
 
 func _update_overclock(l: WrestlerLook) -> void:
