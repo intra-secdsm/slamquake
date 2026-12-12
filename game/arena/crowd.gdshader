@@ -1,44 +1,53 @@
 shader_type spatial;
-// Instanced fans. INSTANCE_CUSTOM: rgb = shirt colour, a = per-fan random (phase, keenness).
-// UV.x marks the body part (0 legs, 1 shirt/arms, 2 skin); UV.y the arm side (-1/+1, 0 = not an arm).
+#include "res://arena/fan_motion.gdshaderinc"
 
-uniform float excitement : hint_range(0.0, 1.0) = 0.3;
-uniform float flash = 0.0;          // brief brightening for big moments
-
-varying vec4 custom;
+uniform float flash = 0.0;
+varying vec3 local;
 varying float part;
-
-float hash(float n) { return fract(sin(n) * 43758.5453); }
 
 void vertex() {
 	custom = INSTANCE_CUSTOM;
 	part = UV.x;
-	float r = custom.a;
-	float ph = r * 6.2831;
-	float keen = hash(r * 91.7);
-	float e = clamp(excitement * (0.55 + keen * 0.9), 0.0, 1.0);
-	float side = UV.y;
-	if (abs(side) > 0.5) {
-		vec3 pivot = vec3(0.24 * side, 1.36, 0.0);
-		float wave = 0.5 + 0.5 * sin(TIME * (3.0 + keen * 2.5) + ph + side * 1.3);
-		float lift = smoothstep(0.25, 0.75, e) * (0.55 + 0.45 * wave);
-		float ang = mix(0.12, 2.8, lift);
-		vec3 p = VERTEX - pivot;
-		float cs = cos(ang), sn = sin(ang);
-		p = vec3(p.x + side * 0.08 * lift, p.y * cs + p.z * sn, -p.y * sn + p.z * cs);
-		VERTEX = p + pivot;
-	}
-	float bounce = max(0.0, sin(TIME * (3.5 + keen * 3.0) + ph)) * 0.14 * smoothstep(0.45, 1.0, e);
-	VERTEX.y += bounce;
-	VERTEX.x += sin(TIME * 0.7 + ph) * 0.025 * VERTEX.y;
+	local = VERTEX;
+	float tilt;
+	cheer(VERTEX, custom.a, UV.y, false, tilt);
+	NORMAL.yz = mat2(vec2(cos(tilt), -sin(tilt)), vec2(sin(tilt), cos(tilt))) * NORMAL.yz;
 }
 
 void fragment() {
-	float r = custom.a;
-	vec3 pants = mix(vec3(0.05, 0.06, 0.12), vec3(0.25, 0.22, 0.2), hash(r * 13.1));
-	vec3 skin = mix(vec3(0.95, 0.72, 0.58), vec3(0.35, 0.22, 0.14), hash(r * 37.3));
-	vec3 col = part < 0.5 ? pants : (part < 1.5 ? custom.rgb : skin);
+	float r = fract(custom.a);
+	vec3 skin = mix(vec3(0.91, 0.53, 0.35), vec3(0.18, 0.068, 0.035), hash(r * 37.3));
+	vec3 col = skin;
+	if (part < 0.5) {
+		col = mix(vec3(0.018, 0.023, 0.06), vec3(0.105, 0.095, 0.13), hash(r * 13.1));
+	} else if (part < 1.5) {
+		vec3 jersey = custom.rgb * custom.rgb;
+		col = jersey * mix(0.31, 0.92, hash(r * 43.0));
+		vec3 band = dot(jersey, vec3(0.3, 0.6, 0.1)) < 0.33 ? vec3(0.9) : vec3(0.016, 0.02, 0.05);
+		float style = hash(r * 29.2);
+		float x = abs(local.x);
+		float y = local.y;
+		float collar = step(1.343 + x * 0.14, y);
+		float stripe = step(abs(y - 1.15 - x * 0.42), 0.034) * step(0.54, style);
+		float trim = step(abs(y - 1.174), 0.015) * step(0.182, x);
+		float crest = step(abs(x - 0.086) + abs(y - 1.26), 0.043) * step(0.06, local.x);
+		col = mix(col, band, max(max(stripe, trim), max(collar, crest)) * 0.78);
+	} else if (part > 2.5) {
+		float x = abs(local.x);
+		float y = local.y;
+		float cut = hash(r * 11.2);
+		float hairline = 1.59 - 0.058 * step(0.078, x) - 0.09 * step(local.z, 0.045);
+		float cap = step(0.81, cut);
+		vec3 hair = mix(vec3(0.018, 0.009, 0.008), vec3(0.62, 0.32, 0.11), pow(hash(r * 65.1), 4.0));
+		if (cut > 0.12 && y > mix(hairline, 1.575, cap)) {
+			col = mix(hair, custom.rgb * 0.75, cap);
+		} else if (local.z > 0.098) {
+			float eyes = step(abs(x - 0.042), 0.015) * step(abs(y - 1.535), 0.012);
+			float mouth = step(x, 0.031) * step(abs(y - 1.464 - 0.34 * x), 0.009);
+			col *= 1.0 - 0.91 * max(eyes, mouth);
+		}
+	}
 	ALBEDO = col;
-	ROUGHNESS = 0.8;
-	EMISSION = col * (0.06 + flash * 0.5);
+	ROUGHNESS = 0.87;
+	EMISSION = col * (0.062 + flash * 0.46);
 }

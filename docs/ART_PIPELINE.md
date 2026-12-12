@@ -129,3 +129,17 @@ polygons. Collision is built in Godot from `ring_spec.json`, not from these mesh
 steps, barricade and posts where the spec puts them. Godot looks up a few objects by name:
 `titantron_screen`, `chair`, `table` and `table_piece_0` to `table_piece_7`.
 
+### Ring canvas and crowd
+
+[Before and after](img/ringside_comparison.png) · [Canvas](img/canvas.png) · [Crowd](img/crowd.png)
+
+The ring loader gives the Blender surfaces `canvas`, `canvas_logo` and
+`canvas_ring` a shared cloth shader with different ink layers. Keep those
+material names when rebuilding the ring. The trim follows `canvas_half`
+from the ring spec. The centre print follows the radii in `_canvas_logo`.
+
+The crowd uses one MultiMesh for fans and another for signs. A sign and its
+holder use the same seat transform and motion seed. The integer part of the
+seed marks a sign holder. The fractional part controls movement and appearance.
+If you change shoulder height or reach in `Crowd._fan_mesh`, update the pivot
+and grip in `game/arena/fan_motion.gdshaderinc` to match.

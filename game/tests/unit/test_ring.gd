@@ -79,3 +79,17 @@ func test_press_holds_then_springs_back() -> void:
 	ring.ropes._physics_process(DT)
 	ring.ropes._physics_process(DT)
 	assert_lt(r.point(0.5).distance_to(p), 0.35, "released rope starts returning")
+
+
+func test_canvas_and_print_share_the_same_scale() -> void:
+	var mesh := ring.find_child("ring", true, false) as MeshInstance3D
+	var surfaces := {}
+	for i in mesh.mesh.get_surface_count():
+		var part := mesh.mesh.surface_get_material(i).resource_name
+		if part in ["canvas", "canvas_logo", "canvas_ring"]:
+			var mat := mesh.get_active_material(i) as ShaderMaterial
+			assert_not_null(mat, part)
+			if mat:
+				assert_eq(mat.get_shader_parameter("half_width"), Ring.canvas_half())
+				surfaces[part] = mat.get_shader_parameter("print_layer")
+	assert_eq(surfaces, {"canvas": 0, "canvas_logo": 1, "canvas_ring": 2})

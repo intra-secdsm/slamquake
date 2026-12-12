@@ -7,6 +7,7 @@ extends Node3D
 
 const FAN_SPACING := 0.56
 const SIGN_SHARE := 0.07
+const INSTANCE_STRIDE := 16
 const SHIRTS := [Color("ff2bd6"), Color("00e5ff"), Color("ffd400"), Color("7dff3a"), Color("f0f0f0"),
 	Color("202020"), Color("d03030"), Color("3050d0"), Color("ff8c1a"), Color("8a2be2")]
 
@@ -30,25 +31,17 @@ func _ready() -> void:
 	_fan_mat.shader = preload("res://arena/crowd.gdshader")
 	_sign_mat.shader = preload("res://arena/sign.gdshader")
 	var spots := _seat_positions()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1990
+	var instances := _instances(spots)
 	var fans := MultiMesh.new()
 	fans.transform_format = MultiMesh.TRANSFORM_3D
 	fans.use_custom_data = true
 	fans.mesh = _fan_mesh()
 	fans.instance_count = spots.size()
-	var signs: Array[Array] = []
-	for i in spots.size():
-		var t: Transform3D = spots[i]
-		var r := rng.randf()
-		fans.set_instance_transform(i, t)
-		var shirt: Color = SHIRTS[rng.randi() % SHIRTS.size()]
-		fans.set_instance_custom_data(i, Color(shirt.r, shirt.g, shirt.b, r))
-		if rng.randf() < SIGN_SHARE:
-			signs.append([t, r, Color.from_hsv(rng.randf(), rng.randf_range(0.0, 0.8), 1.0)])
+	fans.buffer = instances[0]
 	fan_count = spots.size()
 	_fans = MultiMeshInstance3D.new()
 	_fans.multimesh = fans
+	_fans.extra_cull_margin = 0.65
 	_fans.material_override = _fan_mat
 	_fans.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fans)
@@ -57,22 +50,47 @@ func _ready() -> void:
 	sm.transform_format = MultiMesh.TRANSFORM_3D
 	sm.use_custom_data = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.9, 0.55)
+	quad.size = Vector2(0.77, 0.45)
 	sm.mesh = quad
-	sm.instance_count = signs.size()
-	for i in signs.size():
-		var t: Transform3D = signs[i][0]
-		# held up above the head, facing the ring (QuadMesh faces +Z like the fans)
-		sm.set_instance_transform(i, t.translated_local(Vector3(0, 2.05, 0.1)))
-		var c: Color = signs[i][2]
-		sm.set_instance_custom_data(i, Color(c.r, c.g, c.b, signs[i][1]))
+	sm.instance_count = int(instances[1].size() / float(INSTANCE_STRIDE))
+	sm.buffer = instances[1]
 	var sign_node := MultiMeshInstance3D.new()
+	sign_node.name = "Signs"
 	sign_node.multimesh = sm
+	sign_node.extra_cull_margin = 2.5
 	sign_node.material_override = _sign_mat
 	sign_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sign_node)
 	_build_flashes()
 	excitement = excitement
+
+
+## Build the instance buffers on the CPU before uploading each one in a single call.
+## Each row holds a 3x4 transform followed by RGB and a shared motion seed.
+func _instances(spots: Array[Transform3D]) -> Array[PackedFloat32Array]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1990
+	var fans := PackedFloat32Array()
+	var signs := PackedFloat32Array()
+	for t in spots:
+		var seed := rng.randf()
+		var shirt: Color = SHIRTS[rng.randi() % SHIRTS.size()]
+		# The integer bit tells the fan shader to hold both arms up.
+		if rng.randf() < SIGN_SHARE:
+			seed += 1.0
+			var board := Color.from_hsv(rng.randf(), rng.randf_range(0.0, 0.8), 1.0)
+			_append_instance(signs, t, board, seed)
+		_append_instance(fans, t, shirt, seed)
+	return [fans, signs]
+
+
+func _append_instance(buffer: PackedFloat32Array, t: Transform3D, colour: Color, seed: float) -> void:
+	var b := t.basis
+	buffer.append_array(PackedFloat32Array([
+		b.x.x, b.y.x, b.z.x, t.origin.x,
+		b.x.y, b.y.y, b.z.y, t.origin.y,
+		b.x.z, b.y.z, b.z.z, t.origin.z,
+		colour.r, colour.g, colour.b, seed]))
 
 
 ## A burst of camera flashes and a brightening of the crowd (finishers, near falls).
@@ -128,39 +146,50 @@ func _seat_positions() -> Array[Transform3D]:
 	return out
 
 
-## A blocky fan: legs, torso, head, and two arms that the shader can raise.
+## The whole stand is a single indexed mesh instanced at each seat. Profile points
+## are (height, half width, half depth). UV carries the part ID and moving arm side.
 func _fan_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(st, Vector3(0, 0.42, 0), Vector3(0.34, 0.84, 0.2), 0.0, 0.0)          # legs
-	_box(st, Vector3(0, 1.1, 0), Vector3(0.42, 0.56, 0.24), 1.0, 0.0)          # torso
-	_box(st, Vector3(0, 1.5, 0.01), Vector3(0.2, 0.24, 0.21), 2.0, 0.0)        # head
 	for side in [-1.0, 1.0]:
-		_box(st, Vector3(0.24 * side, 1.1, 0), Vector3(0.1, 0.5, 0.11), 1.0, side)       # arm
-		_box(st, Vector3(0.24 * side, 0.8, 0), Vector3(0.09, 0.11, 0.1), 2.0, side)      # hand
+		_profile(st, Vector3(0.095 * side, 0, 0), [
+			Vector3(0.0, 0.077, 0.1), Vector3(0.783, 0.087, 0.093)], 0.0)
+		var shoulder := Vector3(0.212 * side, 1.31, 0)
+		_profile(st, shoulder, [Vector3(-0.185, 0.066, 0.069), Vector3(0, 0.078, 0.085),
+			Vector3(0.051, 0.038, 0.042)], 1.0, side)
+		_profile(st, shoulder, [Vector3(-0.62, 0.04, 0.057), Vector3(-0.51, 0.045, 0.04),
+			Vector3(-0.32, 0.053, 0.066), Vector3(-0.16, 0.058, 0.062)], 2.0, side)
+	_profile(st, Vector3.ZERO, [Vector3(0.76, 0.211, 0.158), Vector3(0.99, 0.175, 0.122),
+		Vector3(1.31, 0.237, 0.143), Vector3(1.385, 0.092, 0.09)], 1.0)
+	_profile(st, Vector3.ZERO, [Vector3(1.36, 0.068, 0.068), Vector3(1.47, 0.073, 0.072)], 2.0)
+	_profile(st, Vector3(0, 0, 0.02), [Vector3(1.414, 0.065, 0.093),
+		Vector3(1.515, 0.11, 0.12), Vector3(1.604, 0.104, 0.115),
+		Vector3(1.66, 0.065, 0.08)], 3.0)
 	st.generate_normals()
+	st.index()
 	return st.commit()
 
 
-func _box(st: SurfaceTool, c: Vector3, size: Vector3, part: float, side: float) -> void:
-	var h := size * 0.5
-	var faces := [
-		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
-		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
-		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
-	]
-	for f in faces:
-		var n: Vector3 = f[0]
-		var u: Vector3 = f[1]
-		var v: Vector3 = f[2]
-		var corners: Array[Vector3] = []
-		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			corners.append(c + (n * h + u * h * q.x + v * h * q.y))
-		# u x v points outward, so the corners run counter-clockwise from outside;
-		# Godot's front faces are clockwise
-		for idx in [0, 2, 1, 0, 3, 2]:
-			st.set_uv(Vector2(part, side))
-			st.add_vertex(corners[idx])
+func _profile(st: SurfaceTool, origin: Vector3, rows: Array[Vector3], part: float, side := 0.0) -> void:
+	const SIDES := 8
+	st.set_uv(Vector2(part, side))
+	var lower: Array[Vector3] = []
+	for j in rows.size():
+		var row := rows[j]
+		var upper: Array[Vector3] = []
+		for i in SIDES:
+			var a := TAU * (i + 0.5) / SIDES
+			upper.append(origin + Vector3(row.y * sin(a), row.x, row.z * cos(a)))
+		for i in SIDES:
+			var k := (i + 1) % SIDES
+			if j > 0:
+				for v in [lower[i], upper[i], lower[k], lower[k], upper[i], upper[k]]:
+					st.add_vertex(v)
+			if j == 0 or j == rows.size() - 1:
+				st.add_vertex(origin + Vector3.UP * row.x)
+				st.add_vertex(upper[i if j == 0 else k])
+				st.add_vertex(upper[k if j == 0 else i])
+		lower = upper
 
 
 func _build_flashes() -> void:
