@@ -104,6 +104,40 @@ func test_quetzal_crest_follows_mask_changes_and_dyes() -> void:
 	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
 
 
+func test_overclock_hair_and_optic_can_be_changed_independently() -> void:
+	var original: WrestlerLook = Roster.get_entry(Roster.find("overclock"))["look"]
+	var look := WrestlerLook.from_dict(original.to_dict())
+	assert_eq(look.pattern, "circuit")
+	assert_eq(look.hair_style, "surge")
+	assert_eq(look.face_paint, "optic")
+	model.look = look
+	var optic := model.skeleton.find_child("optic", true, false) as MeshInstance3D
+	var locks := model.skeleton.find_child("surge", true, false) as MeshInstance3D
+	var buzz := model.skeleton.find_child("hair_buzz", true, false) as MeshInstance3D
+	assert_true(optic.is_visible_in_tree())
+	assert_true(locks.is_visible_in_tree())
+	assert_true(buzz.visible)
+	look.mask = "quetzal"
+	model.apply_look()
+	assert_false(optic.is_visible_in_tree())
+	assert_false(locks.is_visible_in_tree())
+	assert_false(buzz.visible)
+	look.mask = "none"
+	look.face_paint = "cyber"
+	model.apply_look()
+	assert_true(locks.is_visible_in_tree())
+	assert_false(optic.is_visible_in_tree())
+	look.hair_style = "bald"
+	look.face_paint = "optic"
+	look.paint_color2 = Color.LIME
+	model.apply_look()
+	assert_false(locks.is_visible_in_tree())
+	assert_false(buzz.visible)
+	assert_true(optic.is_visible_in_tree())
+	assert_eq((optic.material_override as ShaderMaterial).get_shader_parameter("light_color"), Color.LIME)
+	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
 func test_every_audio_file_has_a_license_entry() -> void:
 	var listed := {}
 	for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/licenses.json")):

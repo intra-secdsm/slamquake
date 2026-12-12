@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P blender/build.py -- [targets...] [--quick]
 
-Targets: wrestler, crest, ring, props, arena (default: all). --quick uses coarse meshes for fast iteration.
+Targets: wrestler, crest, overclock, ring, props, arena (default: all). --quick uses coarse meshes for fast iteration.
 Prefer tools/build_assets.sh, which wraps this.
 """
 import sys
@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wrestle_gen import anims, arena, body, poses, props, quetzal, rig, ring  # noqa: E402
+from wrestle_gen import anims, arena, body, overclock, poses, props, quetzal, rig, ring  # noqa: E402
 from wrestle_gen.util import GENERATED, export_glb, reset_scene, write_json  # noqa: E402
 
 
@@ -40,6 +40,11 @@ def build_crest(quick):
     export_glb(GENERATED / "quetzal_crest.glb", quetzal.build_crest())
 
 
+def build_overclock(quick):
+    reset_scene()
+    export_glb(GENERATED / "overclock.glb", [overclock.optic(), overclock.surge()])
+
+
 def build_ring(quick):
     reset_scene()
     export_glb(GENERATED / "ring.glb", ring.build_ring())
@@ -55,7 +60,8 @@ def build_arena(quick):
     export_glb(GENERATED / "arena.glb", arena.build_arena())
 
 
-TARGETS = {"wrestler": build_wrestler, "crest": build_crest, "ring": build_ring, "props": build_props, "arena": build_arena}
+TARGETS = {"wrestler": build_wrestler, "crest": build_crest,
+           "overclock": build_overclock, "ring": build_ring, "props": build_props, "arena": build_arena}
 
 
 def main(argv):

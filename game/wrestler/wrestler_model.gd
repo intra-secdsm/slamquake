@@ -10,6 +10,9 @@ const HAIR_SHADER := preload("res://fx/wrestler_hair.gdshader")
 const EYES_SHADER := preload("res://fx/wrestler_eyes.gdshader")
 const CREST_SCENE := preload("res://assets/generated/quetzal_crest.glb")
 const CREST_SHADER := preload("res://fx/quetzal_crest.gdshader")
+const OVERCLOCK_SCENE := preload("res://assets/generated/overclock.glb")
+const OPTIC_SHADER := preload("res://fx/overclock_optic.gdshader")
+const SURGE_SHADER := preload("res://fx/overclock_hair.gdshader")
 
 static var _manifest: Dictionary = {}
 
@@ -27,7 +30,10 @@ var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
 var _body_mat := ShaderMaterial.new()
 var _hair_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
-var _crest: BoneAttachment3D
+var _head_mount: BoneAttachment3D
+var _crest: Node3D
+var _optic: MeshInstance3D
+var _surge: MeshInstance3D
 var _crest_mat: ShaderMaterial
 var _model: Node3D
 # Clips that end at another arena level (floor, apron, turnbuckle): this model's own copy of each,
@@ -94,8 +100,10 @@ func apply_look() -> void:
 			if idx >= 0:
 				mi.set_blend_shape_value(idx, amount)
 	_update_crest(l)
+	_update_overclock(l)
+	var base_hair := "buzz" if l.hair_style == "surge" else l.hair_style
 	for style in _hair:
-		_hair[style].visible = style == l.hair_style and l.mask != "quetzal"
+		_hair[style].visible = style == base_hair and l.mask != "quetzal"
 	# a full mask covers the face, beard and all
 	var face_hidden := l.mask != "none" and l.mask != "half"
 	for style in _facial:
@@ -136,27 +144,55 @@ func apply_look() -> void:
 	m.set_shader_parameter("mask_trim", l.mask_trim)
 	m.set_shader_parameter("tattoo_style", _choice(l, "tattoo"))
 	m.set_shader_parameter("tattoo_color", l.tattoo_color)
-	_hair_mat.set_shader_parameter("hair_color", l.hair_color)
+	# The buzz mesh forms a dark undercut underneath the swept locks.
+	var dye := l.hair_color.darkened(0.75) if l.hair_style == "surge" else l.hair_color
+	_hair_mat.set_shader_parameter("hair_color", dye)
 	_eyes_mat.set_shader_parameter("iris_color", l.eye_color)
 
 
-## The crest is modelled in the body's rest coordinates. Bind it once, then
-## reuse it as the player changes masks or dyes in Create-a-Wrestler.
+## Head pieces share one attachment and are modelled in the body's rest coordinates.
+func _mount_head_piece(scene: PackedScene) -> Node3D:
+	if not _head_mount:
+		_head_mount = BoneAttachment3D.new()
+		_head_mount.bone_name = "head"
+		skeleton.add_child(_head_mount)
+	var piece := scene.instantiate() as Node3D
+	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
+	_head_mount.add_child(piece)
+	return piece
+
+
+func _update_overclock(l: WrestlerLook) -> void:
+	var optic := l.face_paint == "optic" and l.mask == "none"
+	var surge := l.hair_style == "surge" and l.mask != "quetzal"
+	if not _optic:
+		if not optic and not surge:
+			return
+		var piece := _mount_head_piece(OVERCLOCK_SCENE)
+		_optic = piece.find_child("optic", true, false)
+		_surge = piece.find_child("surge", true, false)
+		_optic.material_override = ShaderMaterial.new()
+		_surge.material_override = ShaderMaterial.new()
+		(_optic.material_override as ShaderMaterial).shader = OPTIC_SHADER
+		(_surge.material_override as ShaderMaterial).shader = SURGE_SHADER
+	_optic.visible = optic
+	_surge.visible = surge
+	var mat := _optic.material_override as ShaderMaterial
+	mat.set_shader_parameter("shell", l.paint_color)
+	mat.set_shader_parameter("light_color", l.paint_color2)
+	(_surge.material_override as ShaderMaterial).set_shader_parameter("dye", l.hair_color)
+
+
 func _update_crest(l: WrestlerLook) -> void:
 	if l.mask != "quetzal":
 		if _crest:
 			_crest.hide()
 		return
 	if not _crest:
-		_crest = BoneAttachment3D.new()
-		_crest.bone_name = "head"
-		skeleton.add_child(_crest)
-		var plumes := CREST_SCENE.instantiate() as Node3D
-		plumes.transform = skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
-		_crest.add_child(plumes)
+		_crest = _mount_head_piece(CREST_SCENE)
 		_crest_mat = ShaderMaterial.new()
 		_crest_mat.shader = CREST_SHADER
-		for mi in plumes.find_children("*", "MeshInstance3D", true, false):
+		for mi in _crest.find_children("*", "MeshInstance3D", true, false):
 			mi.material_override = _crest_mat
 	_crest_mat.set_shader_parameter("dye", l.mask_color)
 	_crest_mat.set_shader_parameter("gold", l.mask_trim)

@@ -329,23 +329,27 @@ static func _midnight() -> WrestlerLook:
 
 static func _overclock() -> WrestlerLook:
 	var l := WrestlerLook.new()
-	_face(l, 0.7, 0.8, -0.1, 0.3, -0.7, -0.5, -0.6)
-	l.mass = 0.4
-	l.muscle = 0.85
+	_face(l, 0.85, 0.36, -0.1, 0.45, -0.45, -1.0, -0.55)
+	l.mass = 0.5
+	l.muscle = 1.0
 	l.height = 1.04
-	l.skin_color = Color(0.62, 0.5, 0.45)
-	l.hair_style = "spiky"
-	l.hair_color = Color(0.85, 0.88, 0.95)
-	l.face_paint = "cyber"
-	l.paint_color = Color(0.82, 0.86, 0.95)
+	l.skin_color = Color("996e60")
+	l.eye_color = Color("22d9ff")
+	l.hair_style = "surge"
+	l.hair_color = Color("deecff")
+	l.brow_color = Color("231e32")
+	l.face_paint = "optic"
+	l.paint_color = Color("b4c6ed")
 	l.paint_color2 = Color("b44dff")
-	l.trunks_color = Color(0.75, 0.78, 0.85)
-	l.trim_color = Color("b44dff")
+	l.trunks_color = Color("281550")
+	l.trim_color = l.paint_color
 	l.tights = true
-	l.tights_color = Color("2a0f4a")
-	l.pattern = "bolt"
-	l.pattern_color = Color("b44dff")
-	l.pads_color = Color(0.75, 0.78, 0.85)
+	l.tights_color = Color("171329")
+	l.pattern = "circuit"
+	l.pattern_color = l.paint_color2
+	l.pads_color = Color("41366a")
+	l.boots_color = Color("201c36")
+	l.boot_top = 0.46
 	l.elbowpads = true
 	return l
 

@@ -34,10 +34,10 @@ uniform float wristbands = 1.0;
 uniform float elbowpads = 0.0;
 uniform float shirt = 0.0;
 uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
-// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage
-uniform int pattern_style : hint_range(0, 6) = 0;
-// face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber
-uniform int paint_style : hint_range(0, 6) = 0;
+// on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit
+uniform int pattern_style : hint_range(0, 7) = 0;
+// face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic
+uniform int paint_style : hint_range(0, 7) = 0;
 // luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal
 uniform int mask_style : hint_range(0, 4) = 0;
 // tattoo (left side): 0 none, 1 armband, 2 sleeve, 3 chest
@@ -137,11 +137,20 @@ float feather(vec2 p, vec2 o, float a, float len, float wid) {
 }
 
 #include "res://fx/quetzal.gdshaderinc"
+#include "res://fx/overclock.gdshaderinc"
 
 void vertex() {
 	rest = vec3((UV.x - 0.5) * 4.0, ((1.0 - UV2.y) - 0.5) * 4.0, (1.0 - UV.y) * 4.0);
 	limb_t = UV2.x;
 	region = COLOR;
+	if (pattern_style == 7 && rest.x < 0.0 && shirt < 0.5) {
+		// Lift the deltoid shell clear of the biceps and give the forearm
+		// panels thickness. Fade out at the joints so the rig can still bend.
+		float s = dot(rest - vec3(-0.21, 0.03, 1.52), vec3(-0.765, -0.048, -0.642));
+		float cap = 0.018 * (1.0 - smoothstep(0.08, 0.13, s));
+		float cuff = 0.007 * band(s, 0.37, 0.565, 0.025);
+		VERTEX += NORMAL * region.r * (cap + cuff);
+	}
 }
 
 void fragment() {
@@ -239,6 +248,10 @@ void fragment() {
 			col = mix(col, paint_color2, head * fill(sd - 0.0028, px));
 			col = mix(col, paint_color, head * fill(sd, px));
 			paint = head * fill(sd - 0.0028, px);
+		} else if (paint_style == 7) {
+			if (head > 0.5 && mask_style == 0) {
+				optic_paint(vec2(-hu, z), px, col, plate, glow);
+			}
 		} else {
 			// cyber: metal plates over the right eye, temple and cheekbone, with glowing circuit
 			// traces running off them and a glowing ring round the eye
@@ -386,8 +399,8 @@ void fragment() {
 	float knee_m = leg * band(z, 0.46, 0.62, w) * kneepads;
 	col = mix(col, pads_color, knee_m);
 
-	float wrist_m = pattern_style == 6 ? 0.0 : arm * band(limb_t, 0.67, 0.75, max(0.004, px)) * wristbands;
-	float elbow_m = arm * band(limb_t, 0.36, 0.45, max(0.004, px)) * elbowpads;
+	float wrist_m = pattern_style >= 6 ? 0.0 : arm * band(limb_t, 0.67, 0.75, max(0.004, px)) * wristbands;
+	float elbow_m = pattern_style == 7 ? 0.0 : arm * band(limb_t, 0.36, 0.45, max(0.004, px)) * elbowpads;
 	col = mix(col, pads_color, max(wrist_m, elbow_m));
 
 	// shirt: torso above the waist plus short sleeves
@@ -440,6 +453,12 @@ void fragment() {
 			gear = max(gear, cuff);
 		}
 		col = mix(col, trim_color, foil);
+	}
+
+	// Circuit gear. Keep every garment independently switchable in the editor.
+	vec3 diodes = vec3(0.0);
+	if (pattern_style == 7) {
+		gear = apply_circuit(p, px, arm, lower, shirt_m, boot_m, knee_m, col, foil, diodes);
 	}
 
 	// championship belt: a black leather strap round the waist, a big oval plate over the navel
@@ -517,7 +536,7 @@ void fragment() {
 	sss = mix(sss, 0.0, max(cloth, max(paint * 0.6, plate)));
 	spec = mix(spec, 0.4, cloth);
 
-	if (mask_style == 4 || pattern_style == 6) {
+	if (mask_style == 4 || pattern_style >= 6) {
 		rough = mix(rough, 0.44, gear);
 		if (mask_style == 4) {
 			rough = mix(rough, 0.52, mask_m);
@@ -546,5 +565,6 @@ void fragment() {
 	EMISSION = aura_color * aura * (edge * 6.0 + 0.15) + glow * (1.0 - mask_m);
 	// Keep the embroidery legible on the dark entrance ramp.
 	float neon = max(gear, mask_style == 4 ? mask_m : 0.0);
+	EMISSION += diodes * gear * (1.0 - mask_m) * 1.45;
 	EMISSION += col * (0.19 * foil + neon * (0.08 + 0.28 * edge));
 }
