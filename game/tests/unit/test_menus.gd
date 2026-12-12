@@ -8,9 +8,13 @@ var _music := 0.0
 func before_each() -> void:
 	_music = Settings.music_volume
 	Settings.music_volume = 0.5
+	# Keep clicks local even if a career test switched the main scene to another menu.
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	add_child_autofree(viewport)
 	menu = load("res://ui/main_menu.tscn").instantiate()
-	add_child_autofree(menu)
-	await wait_frames(3)
+	viewport.add_child(menu)
+	await wait_process_frames(3)
 
 
 func after_each() -> void:
@@ -18,20 +22,20 @@ func after_each() -> void:
 	Settings.apply()
 
 
-## A left click at `x` across the button, as Godot delivers it: the button's gui_input
-## signal sees the release first, then the button reports the press.
+## A left click at `x` across the button, delivered through Godot's GUI.
 func _click(b: Button, x: float) -> void:
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.position = Vector2(x, b.size.y / 2.0)
-	b.gui_input.emit(ev)
-	b.pressed.emit()
-	await wait_frames(1)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.position = b.get_global_transform_with_canvas() * Vector2(x, b.size.y / 2.0)
+		ev.pressed = down
+		b.get_viewport().push_input(ev, true)
+	await wait_process_frames(1)
 
 
 func test_clicking_an_option_arrow_steps_that_way() -> void:
 	menu._show_options()
-	await wait_frames(2)
+	await wait_process_frames(2)
 	var row: Button = menu._opt_rows[0]
 	assert_string_contains(row.text, "Music")
 	var mid := ArrowClick.text_middle(row)
@@ -43,6 +47,57 @@ func test_clicking_an_option_arrow_steps_that_way() -> void:
 	row.grab_focus()
 	row.pressed.emit()          # Enter / A on the row still steps forward
 	assert_almost_eq(Settings.music_volume, 0.7, 0.001)
+
+
+func test_tag_arrows_change_the_pick_and_the_middle_toggles_the_player() -> void:
+	menu._show_setup()
+	menu._change(0, -1)     # Tag Team
+	await wait_process_frames(2)
+	var row: Button = menu._rows[1]
+	await _click(row, row.size.x - 10)
+	assert_string_contains(row.text, "P1: Zip Volta")
+	await _click(row, 10)
+	assert_string_contains(row.text, "P1: Thunder Mack")
+	await _click(row, row.size.x / 2)
+	assert_string_contains(row.text, "CPU: Thunder Mack")
+	row.pressed.emit()
+	assert_string_contains(row.text, "P1: Thunder Mack")
+
+
+func test_copy_arrows_choose_a_wrestler_before_opening_the_editor() -> void:
+	menu._show_caw()
+	await wait_process_frames(2)
+	var editor: CawEditor = menu._caw
+	var row := editor._rows[1]
+	await _click(row, row.size.x - 10)
+	assert_eq(editor._page, "hub")
+	if editor._page != "hub":
+		return
+	assert_string_contains(row.text, "Zip Volta")
+	await _click(row, ArrowClick.text_middle(row))
+	assert_eq(editor._page, "edit")
+	assert_eq(editor._entry.get("name"), "Zip Volta II")
+
+
+func test_deleting_an_earlier_wrestler_preserves_singles_and_tag_picks() -> void:
+	for id in ["first", "second", "third"]:
+		var entry := CawStore.blank()
+		entry["id"] = "caw_" + id
+		entry["name"] = id
+		assert_true(CawStore.put(entry))
+	menu._show_setup()
+	menu._p1 = Roster.find("caw_second")
+	menu._p2 = Roster.find("caw_third")
+	menu._picks[2] = menu._p1
+	menu._show_caw()
+	assert_true(CawStore.remove("caw_first"))
+	menu._caw._close()
+	assert_string_contains(menu._rows[1].text, "second")
+	assert_string_contains(menu._rows[2].text, "third")
+	menu._change(0, -1)
+	assert_string_contains(menu._rows[3].text, "second")
+	CawStore.remove("caw_second")
+	CawStore.remove("caw_third")
 
 
 func test_loading_title_waits_then_fades_away() -> void:

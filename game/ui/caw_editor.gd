@@ -587,7 +587,7 @@ func _on_row_input(event: InputEvent, i: int) -> void:
 
 func _on_row_pressed(i: int) -> void:
 	var d := _defs[i]
-	if d.has("press"):
+	if d.has("press") and (not d.has("change") or not ArrowClick.clicked_arrow(_rows[i])):
 		d["press"].call()
 	elif d.has("change"):
 		d["change"].call(ArrowClick.step())
