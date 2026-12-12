@@ -201,4 +201,5 @@ func _finish() -> void:
 	for f in _failures.slice(0, 20):
 		print("FAIL ", f)
 	print("SOAK RESULT: ", "PASS" if _failures.is_empty() else "FAIL (%d)" % _failures.size())
+	AudioDirector.drain_for_headless_exit()
 	get_tree().quit(0 if _failures.is_empty() else 1)

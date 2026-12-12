@@ -54,6 +54,7 @@ func test_silence_cancels_a_pending_fade_in() -> void:
 	await wait_seconds(1.2)
 	for p in AudioDirector._music:
 		assert_lte(p.volume_db, -79.0, "silence sticks even with a fade in flight")
+		assert_false(p.playing, "stop decoding the silent loop")
 
 
 func test_an_instant_start_cancels_a_stale_fade_out() -> void:
@@ -88,3 +89,71 @@ func test_a_jingle_that_has_run_out_can_be_played_again() -> void:
 	await wait_process_frames(1)
 	assert_eq(AudioDirector._music[AudioDirector._music_on], player, "same player, not a restart")
 	AudioDirector.play_music("", 0.0)
+
+
+func test_strikes_have_distinct_imported_contacts() -> void:
+	var seen := {}
+	for id in Strikes.ALL:
+		var sound: String = Strikes.get_move(id).sfx
+		assert_true(AudioDirector.has_sfx(sound), id)
+		assert_false(seen.has(sound), id + " has its own contact")
+		seen[sound] = true
+	for id in Grapples.ALL:
+		var move: Dictionary = Grapples.ALL[id]
+		if move.has("sfx"):
+			assert_true(AudioDirector.has_sfx(move.sfx), id)
+	assert_ne(Grapples.ALL.suplex.sfx, Grapples.ALL.body_slam.sfx)
+
+
+func test_every_walkout_has_stereo_music_and_a_matching_victory_cue() -> void:
+	for theme in Roster.THEMES:
+		for name in [theme, theme.replace("theme_", "victory_")]:
+			var path := "res://assets/audio/music/%s.wav" % name
+			assert_true(ResourceLoader.exists(path), name)
+			if ResourceLoader.exists(path):
+				var stream: AudioStreamWAV = load(path)
+				assert_true(stream.stereo, name)
+				assert_eq(stream.loop_mode, AudioStreamWAV.LOOP_DISABLED)
+	assert_true(ResourceLoader.exists("res://assets/audio/music/victory_title.wav"))
+
+
+func test_all_ten_wrestlers_have_a_signature_theme_and_victory() -> void:
+	var heard := {}
+	for entry in Roster.builtin() + Roster.hidden():
+		var theme: String = entry.theme
+		assert_false(heard.has(theme), entry.name)
+		heard[theme] = true
+		assert_true(Roster.THEME_NAMES.has(theme))
+		assert_eq(AudioDirector.victory_track(theme, false), theme.replace("theme_", "victory_"))
+		assert_eq(AudioDirector.victory_track(theme, true), "victory_title")
+	assert_eq(AudioDirector.victory_track("unavailable", false), "victory")
+
+
+func test_reactions_respect_the_crowd_bus_and_stop_with_the_match() -> void:
+	var voice := AudioDirector._next
+	AudioDirector.crowd_ambience(true)
+	for cue in ["crowd_nearfall", "crowd_chant", "crowd_gasp", "crowd_boo", "crowd_pop", "crowd_ooh"]:
+		var player := AudioDirector._reactions[AudioDirector._next_reaction]
+		AudioDirector.play_crowd(cue, -6.0)
+		assert_eq(player.bus, &"Crowd")
+		assert_eq(player.stream, AudioDirector._streams[cue])
+		assert_true(player.playing)
+	assert_eq(AudioDirector._next, voice, "no positional impact voices were taken")
+	AudioDirector.crowd_ambience(false)
+	for player in AudioDirector._reactions:
+		assert_false(player.playing)
+
+
+func test_heavy_hit_dips_the_bed_then_restores_it_without_touching_the_slider() -> void:
+	var index := AudioServer.get_bus_index("Crowd")
+	var before := AudioServer.get_bus_volume_db(index)
+	AudioDirector.set_crowd(1.0)
+	AudioDirector._process(4.0)
+	var level := AudioDirector._cheer.volume_db
+	AudioDirector.duck_crowd()
+	AudioDirector._process(0.04)
+	assert_lt(AudioDirector._cheer.volume_db, level - 2.0)
+	AudioDirector._process(0.5)
+	assert_almost_eq(AudioDirector._cheer.volume_db, level, 0.1)
+	assert_eq(AudioServer.get_bus_volume_db(index), before)
+	AudioDirector.crowd_ambience(false)

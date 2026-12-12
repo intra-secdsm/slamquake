@@ -1219,7 +1219,7 @@ func _take_move_damage(attacker: Wrestler, mv: Dictionary) -> void:
 	if Ring.is_outside(land.origin):
 		landed_outside.emit(self, land.origin - land.basis.z * 0.35 * model_scale())
 	if mv.has("sfx"):
-		AudioDirector.play(mv["sfx"], body_center())
+		AudioDirector.play(mv["sfx"], land.origin + Vector3.UP * 0.25 if mv["end_d"] == "down" else body_center())
 	struck.emit(attacker, self, mv, false)
 	landed_on_canvas.emit(self)
 
@@ -1390,7 +1390,7 @@ func receive_ground_hit(attacker: Wrestler, dmg: float, move_id := "stomp") -> v
 	dmg *= attacker.damage_boost()
 	_damage(dmg, attacker, move_id)
 	attacker.gain_momentum(dmg * 1.2)
-	AudioDirector.play("hit_heavy", body_center(), -2.0)
+	AudioDirector.play("slam" if move_id.begins_with("dive_") else "stomp", body_center(), -2.0)
 	struck.emit(attacker, self, {"id": move_id, "damage": dmg}, false)
 	if state == State.KNOCKDOWN:
 		# caught before reaching the mat: the time down starts here, as it would have when the
@@ -1843,7 +1843,7 @@ func _st_dive(_delta: float) -> void:
 		"crossbody":
 			if t and t.can_be_hit() and Vector2(t.global_position.x - _dive_to.x, t.global_position.z - _dive_to.z).length() < 1.1:
 				t.receive_strike(self, {"id": "crossbody", "damage": 13.0, "knockdown": true, "knockback": 1.5,
-					"hitstop": 0.12, "sfx": "hit_heavy", "region": "body"})
+					"hitstop": 0.12, "sfx": "crossbody", "region": "body"})
 				hit = true
 		_ when _dive_kind.begins_with("dive_"):
 			if t and t.is_down() and t.distance_to_body(_dive_to) < 0.9:

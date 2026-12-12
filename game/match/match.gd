@@ -33,6 +33,7 @@ var _last_pin_attacker: Wrestler
 var _last_pin_defender: Wrestler
 var _count := 0
 var _count_t := 0.0
+var _chant_wait := 8.0
 var _pause_menu: Control
 var _move_list: Control
 var _move_list_text: Array[Label] = []   # header, inputs column, moves column, footer
@@ -193,7 +194,11 @@ func _physics_process(delta: float) -> void:
 	if get_tree().paused or winner or intro:
 		return
 	_count_out(delta)
+	_chant_wait -= delta
 	if _pin.is_empty():
+		if _chant_wait <= 0.0 and arena.heat >= 0.72 and not camera.in_cinematic() and not winner:
+			AudioDirector.play_crowd("crowd_chant", -8.0)
+			_chant_wait = 24.0
 		return
 	var d: Wrestler = _pin["defender"]
 	hud.show_kickout(d, d.kickout_progress())
@@ -239,7 +244,9 @@ func _on_count(n: int) -> void:
 	_last_pin_attacker = _pin["attacker"]
 	_last_pin_defender = _pin["defender"]
 	hud.banner(str(n) if n < 3 else "THREE!", 0.8 if n < 3 else 2.0)
-	if n >= 3:
+	if n == 2:
+		AudioDirector.play_crowd("crowd_gasp", -9.0)
+	elif n >= 3:
 		_finish(_pin["attacker"], _pin["defender"])
 
 
@@ -248,6 +255,7 @@ func _on_kicked_out(defender: Wrestler) -> void:
 		return
 	if referee.count == 2 and not _saved:
 		hud.banner("KICK OUT AT 2!", 1.2)
+		AudioDirector.play_crowd("crowd_nearfall", -4.0)
 		excite(0.3, 0.6)
 	_saved = false
 	_pin = {}
@@ -320,13 +328,14 @@ func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
 	camera.shake(0.6)
 	if reason != "":
 		hud.banner(reason + "!", 1.2)
+	AudioDirector.play_crowd("crowd_boo" if reason == "DISQUALIFIED" or win == null else "crowd_pop", -5.0)
 	await get_tree().create_timer(1.2).timeout
 	if reason == "" and Settings.replays:
 		await _play_replay()
 	var title := _title_result(win)
 	if win:
-		AudioDirector.play_music("victory", 0.2, false)
 		var entry := Roster.get_entry(int(win.get_meta("roster", 0)))
+		AudioDirector.play_music(AudioDirector.victory_track(entry["theme"], title != ""), 0.2, false)
 		var c: Color = entry.get("color", Color("ffd400"))
 		arena.titantron.show_text(team_name(win), title if title != "" else "WINNER", c, c.lerp(Color.WHITE, 0.4),
 			entry.get("motif", "grid"))
@@ -361,6 +370,8 @@ func _on_struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked:
 			at -= blow * (0.10 if head else 0.14) * victim.model_scale()
 		else:
 			at += Vector3.UP * 0.12 * victim.model_scale()
+	if heavy:
+		AudioDirector.duck_crowd()
 	HitFx.spawn(self, at, heavy, blow)
 	camera.shake(1.0 if heavy else 0.35)
 
@@ -412,7 +423,7 @@ func _on_tagged(_out: Wrestler, into: Wrestler, hot: bool) -> void:
 	hud.popup("TAGGED IN!", into)
 	AudioDirector.play("mat_slap", into.global_position + Vector3.UP * 1.3, 2.0)
 	if hot:
-		_crowd("crowd_pop", -4.0)
+		AudioDirector.play_crowd("crowd_pop", -4.0)
 		excite(0.35, 0.5)
 
 
@@ -420,15 +431,16 @@ func _on_pin_saved(by: Wrestler, _pinner: Wrestler) -> void:
 	_saved = true
 	hud.banner("SAVE!", 1.2)
 	hud.popup("SAVE!", by)
-	_crowd("crowd_ooh", -4.0)
+	AudioDirector.play_crowd("crowd_ooh", -4.0)
 
 
 func _on_double_team(_a: Wrestler, _b: Wrestler, _victim: Wrestler) -> void:
 	hud.banner("DOUBLE TEAM!", 1.4)
-	_crowd("crowd_ooh", -5.0)
+	AudioDirector.play_crowd("crowd_ooh", -5.0)
 
 
 func _on_landed(w: Wrestler) -> void:
+	AudioDirector.duck_crowd()
 	camera.shake(0.8)
 	if w.is_inside_tree():
 		HitFx.dust(self, Vector3(w.body_center().x, w.global_position.y + 0.02, w.body_center().z))
@@ -439,7 +451,7 @@ func _on_move_performed(w: Wrestler, id: String) -> void:
 	if mv.get("finisher", false):
 		_finisher_cinematic(w, id)
 	elif float(mv.get("damage", 0.0)) >= 14.0:
-		_crowd("crowd_ooh", -8.0)
+		AudioDirector.play_crowd("crowd_ooh", -8.0)
 		excite(0.12)
 	# call out the big moves by name (finishers get the full cinematic instead)
 	if not mv.get("finisher", false) and (float(mv.get("damage", 0.0)) >= 12.0 or id.begins_with("dive_")) \
@@ -453,7 +465,7 @@ func _on_reversed(by: Wrestler, _victim: Wrestler, kind: String) -> void:
 		camera.end_cinematic()
 		hud.banner("REVERSED!", 1.2)
 	if kind == "reversal":
-		_crowd("crowd_ooh", -6.0)
+		AudioDirector.play_crowd("crowd_ooh", -6.0)
 
 
 func _on_special_ready(w: Wrestler) -> void:
@@ -468,7 +480,7 @@ func _finisher_cinematic(w: Wrestler, id: String) -> void:
 	_finisher_by = [w, w.partner]
 	hud.banner(w.finisher_name() + "!", impact + 0.6)
 	camera.cinematic([w, w.partner], w.facing(), float(mv["length"]) + 0.3)
-	_crowd("crowd_ooh", -6.0)
+	AudioDirector.play_crowd("crowd_ooh", -6.0)
 	await get_tree().create_timer(maxf(0.0, impact - 0.12), false, true).timeout
 	if not is_inside_tree() or not w.performing(id):
 		# reversed: the attacker may still be in a paired move, but as the one taking the counter
@@ -481,7 +493,7 @@ func _finisher_cinematic(w: Wrestler, id: String) -> void:
 		return
 	hud.flash()
 	camera.shake(2.0)
-	_crowd("crowd_pop", -2.0)
+	AudioDirector.play_crowd("crowd_pop", -2.0)
 	excite(0.6, 1.0)
 
 
@@ -503,10 +515,6 @@ func _play_replay() -> void:
 	await replay.play(start, length, subjects)
 
 
-func _crowd(sfx: String, volume: float) -> void:
-	AudioDirector.play(sfx, camera.global_position + camera.global_basis.z * -2.0, volume, 0.04)
-
-
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	AudioDirector.crowd_ambience(false)
@@ -519,7 +527,7 @@ func _on_landed_outside(w: Wrestler, at: Vector3) -> void:
 			w._damage(10.0, null, "table")
 			camera.shake(1.6)
 			hud.banner("THROUGH THE TABLE!", 1.6)
-			_crowd("crowd_pop", -4.0)
+			AudioDirector.play_crowd("crowd_pop", -4.0)
 			excite(0.45, 0.8)
 			for o in w.opponents:
 				o.gain_momentum(15.0)

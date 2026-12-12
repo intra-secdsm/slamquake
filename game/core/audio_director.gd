@@ -22,6 +22,9 @@ var _murmur: AudioStreamPlayer
 var _cheer: AudioStreamPlayer
 var _crowd_target := 0.0
 var _crowd_on := false
+var _reactions: Array[AudioStreamPlayer] = []
+var _next_reaction := 0
+var _duck_db := 0.0
 
 
 func _ready() -> void:
@@ -32,7 +35,7 @@ func _ready() -> void:
 	for i in VOICES:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 8.0
-		p.max_db = 3.0
+		p.max_db = -1.0   # camera close-ups must not drive every hit into the limiter
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
@@ -42,6 +45,16 @@ func _ready() -> void:
 		m.volume_db = -80.0
 		add_child(m)
 		_music.append(m)
+	# A cheer comes from the whole room, independently of the camera and SFX slider.
+	for i in 3:
+		var reaction := AudioStreamPlayer.new()
+		reaction.bus = "Crowd"
+		add_child(reaction)
+		_reactions.append(reaction)
+	# Leave headroom when a bell, impacts, music and the crowd coincide.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), limiter)
 	_murmur = _loop_player("crowd_murmur_loop")
 	_cheer = _loop_player("crowd_cheer_loop")
 
@@ -62,7 +75,7 @@ static func _looped(stream: AudioStream) -> AudioStream:
 		wav = wav.duplicate()
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+		wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 		return wav
 	return stream
 
@@ -74,6 +87,9 @@ func _fade_music(i: int, to_db: float, dur: float) -> void:
 	_cancel_music_fade(i)
 	var tw := create_tween()
 	tw.tween_property(_music[i], "volume_db", to_db, maxf(dur, 0.05))
+	if to_db <= -80.0:
+		# Reusing this slot cancels both the fade and its pending stop.
+		tw.tween_callback(_music[i].stop)
 	_music_fades[i] = tw
 
 
@@ -121,6 +137,14 @@ func play_music(track: String, fade: float = 1.0, loop: bool = true, volume_db: 
 		_fade_music(cur_i, volume_db, fade * 0.6)
 
 
+## The winner's entrance rings out again, with a composed ending instead of a loop.
+func victory_track(theme: String, title: bool) -> String:
+	if title:
+		return "victory_title"
+	var reprise := "victory_" + theme.trim_prefix("theme_")
+	return reprise if ResourceLoader.exists(MUSIC_DIR + reprise + ".wav") else "victory"
+
+
 func music_playing() -> String:
 	return _music_name
 
@@ -133,6 +157,28 @@ func crowd_ambience(on: bool) -> void:
 			p.play(_rng.randf() * 4.0)
 	if not on:
 		_crowd_target = 0.0
+		_duck_db = 0.0
+		for player in _reactions:
+			player.stop()
+
+
+func play_crowd(sfx: String, volume_db: float) -> void:
+	if not _crowd_on:
+		return
+	if not _streams.has(sfx):
+		push_warning("unknown crowd cue " + sfx)
+		return
+	var player := _reactions[_next_reaction]
+	_next_reaction = (_next_reaction + 1) % _reactions.size()
+	player.stream = _streams[sfx]
+	player.volume_db = volume_db
+	player.pitch_scale = _rng.randf_range(0.97, 1.03)
+	player.play()
+
+
+## Briefly move the crowd bed behind an impact. Leave the user's bus levels alone.
+func duck_crowd() -> void:
+	_duck_db = 4.0
 
 
 func play(sfx: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.08) -> void:
@@ -156,15 +202,34 @@ func set_crowd(heat: float) -> void:
 
 
 func _process(delta: float) -> void:
-	var on := 1.0 if _crowd_on else 0.0
-	var want_murmur := lerpf(-16.0, -9.0, _crowd_target) if on > 0.0 else -80.0
-	var want_cheer := lerpf(-38.0, -3.0, pow(_crowd_target, 1.4)) if on > 0.0 else -80.0
-	_murmur.volume_db = move_toward(_murmur.volume_db, want_murmur, delta * 30.0)
-	_cheer.volume_db = move_toward(_cheer.volume_db, want_cheer, delta * 24.0)
+	_duck_db = move_toward(_duck_db, 0.0, delta * 12.0)
+	var want_murmur := lerpf(-16.0, -9.0, _crowd_target) - _duck_db if _crowd_on else -80.0
+	var want_cheer := lerpf(-38.0, -5.0, pow(_crowd_target, 1.4)) - _duck_db if _crowd_on else -80.0
+	_fade_bed(_murmur, want_murmur, 30.0, delta)
+	_fade_bed(_cheer, want_cheer, 24.0, delta)
 	if not _crowd_on and _murmur.volume_db <= -79.0:
 		_murmur.stop()
 		_cheer.stop()
 
 
+func _fade_bed(player: AudioStreamPlayer, target: float, rate: float, delta: float) -> void:
+	# Fast attack for a dip, never accelerate a swell during a hit.
+	if _duck_db > 0.0 and target < player.volume_db:
+		rate = 120.0
+	player.volume_db = move_toward(player.volume_db, target, rate * delta)
+
+
 func has_sfx(sfx: String) -> bool:
 	return _streams.has(sfx)
+
+
+## Accelerated tests can quit before the real-time mixer processes its stop queue.
+func drain_for_headless_exit() -> void:
+	if DisplayServer.get_name() != "headless":
+		return
+	for child in get_children():
+		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
+			child.stop()
+	# Allow three mix cycles for playback cleanup, bounded if the driver stalls.
+	var period := AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix()
+	OS.delay_msec(clampi(ceili(period * 3000.0), 0, 350))
