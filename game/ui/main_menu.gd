@@ -23,6 +23,7 @@ var _options: Control
 var _opt_rows: Array[Button] = []
 var _start_button: Button
 var _caw: CawEditor
+var _roster_before_edit: Array
 var _pick_info: Label
 var _credits: CreditsScreen
 var _credits_button: Button
@@ -154,6 +155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_caw() -> void:
+	_roster_before_edit = Roster.all().map(func(e: Dictionary) -> String: return e["id"])
 	_title_screen.visible = false
 	_setup.visible = false
 	_options.visible = false
@@ -161,12 +163,16 @@ func _show_caw() -> void:
 
 
 func _on_caw_closed() -> void:
-	# created wrestlers may have come or gone: keep every pick in range
-	var n := Roster.all().size()
-	_p1 = mini(_p1, n - 1)
-	_p2 = mini(_p2, n - 1)
+	# Deleting a wrestler shifts later picks. Only fall back to the old slot if
+	# the selected wrestler was deleted.
+	var last := Roster.all().size() - 1
+	var restore := func(pick: int) -> int:
+		var index := Roster.find(_roster_before_edit[pick])
+		return index if index >= 0 else mini(pick, last)
+	_p1 = restore.call(_p1)
+	_p2 = restore.call(_p2)
 	for i in _picks.size():
-		_picks[i] = mini(_picks[i], n - 1)
+		_picks[i] = restore.call(_picks[i])
 	_refresh()
 	_show_setup()
 
@@ -449,7 +455,7 @@ func _on_row_input(event: InputEvent, row: int) -> void:
 
 
 func _on_row_pressed(row: int) -> void:
-	if _mode == TAG and row >= 1 and row <= 4:
+	if _mode == TAG and row >= 1 and row <= 4 and not ArrowClick.clicked_arrow(_rows[row]):
 		_humans[row - 1] = not _humans[row - 1]
 		_refresh()
 		return

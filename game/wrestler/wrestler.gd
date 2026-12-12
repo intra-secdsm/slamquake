@@ -312,7 +312,7 @@ func _physics_process(delta: float) -> void:
 			momentum = MOMENTUM_MAX * 0.5
 			momentum_changed.emit(self)
 	if teammate and not legal and not match_over:
-		if on_apron():
+		if on_apron() or state == State.ENTRANCE or _to_apron:
 			illegal_time = 0.0
 			forced_return = false
 		else:
@@ -325,8 +325,14 @@ func _physics_process(delta: float) -> void:
 		model.set_aura(0.0)
 		_aura_on = false
 	if controller and not match_over:
-		controller.update(self, delta)
-		_buffer_inputs(delta)
+		if forced_return:
+			# Finish any move in progress, but don't let a held button or a buffered
+			# attack override the referee's walk back to the corner.
+			controller.release()
+			forget_inputs()
+		else:
+			controller.update(self, delta)
+			_buffer_inputs(delta)
 	if _freeze > 0.0:
 		_freeze -= delta
 		if _freeze <= 0.0:
@@ -456,6 +462,7 @@ func _st_idle(delta: float) -> void:
 	var mv := c.move if c else Vector3.ZERO
 	if teammate and not legal:
 		if forced_return:
+			drop_item()
 			mv = _forced_move()
 		if _try_return_to_apron(mv):
 			return
@@ -1751,7 +1758,8 @@ func _st_perch(_delta: float) -> void:
 		_start_dive(a)
 		return
 	var c := controller
-	if a == "grapple" or a == "block" or state_time > 6.0 or (c and c.move.length() > 0.5 and c.move.dot(facing()) < -0.6):
+	if forced_return or a == "grapple" or a == "block" or state_time > 6.0 \
+			or (c and c.move.length() > 0.5 and c.move.dot(facing()) < -0.6):
 		_start_root_anim(State.CLIMB_DOWN, "climb_down")
 
 
@@ -1892,7 +1900,8 @@ func _st_apron(delta: float) -> void:
 	var wants := teammate != null and teammate.legal and teammate.is_standing() and not teammate.outside \
 		and _flat_len(teammate.global_position - entry_spot()) < TAG_REACH + 0.8
 	_play("apron_reach" if wants else "apron_wait", 0.2)
-	if match_over or controller == null:
+	var m := get_parent() as Match
+	if match_over or controller == null or (m and m.intro):
 		return
 	# push toward the ring to climb in (illegally, unless tagged)
 	var inward := Vector3(0, 0, -signf(apron_spot.z))
