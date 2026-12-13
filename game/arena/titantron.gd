@@ -21,6 +21,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	_mat.shader = preload("res://arena/titantron.gdshader")
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
 	_bg = ColorRect.new()
 	_bg.size = Vector2(size)
 	_bg.material = _mat
@@ -28,6 +30,10 @@ func _ready() -> void:
 	_label = _caption(TITLE_SIZE, 110)
 	_sub = _caption(SUBTITLE_SIZE, 200)
 	show_text("SLAMQUAKE!", "SUPLEX SPECTACULAR!")
+
+
+func _apply_settings() -> void:
+	_mat.set_shader_parameter("reduce_flashes", Settings.reduce_flashes)
 
 
 func _caption(font_size: int, y: float) -> Label:

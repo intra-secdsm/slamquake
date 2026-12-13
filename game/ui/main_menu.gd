@@ -6,6 +6,7 @@ extends Node
 const MODES := ["1P vs CPU", "2P Versus", "Practice (vs Dummy)", "CPU vs CPU", "Tag Team (2v2)"]
 const TAG := 4
 const ROWS := 8
+const TAG_ORDER := [0, 2, 1, 3]   # Match order alternates teams.
 
 var _mode := 0
 var _p1 := 0
@@ -25,6 +26,7 @@ var _start_button: Button
 var _caw: CawEditor
 var _roster_before_edit: Array
 var _pick_info: Label
+var _board: MatchBoard
 var _credits: CreditsScreen
 var _credits_button: Button
 
@@ -51,8 +53,10 @@ func _ready() -> void:
 	_setup.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_setup.visible = false
 	layer.add_child(_setup)
+	_board = MatchBoard.new()
+	_setup.add_child(_board)
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.06, 0.78)
+	shade.color = Color("100d24ed")
 	shade.position = Vector2(40, 40)
 	shade.size = Vector2(760, 1000)
 	_setup.add_child(shade)
@@ -60,10 +64,10 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.position = Vector2(80, 60)
 	box.custom_minimum_size = Vector2(680, 0)
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 9)
 	_setup.add_child(box)
 
-	box.add_child(_logo(100, 36))
+	box.add_child(_logo(84, 31))
 	box.add_child(Control.new())
 
 	for i in ROWS:
@@ -82,32 +86,39 @@ func _ready() -> void:
 	start.pressed.connect(_start)
 	box.add_child(start)
 	_start_button = start
+	MatchBoard.style_button(start, MatchBoard.GOLD)
 	var career := Button.new()
 	career.text = "★  CAREER  ★"
 	career.add_theme_font_size_override("font_size", 30)
 	career.add_theme_color_override("font_color", Color("00e5ff"))
 	career.pressed.connect(_show_career)
+	MatchBoard.style_button(career, MatchBoard.BLUE)
 	box.add_child(career)
 	var caw := Button.new()
 	caw.text = "Create-a-Wrestler"
 	caw.add_theme_font_size_override("font_size", 24)
 	caw.pressed.connect(_show_caw)
+	MatchBoard.style_button(caw, Color("554d78"))
 	box.add_child(caw)
 	var opts := Button.new()
 	opts.text = "Options"
 	opts.add_theme_font_size_override("font_size", 24)
 	opts.pressed.connect(_show_options)
+	MatchBoard.style_button(opts, Color("554d78"))
 	box.add_child(opts)
 	var quit := Button.new()
 	quit.text = "Quit"
 	quit.add_theme_font_size_override("font_size", 24)
 	quit.pressed.connect(get_tree().quit)
+	MatchBoard.style_button(quit, Color("554d78"))
 	box.add_child(quit)
 
 	_pick_info = Label.new()
 	_pick_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pick_info.add_theme_font_size_override("font_size", 20)
 	_pick_info.add_theme_color_override("font_color", Color("ffd400"))
+	_pick_info.clip_text = true
+	_pick_info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_pick_info.custom_minimum_size = Vector2(680, 30)
 	box.add_child(_pick_info)
 	var hint := Label.new()
@@ -122,6 +133,8 @@ func _ready() -> void:
 	_caw.stage = _stage
 	layer.add_child(_caw)
 	_caw.closed.connect(_on_caw_closed)
+	for button in [start, career, caw, opts, quit]:
+		button.focus_entered.connect(_show_pick_info.bind(-1))
 	for i in ROWS:
 		_rows[i].focus_entered.connect(_show_pick_info.bind(i))
 	_mode = clampi(int(DevTools.get_arg("menu_mode", "0")), 0, MODES.size() - 1)   # dev: screenshot a mode
@@ -177,7 +190,7 @@ func _on_caw_closed() -> void:
 	_show_setup()
 
 
-## Under the rows: who the focused pick is (nickname, finisher), so 8+ wrestlers are easy to tell apart.
+## Keep the finisher visible even when a custom tagline needs to be shortened.
 func _show_pick_info(row: int) -> void:
 	var pick := -1
 	if _mode == TAG and row >= 1 and row <= 4:
@@ -189,8 +202,11 @@ func _show_pick_info(row: int) -> void:
 		return
 	var e := Roster.get_entry(pick)
 	var fin := Movesets.move_name(Movesets.resolve(e.get("moves", {}))["finisher"])
-	_pick_info.text = "%s%s  ·  Finisher: %s" % [e.get("tagline", ""), "  ·  CREATED" if e.get("caw", false) else "",
-		fin]
+	var finisher := "Finisher: " + fin
+	var tagline := String(e.get("tagline", ""))
+	_pick_info.text = finisher + ("  ·  CREATED" if e.get("caw", false) else "")
+	if not tagline.is_empty():
+		_pick_info.text += "  ·  " + tagline
 
 
 func _show_setup() -> void:
@@ -198,6 +214,8 @@ func _show_setup() -> void:
 	_options.visible = false
 	_caw.visible = false
 	_setup.visible = true
+	_update_lineup()
+	_pick_info.text = ""
 	_start_button.grab_focus()
 
 
@@ -277,10 +295,11 @@ func _build_title() -> Control:
 
 # ---------------------------------------------------------------- options
 
-const OPTIONS := ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "high_quality", "crt", "entrances", "replays"]
+const OPTIONS := ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "high_quality", "crt", "entrances", "replays",
+	"reduce_shake", "reduce_flashes"]
 const OPTION_NAMES := {"music_volume": "Music", "sfx_volume": "Sound effects", "crowd_volume": "Crowd",
 	"fullscreen": "Fullscreen", "high_quality": "Graphics", "crt": "CRT filter (menus)", "entrances": "Entrances",
-	"replays": "Instant replays"}
+	"replays": "Instant replays", "reduce_shake": "Reduce camera shake", "reduce_flashes": "Reduce flashes"}
 
 
 func _build_options() -> Control:
@@ -294,9 +313,9 @@ func _build_options() -> Control:
 	shade.size = Vector2(760, 1000)
 	root.add_child(shade)
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 80)
+	box.position = Vector2(80, 62)
 	box.custom_minimum_size = Vector2(680, 0)
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 9)
 	root.add_child(box)
 	var title := Label.new()
 	title.text = "OPTIONS"
@@ -394,29 +413,40 @@ func _refresh() -> void:
 	_rows[0].text = "◀  Mode: %s  ▶" % MODES[_mode]
 	if _mode == TAG:
 		_refresh_tag()
+		_style_setup()
 		return
 	_rows[6].visible = false
 	_rows[7].visible = false
 	var names := Roster.all().map(func(e: Dictionary) -> String: return e["name"])
-	var p2_label := "P2" if _mode == 1 else "CPU"
-	_rows[1].text = "◀  P1: %s  ▶" % names[_p1] if _mode != 3 else "◀  CPU 1: %s  ▶" % names[_p1]
-	_rows[2].text = "◀  %s: %s  ▶" % [p2_label, names[_p2]]
+	_rows[1].text = "◀  %s: %s  ▶" % [_controller_label(0), names[_p1]]
+	_rows[2].text = "◀  %s: %s  ▶" % [_controller_label(1), names[_p2]]
 	_rows[3].text = "◀  CPU Difficulty: %s  ▶" % GameState.DIFFICULTIES[_difficulty]
 	_rows[3].disabled = _mode == 1 or _mode == 2
 	_rows[4].text = "◀  Rules: %s  ▶" % GameState.RULES.values()[_rules]
 	_rows[5].text = "Controls: gamepads 1–4, or keyboard (P1 WASD+JIKL, P2 arrows+numpad)"
 	_rows[5].add_theme_font_size_override("font_size", 18)
 	_rows[5].focus_mode = Control.FOCUS_NONE
+	_style_setup()
+
+
+func _style_setup() -> void:
+	for i in _rows.size():
+		var b := _rows[i]
+		var color := Color("554d78")
+		if i > 0 and i <= (4 if _mode == TAG else 2):
+			color = MatchBoard.PINK if i <= (2 if _mode == TAG else 1) else MatchBoard.BLUE
+		MatchBoard.style_button(b, color)
+		var px := b.get_theme_font_size("font_size")
+		var font := b.get_theme_font("font")
+		while px > 14 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 650:
+			px -= 1
+		b.add_theme_font_size_override("font_size", px)
 
 
 func _refresh_tag() -> void:
 	var names := Roster.all().map(func(e: Dictionary) -> String: return e["name"])
-	var player := 0
 	for i in 4:
-		var who := "CPU"
-		if _humans[i]:
-			player += 1
-			who = "P%d" % player
+		var who := _controller_label(i)
 		_rows[1 + i].text = "◀  Team %s · %s: %s  ▶" % ["A" if i < 2 else "B", who, names[_picks[i]]]
 		_rows[1 + i].add_theme_font_size_override("font_size", 26)
 	_rows[5].text = "◀  CPU Difficulty: %s  ▶" % GameState.DIFFICULTIES[_difficulty]
@@ -427,18 +457,36 @@ func _refresh_tag() -> void:
 	_rows[7].focus_mode = Control.FOCUS_NONE
 
 
-## Show the picked wrestlers standing in the ring.
+func _controller_label(i: int) -> String:
+	if _mode == TAG:
+		return "P%d" % _humans.slice(0, i + 1).count(true) if _humans[i] else "CPU"
+	if _mode == 3:
+		return "CPU %d" % (i + 1)
+	if i == 0 or _mode == 1:
+		return "P%d" % (i + 1)
+	return "DUMMY" if _mode == 2 else "CPU"
+
+
+## Resolve duplicate gear in match order, then draw the teams in menu order.
 func _update_lineup() -> void:
 	if _stage == null:
 		return
 	var picks: Array = _picks if _mode == TAG else [_p1, _p2]
-	var looks := []
+	var entries := picks.map(func(p: int) -> Dictionary: return Roster.get_entry(p))
+	var roles := []
 	var used := {}
-	for p in picks:
-		var look: WrestlerLook = Roster.get_entry(p)["look"]
-		looks.append(Roster.alt_look(look) if used.has(p) else look)
-		used[p] = true
-	_stage.show_lineup(looks)
+	for i in (TAG_ORDER if _mode == TAG else [0, 1]):
+		if used.has(picks[i]):
+			entries[i] = entries[i].duplicate()
+			entries[i].look = Roster.alt_look(entries[i].look)
+		used[picks[i]] = true
+	for i in picks.size():
+		roles.append(_controller_label(i))
+	if _setup.visible:
+		_stage.match_card(entries)
+		_board.versus(entries, roles)
+	else:
+		_stage.show_lineup(entries.map(func(e: Dictionary) -> WrestlerLook: return e.look))
 
 
 func _on_row_input(event: InputEvent, row: int) -> void:
@@ -492,7 +540,7 @@ func _start() -> void:
 				slots[i] = next
 				next += 1
 		GameState.match_entrants.clear()
-		for i in [0, 2, 1, 3]:
+		for i in TAG_ORDER:
 			GameState.match_entrants.append({"roster": _picks[i], "control": "human" if _humans[i] else "cpu",
 				"slot": slots.get(i, 0), "difficulty": _difficulty, "team": 0 if i < 2 else 1})
 		_go()

@@ -216,6 +216,17 @@ wrestlers in frame. Keep the aisle clear between the two banks of flame jets.
 
 [Watch the combat preview](img/combat.webm) · [Movement tests](../game/tests/unit/test_footwork.gd)
 
+The [paired move preview](img/paired-moves.webm) shows Iron Drop, Quetzal Rana,
+the double suplex and a kick-out at the height limits. This silent sequence
+samples the clips directly. Match hitstop and camera cuts are omitted.
+
+`game/wrestler/pair_pose.gd` adjusts the rendered skeleton after animation
+blending. Its contact windows use clip seconds and its distances use metres
+at unit height. When changing a lift, check both height orders with
+`tools/test.sh --fixed-fps 60 -gselect=test_pair_pose`. The replay stores
+the height ratio and approach transform with the pose. Keep collision roots,
+damage and reversal timing in the match code.
+
 Each entry in `anims/footwork.py` supplies the guard, walk, run and walkout for a
 roster ID. Created wrestlers borrow a set through `Wrestler.motion_for`. The
 referee and the generic previews still use the original clips.
@@ -232,6 +243,24 @@ A strike can select a `reaction` or a `fall` in `game/data/strikes.gd`.
 Keep the landing cue on the fall clip and match its final pose to `DOWN_BACK`.
 For a looping hold use `Paired(..., loop=True)` and match both partners'
 poses and roots at the ends of the cycle.
+
+### Closing shot
+
+[Watch the victory poses](img/closing-shot.webm) · [Tag title defence](img/tag-victory.png)
+
+The preview cuts directly to three scripted results. Thunder Mack wins the World
+title, Zip Volta and Quetzal Neón retain their tag titles, and Roxy Ravage wins
+a singles match.
+
+Each movement style needs a three-second, non-looping `victory_<motion_id>`
+clip in `blender/wrestle_gen/anims/victory.py`. Created wrestlers use the same
+style as their walk. Rebuild with `tools/build_assets.sh wrestler`.
+
+The closing camera frames copies of the winners at centre ring so a partner on
+the apron can join the shot without changing the match state. The pose lands
+about 0.71 seconds in, on the sustained brass chord in the 126 BPM title theme.
+If the music changes, check the belt and name card cue in
+`game/match/closing_shot.gd` against the new recording.
 
 ### Instant replay
 
@@ -293,3 +322,10 @@ holder use the same seat transform and motion seed. The integer part of the
 seed marks a sign holder. The fractional part controls movement and appearance.
 If you change shoulder height or reach in `Crowd._fan_mesh`, update the pivot
 and grip in `game/arena/fan_motion.gdshaderinc` to match.
+
+The [crowd reaction preview](img/crowd-reactions.webm) shows three cues in
+a silent close-up. At two, fans lean in and lower their signs while camera
+flashes stop. A late kick-out sends fists and signs up. When the title
+fanfare starts, a wave travels up the rows and the signs turn gold.
+Both materials receive the same `reaction` vector. Its first three components
+blend those poses and the fourth tracks seconds since the cue.

@@ -146,6 +146,26 @@ func test_replay_records_and_restores() -> void:
 	assert_true(w.is_physics_processing())
 
 
+func test_replay_uses_recorded_partner_fit_and_restores_current_cover() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	for w in m.wrestlers:
+		w.controller = null
+	a._start_paired("iron_drop", b)
+	await wait_physics_frames(45)
+	var recorded := b.model.pair_pose.contact
+	a._start_paired("cover", b)
+	var live := b.model.pair_pose.contact
+	assert_not_same(recorded, live)
+	m.replay.play(12, 8, [a, b])
+	await wait_process_frames(2)
+	assert_same(b.model.pair_pose.contact, recorded)
+	await wait_for_signal(m.replay.done, 3.0)
+	assert_same(b.model.pair_pose.contact, live)
+
+
 func test_nothing_is_recorded_while_replays_are_off() -> void:
 	assert_false(Settings.replays, "headless runs have replays off")
 	await _start_match()
@@ -192,6 +212,9 @@ func test_a_pinfall_replay_plays_and_hands_back_the_live_match() -> void:
 	assert_eq(m.finish_reason, "PINFALL")
 	await wait_for_signal(m.match_ended, 20.0)
 	assert_true(played[0], "the replay played to the end")
+	assert_not_null(m.closing_shot)
+	assert_same(get_viewport().get_camera_3d(), m.closing_shot._camera)
+	assert_eq(m.closing_shot.portraits[0].belt_kind(), 0)
 	for n: Node3D in m.replay._tracked:
 		assert_almost_eq(n.global_position, live[n], Vector3.ONE * 0.1, "%s is back where it was" % n.name)
 		assert_true(n.is_physics_processing(), "%s is live again" % n.name)
@@ -210,6 +233,61 @@ func test_a_crowd_pop_keeps_its_burst_of_camera_flashes() -> void:
 	crowd._flash = 0.01
 	await wait_process_frames(3)
 	assert_lt(crowd._flashes[0].amount_ratio, 1.0, "back to the usual level once it is over")
+
+
+func test_two_count_quiets_cameras_then_a_late_kickout_lifts_the_stands() -> void:
+	await _start_match()
+	var crowd := m.arena.crowd
+	var defender := m.wrestlers[1]
+	m._on_pin_started(m.wrestlers[0], defender)
+	m._on_count(1)
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+	m.referee.count = 2
+	m._on_count(2)
+	m.arena.heat = 0.9
+	crowd._process(0.2)
+	assert_false(crowd._flashes[0].is_visible_in_tree())
+	assert_eq(crowd._pose, Vector3.RIGHT)
+	m._on_kicked_out(defender)
+	crowd._process(0.2)
+	assert_eq(crowd._pose, Vector3.UP)
+	assert_true(crowd._flashes[0].is_visible_in_tree())
+	assert_eq(crowd._flashes[0].amount_ratio, 1.0)
+	assert_eq(crowd._fan_mat.get_shader_parameter("reaction"), crowd._sign_mat.get_shader_parameter("reaction"))
+	crowd._process(2.0)
+	assert_eq(crowd._fan_mat.get_shader_parameter("reaction"), Vector4.ZERO)
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+
+
+func test_tag_save_interrupts_the_gasp_without_a_kickout_roar() -> void:
+	await _start_match()
+	m._on_pin_started(m.wrestlers[0], m.wrestlers[1])
+	m.referee.count = 2
+	m._on_count(2)
+	m._on_pin_saved(m.wrestlers[1], m.wrestlers[0])
+	m._on_kicked_out(m.wrestlers[1])
+	assert_eq(m.arena.crowd._reaction, Crowd.Reaction.NONE)
+	assert_true(m.arena.crowd._flashes[0].is_visible_in_tree())
+
+
+func test_championship_wave_starts_with_fanfare_and_returns_to_ambient() -> void:
+	await _start_match()
+	var card := GameState.career_card
+	GameState.career_card = {"title": "world"}
+	var crowd := m.arena.crowd
+	m._finish(m.wrestlers[0], m.wrestlers[1])
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+	await wait_for_signal(m.match_ended, 2.0)
+	GameState.career_card = card
+	assert_eq(crowd._reaction, Crowd.Reaction.TITLE)
+	crowd._process(0.7)
+	assert_gt(crowd._pose.z, 0.9)
+	assert_lt(crowd._flashes[0].amount_ratio, 0.5)
+	crowd._process(0.8)
+	assert_gt(crowd._flashes[0].amount_ratio, 0.9)
+	crowd._process(2.0)
+	assert_eq(crowd._sign_mat.get_shader_parameter("reaction"), Vector4.ZERO)
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
 
 
 class Taunter:
@@ -556,3 +634,53 @@ func test_replay_slow_motion_centres_on_confirmed_landing() -> void:
 	await m.replay.highlight(m.replay.frames_since("finisher"), 0.2, 0.4, [a, b], m._finish_name, false)
 	assert_eq(effects.count("Node3D"), 1, "one landing")
 	assert_eq(effects.count("AudioStreamPlayer"), 1, "one crowd reaction")
+
+
+func test_closing_shot_reveals_the_world_title_and_returns_to_the_menu() -> void:
+	await _start_match()
+	var a := m.wrestlers[0]
+	GameState.career_card = {"title": "world"}
+	GameState.belts = {"thunder_mack": 1}
+	m._finish(a, m.wrestlers[1], "COUNT-OUT")
+	await wait_for_signal(m.match_ended, 2.0)
+	GameState.career_card = {}
+	GameState.belts = {}
+	var hero := m.closing_shot.portraits[0]
+	assert_eq(hero.anim_player.current_animation, "victory_thunder_mack")
+	assert_eq(hero.belt_kind(), 0)
+	assert_eq(AudioDirector.music_playing(), "victory_title")
+	await wait_seconds(0.9)
+	assert_eq(hero.belt_kind(), 1)
+	assert_eq(m.hud._card._subtitle, "AND STILL WORLD CHAMPION")
+	await wait_seconds(2.3)
+	assert_true(m._end_menu.visible)
+	assert_false(m.hud._card.visible)
+
+
+func test_tag_title_portrait_includes_both_winners_in_finish_order() -> void:
+	GameState.match_entrants.append({"roster": 1, "control": "cpu", "slot": 2, "difficulty": 0})
+	GameState.match_entrants.append({"roster": 3, "control": "cpu", "slot": 3, "difficulty": 0})
+	await _start_match()
+	var winner := m.wrestlers[2]
+	GameState.career_card = {"title": "tag"}
+	m._finish(winner, m.wrestlers[1], "COUNT-OUT")
+	await wait_for_signal(m.match_ended, 2.0)
+	GameState.career_card = {}
+	await wait_seconds(1.1)
+	var portraits := m.closing_shot.portraits
+	assert_eq(portraits.size(), 2)
+	assert_same(portraits[0].look, winner.model.look)
+	assert_same(portraits[1].look, winner.teammate.model.look)
+	for hero in portraits:
+		assert_eq(hero.belt_kind(), 2)
+	assert_eq(m.hud._card._title, m.team_name(winner))
+	assert_eq(m.hud._card._subtitle, "AND NEW TAG TEAM CHAMPIONS")
+
+
+func test_draw_keeps_the_live_camera_and_has_no_winner() -> void:
+	await _start_match()
+	m._finish(null, null, "DOUBLE COUNT-OUT")
+	await wait_for_signal(m.match_ended, 2.0)
+	assert_null(m.closing_shot)
+	assert_same(get_viewport().get_camera_3d(), m.camera)
+	assert_eq(m.hud._banner.text, "DRAW")

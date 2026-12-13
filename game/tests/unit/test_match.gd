@@ -77,6 +77,8 @@ func test_three_count_wins_the_match() -> void:
 		if m.winner:
 			break
 	assert_eq(counts, [1, 2, 3] as Array[int])
+	assert_eq(m.hud.meters.count, 3)
+	assert_same(m.hud.meters.pinned, b, "hold the third count through the bell")
 	assert_eq(m.winner, a)
 	assert_eq(a.state, Wrestler.State.CELEBRATE)
 
@@ -423,3 +425,42 @@ func test_finisher_wave_starts_on_contact_and_uses_the_attackers_colour() -> voi
 	await wait_seconds(0.9)
 	assert_eq(contacts.size(), 1)
 	assert_eq(m.hud._flash.color.a, 0.0)
+
+
+func test_pin_panel_tracks_the_defender_and_resets_on_a_save() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	var hud := m.hud
+	m._on_pin_started(a, b)
+	assert_same(hud.meters.pinned, b)
+	assert_false(hud._help.visible)
+	m._on_count(1)
+	m._on_count(2)
+	hud.show_kickout(b, 0.75)
+	assert_eq(hud.meters.count, 2)
+	assert_eq(hud.meters.progress, 0.75)
+	m._on_pin_saved(a, b)
+	m._on_kicked_out(b)
+	assert_null(hud.meters.pinned)
+	assert_true(hud._help.visible)
+	m._on_pin_started(b, a)
+	assert_same(hud.meters.pinned, a)
+	assert_eq(hud.meters.count, 0)
+	assert_eq(hud.meters.progress, 0.0)
+
+
+func test_health_trail_and_special_countdown_follow_the_same_wrestler() -> void:
+	var a := m.wrestlers[0]
+	var f := m.hud.meters.fighters[a]
+	a.health = 30
+	a.special_left = 9.5
+	await wait_process_frames(2)
+	assert_eq(f.health, 0.3)
+	assert_gt(f.lag, f.health)
+	assert_eq(f.seconds, 10)
+	assert_almost_eq(f.power, a.special_left / Wrestler.SPECIAL_TIME, 0.01)
+	a.special_left = 0
+	a.momentum = 45
+	await wait_process_frames(2)
+	assert_eq(f.seconds, 0)
+	assert_eq(f.power, 0.45)

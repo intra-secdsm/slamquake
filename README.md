@@ -94,6 +94,15 @@ dive (crossbody onto a standing opponent, elbow drop/splash onto a downed one); 
 to knock them off. Grapple next to the chair to pick it up, punch to swing, grapple to drop it.
 Land someone on the ringside table to smash it.
 
+**Reading the [match HUD](docs/img/tag-hud.png)**
+
+Each health segment represents 10 HP. The white trail shows recent damage. When you bank a
+SPECIAL, the momentum bar turns gold and counts down the seconds left. In tag matches the legal
+wrestler always appears above their partner. Your colour and player number stay with you after a tag.
+
+During a [pin](docs/img/kick-out.png), watch the count at the bottom of the screen. If your name
+appears there, mash any button to fill the bar before the third slap.
+
 **Momentum and finishers:** landing offence, kicking out, parries, reversals and taunts fill the
 momentum meter under your health bar (you also gain a little from taking punishment). A full meter
 banks a **SPECIAL** for 20 seconds: you glow gold and hit a little harder. Press taunt in a tie-up, or
@@ -102,7 +111,7 @@ next to a dazed opponent, to hit your finisher. Kicking out right after a finish
 just as a tie-up move (or finisher, or Irish whip) starts on you to reverse it into a hip toss (or a
 reversed whip). Mashing block never works: a press right after another one doesn't count.
 
-**Tag team (2v2):** pick *Tag Team* in the menu; each of the four slots can be a human or the CPU
+**Tag team (2v2)** — On the [versus screen](docs/img/versus.png), pick *Tag Team*. Assign each slot to a human or the CPU
 (press Enter/A on a slot to switch). Humans get input in slot order: P1 and P2 can use the keyboard,
 P3 and P4 need gamepads 3 and 4. The legal wrestler fights while the partner waits on the far apron and
 slowly recovers. **Tag** by pressing grapple next to your corner. Tagging out below half health is a
@@ -143,7 +152,8 @@ Wins earn ranking points, and whoever is number one when a month starts challeng
 that PPV. You also get a tag partner (two tag wins earn a tag title shot) and a rival each month,
 with comic-style promo scenes and a no-DQ grudge match at the PPV. Champions wear their belts to the
 ring. Unlocks: the *Champion* pyro for created wrestlers and two hidden wrestlers, Roxy Ravage and
-Mister Midnight. The career saves after every show to `user://career.json`, and unlocks go to
+Mister Midnight. The [results screen](docs/img/career-results.png) shows your world rank, win-loss
+record, points gained or lost, title changes and new unlocks. The career saves after every show to `user://career.json`, and unlocks go to
 `user://unlocks.json`.
 
 **Presentation:** matches open with entrances (theme music, pyro, the titantron, a walk down the ramp);
@@ -154,6 +164,11 @@ slows down at the winning team's finisher or the referee's third slap. Press **E
 
 **Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances and replays,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
+
+The camera pulls back for [top-rope dives](docs/img/live-dive.png) and tag saves, then tilts down
+for [ringside action](docs/img/ringside-camera.png). In **Options**, turn on **Reduce camera shake**
+to stop impact jolts or **Reduce flashes** to tone down entrances, crowd flashes and big hits.
+Both start off and save independently. Moving spotlights and some bright effects remain.
 
 ## Testing
 

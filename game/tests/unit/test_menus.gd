@@ -64,6 +64,47 @@ func test_tag_arrows_change_the_pick_and_the_middle_toggles_the_player() -> void
 	assert_string_contains(row.text, "P1: Thunder Mack")
 
 
+func test_versus_board_follows_keyboard_and_pad_with_created_and_duplicate_picks() -> void:
+	var custom := CawStore.blank()
+	custom.id = "caw_lineup"
+	custom.name = "W".repeat(CawStore.NAME_MAX)
+	custom.tagline = "W".repeat(CawStore.TAGLINE_MAX)
+	assert_true(CawStore.put(custom))
+	menu._show_setup()
+	menu._change(0, -1)
+	var index := Roster.find(custom.id)
+	menu._picks = [0, index, index, 2]
+	menu._refresh()
+	var row: Button = menu._rows[2]
+	row.grab_focus()
+	await wait_process_frames(2)
+	var board: MatchBoard = menu._board
+	assert_eq(board.names[1], custom.name)
+	assert_true(menu._pick_info.text.contains("Finisher"))
+	assert_lte(row.size.x, 680.0)
+	# Team B's lead enters before A's partner and wears the original colours.
+	var look: WrestlerLook = Roster.get_entry(index).look
+	assert_same(menu._stage._models[2].look, look)
+	assert_eq(menu._stage._models[1].look.trunks_color, Roster.alt_look(look).trunks_color)
+	var key := InputEventKey.new()
+	key.keycode = KEY_LEFT
+	key.pressed = true
+	row.get_viewport().push_input(key, true)
+	assert_ne(board.names[1], custom.name)
+	key.pressed = false
+	row.get_viewport().push_input(key, true)
+	for button in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_A]:
+		for down in [true, false]:
+			var pad := InputEventJoypadButton.new()
+			pad.button_index = button
+			pad.pressed = down
+			row.get_viewport().push_input(pad, true)
+			await wait_process_frames(1)
+	assert_eq(board.names[1], custom.name)
+	assert_eq(board.roles, ["P1", "P2", "CPU", "CPU"])
+	assert_true(CawStore.remove(custom.id))
+
+
 func test_copy_arrows_choose_a_wrestler_before_opening_the_editor() -> void:
 	menu._show_caw()
 	await wait_process_frames(2)
@@ -146,3 +187,18 @@ func test_changing_an_option_leaves_a_maximized_window_alone() -> void:
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, true), D.WINDOW_MODE_FULLSCREEN)
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, true), D.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, false), D.WINDOW_MODE_WINDOWED)
+
+
+func test_camera_options_are_independent_and_fit_the_panel() -> void:
+	menu._show_options()
+	await wait_process_frames(2)
+	for key in ["reduce_shake", "reduce_flashes"]:
+		var row: Button = menu._opt_rows[menu.OPTIONS.find(key)]
+		assert_true(Settings._keys().has(key))
+		row.pressed.emit()
+		assert_true(Settings.get(key))
+		assert_string_contains(row.text, "On")
+		row.pressed.emit()
+		assert_false(Settings.get(key))
+	var box := menu._credits_button.get_parent() as VBoxContainer
+	assert_lte(box.get_global_rect().end.y, 1040.0)

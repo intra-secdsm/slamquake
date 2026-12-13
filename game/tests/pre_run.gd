@@ -6,6 +6,9 @@ const SAVES := {"wrestle/caw_save_path": "caw", "wrestle/unlocks_path": "unlocks
 
 
 func run() -> void:
+	# Exercise the standard effects regardless of the player’s saved preferences.
+	Settings.reduce_shake = false
+	Settings.reduce_flashes = false
 	for key in SAVES:
 		var p := "user://test_%s_%d.json" % [SAVES[key], OS.get_process_id()]
 		ProjectSettings.set_setting(key, p)

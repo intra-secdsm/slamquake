@@ -1135,6 +1135,7 @@ func _begin_paired(other: Wrestler, mv: Dictionary, anchor: Transform3D, role: S
 	if held_item:
 		drop_item()
 	partner = other
+	model.pair_pose.begin(mv["id"], role, model_scale(), other.model_scale(), anchor.affine_inverse() * global_transform)
 	_pair = mv
 	_anchor = anchor
 	global_transform = anchor
@@ -1145,7 +1146,8 @@ func _begin_paired(other: Wrestler, mv: Dictionary, anchor: Transform3D, role: S
 	state_time = 0.0
 	invulnerable = false
 	_role = role
-	_play(mv["anim_" + role], 0.06, true)
+	# Blending the old down pose into a new anchor makes the pinned body spin.
+	_play(mv["anim_" + role], 0.0 if role == "d" and mv["id"] == "cover" else 0.06, true)
 
 
 func _st_paired(_delta: float) -> void:
@@ -1223,6 +1225,8 @@ func _take_move_damage(attacker: Wrestler, mv: Dictionary) -> void:
 	if dmg >= 9.0:
 		freeze(0.06)
 		attacker.freeze(0.06)
+		if attacker._helper:
+			attacker._helper.freeze(0.06)
 	var land := attacker._anchor * Grapples.root_xform(mv["root_end_d"], model_scale())
 	if Ring.is_outside(land.origin):
 		landed_outside.emit(self, land.origin - land.basis.z * 0.35 * model_scale())
@@ -2146,6 +2150,7 @@ func _try_double_team(target: Wrestler) -> bool:
 	a._impact_done = false
 	a._released = false
 	a._helper = self
+	target.model.pair_pose.contact.ratio = (a.model_scale() + model_scale()) * 0.5 / target.model_scale()
 	move_performed.emit(a, "double_suplex")
 	double_team.emit(a, self, target)
 	return true

@@ -186,6 +186,9 @@ func test_double_team_suplex() -> void:
 	assert_signal_emitted(a2, "double_team")
 	assert_eq(a2.state, S.PAIRED)
 	assert_eq(a1.state, S.PAIRED)
+	assert_true(await _wait_until(func() -> bool: return a1._impact_done, 130), "impact")
+	assert_gt(a2._freeze, 0.0, "helper holds the landing with the lead")
+	assert_eq(a2.model.anim_player.speed_scale, 0.0)
 	assert_true(await _wait_until(func() -> bool: return b1.state == S.DOWN, 200), "suplexed")
 	assert_lt(b1.health, hp - 10.0)
 	assert_true(a2.state in [S.GETUP, S.IDLE], "helper finished too")
@@ -395,3 +398,23 @@ func test_ringside_double_team_stands_clear_of_the_apron_on_both_sides() -> void
 			"+x" if side > 0.0 else "-x"))
 		assert_true(await _wait_until(func() -> bool: return b1.state == S.DOWN, 300), "suplex lands")
 		await wait_physics_frames(30)
+
+
+func test_scoreboard_swaps_rows_on_tag_and_fits_long_names() -> void:
+	for w in m.wrestlers:
+		w.display_name = "W".repeat(CawStore.NAME_MAX)
+	var meters := MatchMeters.new()
+	add_child_autofree(meters)
+	meters.setup(m.wrestlers)
+	for f in meters.fighters.values():
+		assert_lte(meters._font.get_string_size(f.title, HORIZONTAL_ALIGNMENT_LEFT, -1, f.title_size).x, 352.0)
+		assert_lte(meters._font.get_string_size(f.title, HORIZONTAL_ALIGNMENT_LEFT, -1, f.reserve_size).x, 312.0)
+		assert_eq(f.right, f.wrestler.team == 1)
+	assert_eq(meters.fighters[a1].status, "LEGAL")
+	assert_eq(meters.fighters[a2].status, "APRON")
+	_put(a1, a1.entry_spot(), Vector3.BACK)
+	assert_true(a1._try_tag())
+	await wait_process_frames(2)
+	assert_true(meters.fighters[a1].reserve)
+	assert_eq(meters.fighters[a2].status, "LEGAL")
+	assert_false(meters.fighters[a2].reserve)
