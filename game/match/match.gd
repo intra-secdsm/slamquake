@@ -235,6 +235,7 @@ func _on_pin_started(attacker: Wrestler, defender: Wrestler) -> void:
 	if winner:
 		return
 	_pin = {"attacker": attacker, "defender": defender}
+	hud.show_kickout(defender, 0.0)
 	replay.mark("pin")
 	referee.start_count(defender)
 	excite(0.08)
@@ -245,7 +246,7 @@ func _on_count(n: int) -> void:
 		return
 	_last_pin_attacker = _pin["attacker"]
 	_last_pin_defender = _pin["defender"]
-	hud.banner(str(n) if n < 3 else "THREE!", 0.8 if n < 3 else 2.0)
+	hud.meters.slap(n)
 	if n == 2:
 		AudioDirector.play_crowd("crowd_gasp", -9.0)
 	elif n >= 3:
@@ -319,7 +320,9 @@ func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
 	finish_reason = reason if reason != "" else "PINFALL"
 	_finished = true
 	_pin = {}
-	hud.show_kickout(null, 0.0)
+	# Leave the third count on screen through the bell.
+	if reason != "":
+		hud.show_kickout(null, 0.0)
 	hud.show_count(0)
 	for w in wrestlers:
 		if win and w.team == win.team:
@@ -333,6 +336,7 @@ func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
 		hud.banner(reason + "!", 1.2)
 	AudioDirector.play_crowd("crowd_boo" if reason == "DISQUALIFIED" or win == null else "crowd_pop", -5.0)
 	await get_tree().create_timer(1.2).timeout
+	hud.show_kickout(null, 0.0)
 	if reason == "" and Settings.replays:
 		await _play_replay()
 	var title := _title_result(win)
@@ -408,19 +412,8 @@ func _update_tag_view() -> void:
 	for w in wrestlers:
 		if w.state != Wrestler.State.APRON:
 			active.append(w)
-		hud.set_status(w, _tag_status(w))
 	camera.targets.assign(active)
 	referee.wrestlers = active
-
-
-func _tag_status(w: Wrestler) -> String:
-	if winner or w.legal:
-		return ""
-	if w.on_apron():
-		return "on the apron"
-	if w.forced_return:
-		return "REF: BACK TO YOUR CORNER!"
-	return "ILLEGAL  %d" % ceili(Wrestler.ILLEGAL_TIME - w.illegal_time)
 
 
 func _on_tagged(_out: Wrestler, into: Wrestler, hot: bool) -> void:
