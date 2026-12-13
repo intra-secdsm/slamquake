@@ -19,6 +19,7 @@ var referee: Referee
 var wrestlers: Array[Wrestler] = []
 var tag_mode := false
 var intro := false                 ## entrances are playing; the match hasn't started
+var closing_shot: ClosingShot
 var replay: Replay
 var winner: Wrestler               ## set when the match ends (a wrestler even on a draw)
 var finish_reason := ""
@@ -338,11 +339,15 @@ func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
 	var title := _title_result(win)
 	if win:
 		var entry := Roster.get_entry(int(win.get_meta("roster", 0)))
-		AudioDirector.play_music(AudioDirector.victory_track(entry["theme"], title != ""), 0.2, false)
+		AudioDirector.play_music(AudioDirector.victory_track(entry["theme"], title != ""), 0.2, false, 0.0, true)
 		var c: Color = entry.get("color", Color("ffd400"))
-		arena.titantron.show_text(team_name(win), title if title != "" else "WINNER", c, c.lerp(Color.WHITE, 0.4),
-			entry.get("motif", "grid"))
-	hud.banner(title if title != "" else "WINNER: %s" % team_name(win) if win else "NO CONTEST", 3.5)
+		closing_shot = ClosingShot.new()
+		add_child(closing_shot)
+		closing_shot.present(self, win, title, c, entry.get("motif", "grid"))
+	else:
+		hud.show_bars(false)
+		arena.titantron.show_text("DRAW", finish_reason)
+		hud.banner("DRAW", 3.0)
 	match_ended.emit(win)
 	await get_tree().create_timer(3.0).timeout
 	if is_inside_tree():

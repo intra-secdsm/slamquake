@@ -82,6 +82,10 @@ func set_aura(amount: float) -> void:
 	_body_mat.set_shader_parameter("aura", amount)
 
 
+func belt_kind() -> int:
+	return _belt
+
+
 ## Wear a championship belt: 0 none, 1 world title (gold), 2 tag titles (silver).
 func set_belt(kind: int) -> void:
 	_belt = kind
