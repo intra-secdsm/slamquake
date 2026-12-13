@@ -94,6 +94,15 @@ dive (crossbody onto a standing opponent, elbow drop/splash onto a downed one); 
 to knock them off. Grapple next to the chair to pick it up, punch to swing, grapple to drop it.
 Land someone on the ringside table to smash it.
 
+**Reading the [match HUD](docs/img/tag-hud.png)**
+
+Each health segment represents 10 HP. The white trail shows recent damage. When you bank a
+SPECIAL, the momentum bar turns gold and counts down the seconds left. In tag matches the legal
+wrestler always appears above their partner. Your colour and player number stay with you after a tag.
+
+During a [pin](docs/img/kick-out.png), watch the count at the bottom of the screen. If your name
+appears there, mash any button to fill the bar before the third slap.
+
 **Momentum and finishers:** landing offence, kicking out, parries, reversals and taunts fill the
 momentum meter under your health bar (you also gain a little from taking punishment). A full meter
 banks a **SPECIAL** for 20 seconds: you glow gold and hit a little harder. Press taunt in a tie-up, or
