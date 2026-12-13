@@ -84,6 +84,7 @@ func _ready() -> void:
 		w.rotation.y = atan2(-spot.x, -spot.z)
 		w.struck.connect(_on_struck)
 		w.landed_on_canvas.connect(_on_landed)
+		w.hit_corner.connect(_on_corner_hit)
 		w.pin_started.connect(_on_pin_started)
 		w.kicked_out.connect(_on_kicked_out)
 		w.landed_outside.connect(_on_landed_outside)
@@ -355,9 +356,11 @@ func _on_struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked:
 		_finish(victim, attacker, "DISQUALIFIED")
 	var heavy := float(move.get("damage", 0)) >= 8.0
 	excite(float(move.get("damage", 0)) * 0.006)
+	if move.get("end_d", "") == "down":
+		return   # a throw has one impact at its landing marker
 	# Sample the struck bone before the recoil starts. Both bones run up local Y.
 	# Ground hits and paired moves have no strike region, and can share a root.
-	var head: bool = move.get("region", "") == "head"
+	var head: bool = move.get("region", "") == "head" or move.get("id", "") == "headbutt"
 	var sk := victim.model.skeleton
 	var bone := sk.find_bone("head" if head else "chest")
 	var at := victim.body_center()
@@ -365,7 +368,7 @@ func _on_struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked:
 	if bone >= 0:
 		var pose := sk.get_bone_global_pose(bone)
 		at = sk.to_global(pose * (Vector3.UP * (0.12 if head else 0.09)))
-		if move.has("region"):
+		if move.has("region") or move.get("end_d", "") == "stun":
 			blow = attacker.flat_dir_to(victim)
 			at -= blow * (0.10 if head else 0.14) * victim.model_scale()
 		else:
@@ -439,11 +442,31 @@ func _on_double_team(_a: Wrestler, _b: Wrestler, _victim: Wrestler) -> void:
 	AudioDirector.play_crowd("crowd_ooh", -5.0)
 
 
-func _on_landed(w: Wrestler) -> void:
+func _on_corner_hit(w: Wrestler) -> void:
+	var outward := -w.facing()
+	var at := w.global_position + Vector3.UP * 1.08
+	ring.ropes.push(at, outward * 4.5, 1.05)
+	HitFx.spawn(self, at, true, outward)
 	AudioDirector.duck_crowd()
 	camera.shake(0.8)
-	if w.is_inside_tree():
-		HitFx.dust(self, Vector3(w.body_center().x, w.global_position.y + 0.02, w.body_center().z))
+
+
+func _on_landed(w: Wrestler, at: Vector3, strength: float, finisher: bool) -> void:
+	AudioDirector.duck_crowd()
+	if is_equal_approx(at.y, Ring.canvas_height()):
+		ring.ropes.canvas_impact(at, strength)
+	var accent := Color("00e5ff")
+	if finisher and w.partner:
+		var entry := Roster.get_entry(int(w.partner.get_meta("roster", 0)))
+		accent = entry.get("color", accent)
+	HitFx.dust(self, at, strength, finisher, accent)
+	camera.shake(0.8 * strength)
+	if finisher:
+		# Only confirmed impacts get the flash and pop, even after a late reversal.
+		hud.flash()
+		camera.shake(2.0)
+		AudioDirector.play_crowd("crowd_pop", -2.0)
+		excite(0.6, 1.0)
 
 
 func _on_move_performed(w: Wrestler, id: String) -> void:
@@ -489,12 +512,6 @@ func _finisher_cinematic(w: Wrestler, id: String) -> void:
 	Engine.time_scale = 0.3
 	await get_tree().create_timer(0.38, false, true, true).timeout
 	Engine.time_scale = 1.0
-	if not is_inside_tree():
-		return
-	hud.flash()
-	camera.shake(2.0)
-	AudioDirector.play_crowd("crowd_pop", -2.0)
-	excite(0.6, 1.0)
 
 
 ## The finish again, on tape: the last finisher if it was recent, else the run-up to the pin.

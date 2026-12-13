@@ -170,7 +170,7 @@ func test_guard_flinches_without_dropping_the_block() -> void:
 
 func test_falls_land_once_and_leave_the_same_recovery_window() -> void:
 	var landings := []
-	b.landed_on_canvas.connect(func(w: Wrestler) -> void: landings.append(w.state_time))
+	b.landed_on_canvas.connect(func(w: Wrestler, _at, _strength, _finisher) -> void: landings.append(w.state_time))
 	for move in ["dropkick", "shoulder_tackle", "clothesline"]:
 		b._enter(Wrestler.State.IDLE)
 		b.global_position.x = 0.5

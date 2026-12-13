@@ -10,7 +10,9 @@ signal health_changed(w: Wrestler)
 signal damaged(victim: Wrestler, attacker: Wrestler, move_id: String, amount: float)
 signal struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked: bool)
 signal knocked_down(w: Wrestler)
-signal landed_on_canvas(w: Wrestler)
+## The animated landing may be several metres from the root shared during a throw.
+signal landed_on_canvas(w: Wrestler, at: Vector3, strength: float, finisher: bool)
+signal hit_corner(w: Wrestler)
 signal pin_started(attacker: Wrestler, defender: Wrestler)
 signal kicked_out(defender: Wrestler)
 signal move_performed(attacker: Wrestler, id: String)
@@ -881,7 +883,7 @@ func _st_knockdown(_delta: float) -> void:
 	var impact := _event(_anim, "impact", 0.5)
 	if state_time >= impact and state_time - get_physics_process_delta_time() < impact:
 		AudioDirector.play("body_fall", global_position + Vector3.UP * 0.3)
-		landed_on_canvas.emit(self)
+		_land(global_transform)
 	if state_time >= _anim_length(_anim):
 		_go_down()
 
@@ -1221,7 +1223,16 @@ func _take_move_damage(attacker: Wrestler, mv: Dictionary) -> void:
 	if mv.has("sfx"):
 		AudioDirector.play(mv["sfx"], land.origin + Vector3.UP * 0.25 if mv["end_d"] == "down" else body_center())
 	struck.emit(attacker, self, mv, false)
-	landed_on_canvas.emit(self)
+	if mv["end_d"] == "down":
+		_land(land, clampf(float(mv["damage"]) / 11.0, 0.8, 2.0), mv.get("finisher", false))
+
+
+## Down poses put the chest behind the root. Use the landing plane, including
+## on a toss to the floor where the root hasn't left the ring yet.
+func _land(land: Transform3D, strength := 1.0, finisher := false) -> void:
+	var point := land.origin - land.basis.z * 0.35 * model_scale()
+	point.y = 0.0 if Ring.is_outside(land.origin) else Ring.canvas_height()
+	landed_on_canvas.emit(self, point, strength, finisher)
 
 
 func _finish_pair() -> void:
@@ -1318,7 +1329,7 @@ func _st_whipped(_delta: float) -> void:
 			_corner_hits = 0
 			_enter(State.CORNER_HIT)
 			AudioDirector.play("hit_heavy", global_position + Vector3.UP * 1.2, -3.0)
-			landed_on_canvas.emit(self)
+			hit_corner.emit(self)
 		else:
 			_run_dir = to.normalized()
 		return
@@ -1705,7 +1716,7 @@ func _st_root_anim(_delta: float) -> void:
 		_root_impact_done = true
 		_damage(6.0, null, _root_anim)
 		AudioDirector.play("body_fall", land.origin + Vector3.UP * 0.3)
-		landed_on_canvas.emit(self)
+		_land(land)
 		if Ring.is_outside(land.origin):
 			landed_outside.emit(self, land.origin - land.basis.z * 0.35)
 	if state_time < float(info["length"]) - 0.01:
@@ -1852,7 +1863,7 @@ func _st_dive(_delta: float) -> void:
 	if not hit:
 		_damage(7.0, null, "missed_" + _dive_kind)
 		AudioDirector.play("body_fall", global_position)
-	landed_on_canvas.emit(self)
+	landed_on_canvas.emit(self, Vector3(position.x, Ring.canvas_height(), position.z), 1.25, false)
 	_set_solid(true)
 	_enter(State.DIVE_LAND, 0.05)
 

@@ -183,7 +183,7 @@ func hide_name_card(immediate := false) -> void:
 
 
 func flash() -> void:
-	_flash.color.a = 0.85
+	_flash.color.a = 0.22    # leave the actual contact visible through the flash
 
 
 func _unhandled_input(event: InputEvent) -> void:
