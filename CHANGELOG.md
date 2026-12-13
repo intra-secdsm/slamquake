@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.05 (2026-12-13)
+
+Bigger entrances, harder-hitting impacts and a new instant replay, plus fixes for a stalled no-DQ
+match and a repeated get-up. Controls are unchanged, and 1.04 career and Create-a-Wrestler saves
+carry over as they are.
+
+### Entrances
+- **Walkouts follow the beat of each wrestler's theme.** The theme starts from its opening beat;
+  the lights, pyro and nameplate hit on the second beat, and the walk starts on the beat after the
+  last burst.
+- **The camera sweeps across the stage, then tracks the walk down the ramp.** In tag matches it
+  keeps both partners in frame.
+- **A new nameplate slides in,** coloured to match the wrestler and sized to fit a team name.
+- **Champions are introduced last,** with a gold crown on the nameplate, their title on the
+  Titantron and an extra beat on stage. A wrestler who holds both the world and tag titles wears
+  the tag belt in tag matches.
+- **Each of the ten wrestlers has a Titantron screen of their own.** Roxy Ravage's hurricane and
+  Mister Midnight's clock are new, and Create-a-Wrestler offers both.
+- Flame jets line the stage on either side of the aisle and burn as tapered flames.
+- Skipping an entrance clears the lights, pyro and nameplate at once.
+
+### Impacts
+- **Strikes throw sparks and sweat in the direction of the blow.** Blocked hits stay clean.
+- **Throws raise dust where the wrestler lands,** including throws to the floor. A big landing
+  sends a ripple through the ropes, and a wrestler whipped into the corner shakes the ropes on both
+  sides of the turnbuckle.
+- **Finishers land with a shockwave** in the attacker's colour. The flash, the crowd's roar and the
+  camera shake now come on contact, so a reversed finisher gets none of them. The flash is lighter,
+  so the landing stays visible.
+
+### Instant replay
+- **The replay shows the winning finisher,** slowing to 0.28× at the landing. Without a finisher
+  on the pinned wrestler, it shows the cover and slows to 0.5× at the referee's third slap.
+- **A replay camera follows the wrestlers through the lift and landing,** then switches to a
+  higher angle for the cover.
+- **The replay plays back the hits, sounds, rope motion, chairs and tables** in time with the
+  picture. A caption shows the move name and playback speed.
+- Press **Enter** or **A** to skip the replay. Skipping leaves the live crowd and music playing.
+
+### Fixes
+- **The navel no longer shows through a championship belt.**
+- **A no-DQ match can no longer stall with both wrestlers brawling on the floor.** CPU wrestlers
+  now head back to the ring after 10 to 16 seconds outside.
+- **The leg drop and the powerslam no longer play a second get-up** for the attacker after they
+  stand up.
+
+### For developers
+- The asset tests check that every move ends in the pose its next state starts from.
+- Rope motion updates the existing mesh in place instead of rebuilding it.
+- 21 new tests cover the changes above.
+
 ## 1.04 (2026-12-12)
 
 A new look for the whole roster, livelier movement and new sounds for the arena. Controls are
