@@ -328,3 +328,16 @@ func _set_absolute_root_height(height: float) -> void:
 			var p: Vector3 = a.track_get_key_value(t, k)
 			p.y = rest + (heights[k] - rest) / height
 			a.track_set_key_value(t, k, p)
+
+
+## Cache by half-metre/second push in the model's private animation library.
+## Keeping old variants lets a single replay show several different falls.
+func ragdoll_clip(clip: String, push: float) -> String:
+	var bucket := clampi(roundi(push * 2.0), 0, 10)
+	var height := clampf(look.height, 0.88, 1.12)
+	var variant := "ragdoll_%s_%d_%d" % [clip, bucket, roundi(height * 1000)]
+	if not anim_player.has_animation(variant):
+		var source := anim_player.get_animation(clip)
+		var fall := RagdollFall.bake(skeleton, source, bucket * 0.5, height)
+		anim_player.get_animation_library(&"").add_animation(variant, fall)
+	return variant

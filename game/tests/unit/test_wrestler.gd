@@ -117,7 +117,8 @@ func _wait_until(cond: Callable, max_frames: int) -> bool:
 	return cond.call()
 
 
-func test_a_stomp_during_the_fall_does_not_cut_the_time_down_short() -> void:
+func test_a_stomp_during_the_fall_does_not_cut_the_time_down_short(ragdoll = use_parameters([false, true])) -> void:
+	b.ragdoll_falls = ragdoll
 	# the down clock still holds what was left of the last time down (nothing, here); a ground
 	# hit that lands before the fall has finished must start it, not just add to the leftovers
 	b.infinite_health = false
@@ -168,17 +169,24 @@ func test_guard_flinches_without_dropping_the_block() -> void:
 	assert_eq(b.health, Wrestler.MAX_HEALTH)
 
 
-func test_falls_land_once_and_leave_the_same_recovery_window() -> void:
+func test_falls_land_once_and_leave_the_same_recovery_window(ragdoll = use_parameters([false, true])) -> void:
+	b.ragdoll_falls = ragdoll
 	var landings := []
 	b.landed_on_canvas.connect(func(w: Wrestler, _at, _strength, _finisher) -> void: landings.append(w.state_time))
 	for move in ["dropkick", "shoulder_tackle", "clothesline"]:
 		b._enter(Wrestler.State.IDLE)
 		b.global_position.x = 0.5
 		b.receive_strike(a, Strikes.get_move(move))
-		assert_eq(b.model.anim_player.current_animation, {
+		var expected: String = {
 			"dropkick": "fall_dropkick", "shoulder_tackle": "fall_tackle", "clothesline": "knockdown"
-		}[move])
+		}[move]
+		assert_eq(b._anim, expected)
+		if ragdoll:
+			assert_true(b.model.anim_player.current_animation.begins_with("ragdoll_" + expected))
+		else:
+			assert_eq(b.model.anim_player.current_animation, expected)
 		assert_true(await _wait_until(func() -> bool: return b.state == Wrestler.State.DOWN, 62))
+		assert_eq(b.model.anim_player.current_animation, "down")
 	assert_eq(landings.size(), 3)
 	for time in landings:
 		assert_almost_eq(time, 0.5, 0.02)

@@ -94,6 +94,7 @@ var _to_director := false        # rolling in during an entrance: the director t
 var _won := false                # how the match ended for us (once match_over)
 var ring: Ring
 var model: WrestlerModel
+var ragdoll_falls := DevTools.has_arg("ragdoll-falls")
 var state: State = State.IDLE
 var state_time := 0.0
 var health := MAX_HEALTH
@@ -1552,6 +1553,9 @@ func _play(anim_name: String, blend: float, restart: bool = false) -> void:
 	_anim = anim_name
 	# Switching to a reaction clip must not cancel the victim's hitstop.
 	model.anim_player.speed_scale = 0.0 if _freeze > 0.0 else 1.0
+	# Keep the gameplay event lookup on the original clip.
+	if ragdoll_falls and state == State.KNOCKDOWN and anim_name in RagdollFall.CLIPS:
+		anim_name = model.ragdoll_clip(anim_name, _push.length())
 	if restart and model.anim_player.current_animation == anim_name:
 		model.anim_player.seek(0.0, true)
 	model.play(anim_name, blend)
