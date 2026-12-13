@@ -33,6 +33,7 @@ var body: MeshInstance3D
 var _hair: Dictionary = {}   # style -> MeshInstance3D
 var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
 var _body_mat := ShaderMaterial.new()
+var _belt := 0                 # championship belt worn (see set_belt)
 var _hair_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
 var _head_mount: BoneAttachment3D
@@ -83,7 +84,15 @@ func set_aura(amount: float) -> void:
 
 ## Wear a championship belt: 0 none, 1 world title (gold), 2 tag titles (silver).
 func set_belt(kind: int) -> void:
+	_belt = kind
 	_body_mat.set_shader_parameter("belt", kind)
+	_fill_navel()
+
+
+## The title plate is painted over the navel: fill the navel in so it doesn't show through
+## the plate. A gut has already filled it, to the extent of the gut.
+func _fill_navel() -> void:
+	_set_blend("belted", (1.0 - clampf(look.gut, 0.0, 1.0)) if _belt > 0 and look else 0.0)
 
 
 func apply_look() -> void:
@@ -94,6 +103,7 @@ func apply_look() -> void:
 	_set_blend("slim", maxf(-l.mass, 0.0))
 	_set_blend("muscle", l.muscle)
 	_set_blend("gut", l.gut)
+	_fill_navel()
 	_set_blend("kneepads", 1.0 if l.kneepads else 0.0)
 	_set_blend("fem", l.feminine)
 	_set_blend("barefoot", 0.0 if l.boots else 1.0)
