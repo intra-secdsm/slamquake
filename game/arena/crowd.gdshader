@@ -10,7 +10,7 @@ void vertex() {
 	part = UV.x;
 	local = VERTEX;
 	float tilt;
-	cheer(VERTEX, custom.a, UV.y, false, tilt);
+	cheer(VERTEX, custom.a, UV.y, false, MODEL_MATRIX[3].y, tilt);
 	NORMAL.yz = mat2(vec2(cos(tilt), -sin(tilt)), vec2(sin(tilt), cos(tilt))) * NORMAL.yz;
 }
 
@@ -44,6 +44,8 @@ void fragment() {
 		} else if (local.z > 0.098) {
 			float eyes = step(abs(x - 0.042), 0.015) * step(abs(y - 1.535), 0.012);
 			float mouth = step(x, 0.031) * step(abs(y - 1.464 - 0.34 * x), 0.009);
+			float gasp_mouth = 1.0 - smoothstep(0.015, 0.025, length(vec2(x, y - 1.47)));
+			mouth = mix(mouth, gasp_mouth, max(reaction.x, reaction.y));
 			col *= 1.0 - 0.91 * max(eyes, mouth);
 		}
 	}
