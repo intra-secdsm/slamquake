@@ -98,6 +98,12 @@ Land someone on the ringside table to smash it.
 Grapple as you reach the ropes. Facing a downed opponent on the floor, press Punch for an elbow
 drop or Kick for a splash. Either button launches a crossbody against a standing opponent.
 Press Block or Grapple to step back inside, or wait 2.5 seconds. A missed dive hurts the attacker.
+
+**[Apron counters](docs/img/apron-combat.webm)** — From inside the ring, strike a braced opponent
+to knock them to the floor or tap Grapple at close range to suplex them back inside. From the
+apron, hold toward the ring and tap Grapple to pull a nearby opponent over the ropes. You stay
+on the apron for a follow-up dive. If nobody is in reach, you step back inside.
+
 In tag matches, only the legal wrestler can set up a dive. Grapple at your corner still tags.
 
 **Reading the [match HUD](docs/img/tag-hud.png)**

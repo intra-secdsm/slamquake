@@ -102,3 +102,21 @@ func test_pin_approach_preserves_the_old_stance_then_settles_on_the_anchor() -> 
 	_seek(m, "cover_a", 0.45)
 	await wait_process_frames(2)
 	assert_almost_eq(poses[0]["root"], Vector3.ZERO, Vector3.ONE * 0.001)
+
+
+func test_apron_jab_reaches_the_lowered_head() -> void:
+	for h in [0.88, 1.0, 1.12]:
+		var a := rigs[0]
+		var b := rigs[1]
+		a.look.height = h
+		b.look.height = 2.0 - h
+		a.apply_look()
+		b.apply_look()
+		b.position.z = 0.7 * b.look.height
+		_seek(b, "apron_brace", 0.24)
+		await wait_process_frames(2)
+		var aim := Transform3D(Basis.IDENTITY, poses[1].head)
+		a.pair_pose.begin("apron_jab", "a", h, b.look.height, aim)
+		_seek(a, "jab", 0.1)
+		await wait_process_frames(2)
+		assert_lt(poses[0]["hand.L"].distance_to(poses[1].head), 0.34, "jab at %.2f" % h)

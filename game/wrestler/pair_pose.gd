@@ -41,6 +41,17 @@ func _fit(sk: Skeleton3D, clip: String, t: float) -> void:
 	var delta := contact.ratio - 1.0
 	var offset := Vector3.ZERO
 	match clip:
+		"jab":
+			if contact.move == "apron_jab":
+				var weight := _hold(t, 0.0, 0.09, 0.15, 0.32)
+				_turn(sk, "spine", Vector3.RIGHT, clampf(0.27 + delta * 0.8, 0.12, 0.5) * weight)
+				_reach(sk, "L", contact.entry.origin, weight)
+		"apron_pull_a":
+			# Follow the waist over the rope, then let the roll carry it away.
+			var lift := smoothstep(0.22, 0.41, t)
+			var waist := Vector3(0, 1.18 + lift * 1.1, 0.05 + smoothstep(0.2, 0.58, t)) * contact.ratio
+			for side in ["L", "R"]:
+				_reach(sk, side, waist, _hold(t, 0.09, 0.24, 0.43, 0.61))
 		"thunder_bomb_d":
 			offset = Vector3(0, 1.49, 0.06) * delta * _hold(t, 0.3, 0.82, 1.15, 1.5)
 		"quetzal_rana_a":

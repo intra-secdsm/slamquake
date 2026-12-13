@@ -106,7 +106,10 @@ func update(w: Wrestler, delta: float) -> void:
 		Wrestler.State.LEDGE:
 			move = Vector3.ZERO
 			if w.state_time > profile["reaction"]:
-				if not w.apron_target():
+				if w.apron_grab_target():
+					move = -w.facing()
+					grapple = true
+				elif not w.apron_target():
 					grapple = true
 				elif _rng.randf() < 0.5:
 					punch = true
@@ -145,6 +148,16 @@ func update(w: Wrestler, delta: float) -> void:
 	var dir := to / maxf(dist, 0.001)
 
 	if w.teammate and _tag_team(w, target, delta):
+		return
+	if target.state == Wrestler.State.LEDGE and not w.outside and not w.held_item:
+		# Approach without holding into the ropes long enough to roll out.
+		move = dir if dist >= Wrestler.GRAB_RANGE else dir * 0.4
+		block_held = false
+		run_held = false
+		if target.can_reach_inside(w) and target.state_time >= profile["reaction"] and _think <= 0.0:
+			grapple = _rng.randf() < profile["grapple"]
+			punch = not grapple
+			_think = profile["reaction"]
 		return
 	if _unstick(w, delta):
 		return

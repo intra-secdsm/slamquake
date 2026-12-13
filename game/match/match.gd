@@ -670,7 +670,8 @@ func _refresh_move_list() -> void:
 		"Block: hold to guard · tap just before a hit = PARRY · tap as a move starts on you = REVERSE",
 		"Run: hold · Downed opponent: grapple = pick up · kick = stomp · block = PIN",
 		"Grapple at a corner = climb · at a chair = pick it up · into the ropes = roll out",
-		"Outward + grapple at ropes = apron · punch = elbow · kick = splash · block = return"]
+		"Outward + grapple at ropes = apron · punch = elbow · kick = splash · block = return",
+		"On apron, inward + grapple = pull over · From ring, strike = knock off · grapple = suplex"]
 	if tag_mode:
 		lines.append("Grapple at your corner = TAG · hit a pinner = SAVE")
 	lines.append("")

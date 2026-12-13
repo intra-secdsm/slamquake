@@ -429,3 +429,17 @@ func test_outward_grapple_at_tag_station_still_tags() -> void:
 	assert_eq(a1.state, S.APRON_EXIT)
 	assert_eq(a2.state, S.APRON_ENTER)
 	assert_eq(a1.apron_direction(Vector3.FORWARD), Vector3.ZERO)
+
+
+func test_reserve_partner_cannot_be_knocked_off_or_suplexed() -> void:
+	_put(a1, b2.entry_spot(), Vector3.FORWARD)
+	var hp := b2.health
+	a1.controller.press = "punch"
+	await wait_physics_frames(40)
+	assert_eq(b2.health, hp)
+	assert_eq(b2.state, S.APRON)
+	a1.controller.press = "grapple"
+	await wait_physics_frames(3)
+	assert_eq(b2.state, S.APRON)
+	assert_false(b2.can_reach_inside(a1))
+	assert_ne(a1.state, S.PAIRED)
