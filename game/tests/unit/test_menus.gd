@@ -3,9 +3,11 @@ extends GutTest
 
 var menu: Node
 var _music := 0.0
+var _falls := true
 
 
 func before_each() -> void:
+	_falls = Settings.ragdoll_falls
 	_music = Settings.music_volume
 	Settings.music_volume = 0.5
 	# Keep clicks local even if a career test switched the main scene to another menu.
@@ -18,6 +20,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Settings.ragdoll_falls = _falls
 	Settings.music_volume = _music      # never saved: the player's settings file isn't touched
 	Settings.apply()
 
@@ -202,3 +205,28 @@ func test_camera_options_are_independent_and_fit_the_panel() -> void:
 		assert_false(Settings.get(key))
 	var box := menu._credits_button.get_parent() as VBoxContainer
 	assert_lte(box.get_global_rect().end.y, 1040.0)
+
+
+func test_ragdoll_option_works_with_mouse_keyboard_and_pad() -> void:
+	menu._show_options()
+	await wait_process_frames(2)
+	assert_true(Settings._keys().has("ragdoll_falls"))
+	var row: Button = menu._opt_rows[menu.OPTIONS.find("ragdoll_falls")]
+	var quality := Settings.high_quality
+	var replays := Settings.replays
+	await _click(row, row.size.x - 10)
+	assert_eq(Settings.ragdoll_falls, not _falls)
+	assert_string_contains(row.text, "Ragdoll falls: " + ("Off" if _falls else "On"))
+	row.grab_focus()
+	var key := InputEventKey.new()
+	key.keycode = KEY_LEFT
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_RIGHT
+	for event in [key, pad]:
+		for down in [true, false]:
+			event.pressed = down
+			row.get_viewport().push_input(event, true)
+			await wait_process_frames(1)
+		assert_eq(Settings.ragdoll_falls, _falls if event == key else not _falls)
+	assert_eq(Settings.high_quality, quality)
+	assert_eq(Settings.replays, replays)

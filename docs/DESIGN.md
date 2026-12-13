@@ -147,6 +147,10 @@ Each milestone has its own feature branch, merges to `main`, and gets a tag (`v0
 M3 is the key gate: the core grapple and animation approach must feel good there before content scales up.
 
 ### Status notes
+
+- **After v1.05** [Partial ragdoll falls](RAGDOLL.md) are on by default and can be disabled in Options.
+  The game uses constrained limb motion on top of authored falls. Full-body simulation remains deferred.
+
 - **M4 (v0.4):** ragdoll and apron moves are deferred. Falls use authored animations. The apron is only a route in and out.
 - **v0.4.1 (playtest):** defenders always get a way back. Time down is capped at 4.5 s, whatever the attacker does. There is a 0.6 s wake-up grace. The corner releases after 3 hits or 2.4 s, and mashing gets you out sooner.
 - **M5 (v0.5):**

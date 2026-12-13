@@ -1,4 +1,4 @@
-# Partial ragdoll experiment
+# Ragdoll falls
 
 [Watch the slow-motion comparison](img/ragdoll.webm) of a standard knockdown,
 a dropkick and a shoulder tackle. The original is on the left. Watch the
@@ -8,14 +8,11 @@ wrists as the shoulders land and the timing of the legs as the boots settle.
 over the ropes and a paired toss through the folding table, filmed in slow
 motion with a close camera.
 
-Run from the repository root to try the prototype in a match.
-
-```sh
-godot --path game -- --ragdoll-falls
-```
-
-Omit the flag for the original animations. This switch lasts for one launch
-and writes nothing to settings or career saves.
+In the main menu, open **Options → Ragdoll falls**. The setting starts
+**On**, including for players with older settings files. Choose **Off**
+to use the original animations and table break. Leaving Options saves
+your preference to `user://settings.cfg`. It applies to the next match
+and its replays. Career saves and graphics quality are unaffected.
 
 ## Scope
 

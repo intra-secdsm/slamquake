@@ -296,10 +296,11 @@ func _build_title() -> Control:
 # ---------------------------------------------------------------- options
 
 const OPTIONS := ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "high_quality", "crt", "entrances", "replays",
-	"reduce_shake", "reduce_flashes"]
+	"ragdoll_falls", "reduce_shake", "reduce_flashes"]
 const OPTION_NAMES := {"music_volume": "Music", "sfx_volume": "Sound effects", "crowd_volume": "Crowd",
 	"fullscreen": "Fullscreen", "high_quality": "Graphics", "crt": "CRT filter (menus)", "entrances": "Entrances",
-	"replays": "Instant replays", "reduce_shake": "Reduce camera shake", "reduce_flashes": "Reduce flashes"}
+	"replays": "Instant replays", "ragdoll_falls": "Ragdoll falls",
+	"reduce_shake": "Reduce camera shake", "reduce_flashes": "Reduce flashes"}
 
 
 func _build_options() -> Control:

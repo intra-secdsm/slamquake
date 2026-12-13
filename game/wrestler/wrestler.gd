@@ -94,7 +94,7 @@ var _to_director := false        # rolling in during an entrance: the director t
 var _won := false                # how the match ended for us (once match_over)
 var ring: Ring
 var model: WrestlerModel
-var ragdoll_falls := DevTools.has_arg("ragdoll-falls"):
+var ragdoll_falls := Settings.ragdoll_falls:
 	set(enabled):
 		ragdoll_falls = enabled
 		if is_node_ready():

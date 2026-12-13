@@ -91,3 +91,16 @@ func test_short_wrestler_clears_the_apron_during_the_handoff_to_down() -> void:
 		var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
 		assert_gt(-head.z, Ring.canvas_half() + 0.2)
 		assert_eq(m.transform, before, "visual correction leaves the actor in place")
+
+
+func test_wrestlers_keep_the_setting_they_started_with() -> void:
+	var saved := Settings.ragdoll_falls
+	for enabled in [false, true]:
+		Settings.ragdoll_falls = enabled
+		var w := Wrestler.new()
+		add_child_autofree(w)
+		Settings.ragdoll_falls = not enabled
+		w._enter(S.KNOCKDOWN)
+		assert_eq(w.model.anim_player.current_animation.begins_with("ragdoll_"), enabled)
+		assert_eq(w.model._clearance != null, enabled)
+	Settings.ragdoll_falls = saved

@@ -162,8 +162,12 @@ as a match heats up, gasps at two and roars at a late kick-out, and the winner l
 reprise of their own theme (a fanfare on title nights). After a pinfall, the [instant replay](docs/img/replays.webm)
 slows down at the winning team's finisher or the referee's third slap. Press **Enter** or **A** to skip.
 
-**Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances and replays,
+**Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances, replays and ragdoll falls,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
+
+**Ragdoll falls** starts on. It adds [limb movement and rebound](docs/RAGDOLL.md) to knockdowns,
+falls over the ropes and table impacts. Turn it off in **Options** for the original animations.
+The next match and its replays use the same setting.
 
 The camera pulls back for [top-rope dives](docs/img/live-dive.png) and tag saves, then tilts down
 for [ringside action](docs/img/ringside-camera.png). In **Options**, turn on **Reduce camera shake**
