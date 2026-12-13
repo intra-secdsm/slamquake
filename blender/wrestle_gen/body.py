@@ -28,6 +28,8 @@ BLEND_SHAPES = {
     "kneepads": dict(kneepads=1.0),
     "fem": dict(fem=1.0),
     "barefoot": dict(barefoot=1.0),
+    # the navel filled in, for a championship belt plate to lie flat over (see build_body)
+    "belted": dict(navel=0.0),
 }
 # Face shapes: one blend shape per feature, built at +1 and driven from -1 to +1 in the game
 # (a negative weight runs the same change backwards). They only move the face, so the hair
@@ -42,6 +44,8 @@ FACE_SHAPES = {
     "face_lips": dict(lips=1.0),        # + full, - thin
 }
 BLEND_SHAPES.update(FACE_SHAPES)
+NAVEL_Z = 1.107         # height of the navel (body_shape); "belted" moves nothing further
+NAVEL_REACH = 0.03      # than this from it
 FACE_FLOOR = 1.6        # the face shapes change nothing below this height
 
 BODY_BOUNDS = ((-0.95, -0.42, -0.03), (0.95, 0.3, 2.0))
@@ -95,13 +99,14 @@ EYE = (0.032, -0.0785, 1.79)
 EYE_RADIUS = 0.0135
 
 
-def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.0,
+def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.0, navel=1.0,
                jaw=0.0, chin=0.0, nose=0.0, brow=0.0, cheeks=0.0, eyes=0.0, lips=0.0):
     """fem 0..1 morphs to a feminine build on the same skeleton: narrower shoulders and
     ribcage, slimmer neck and arms, a defined waist above wider hips, fuller thighs and
     glutes, a bust, smaller hands and feet, and a feminine face: a narrow jaw and small chin,
     a smooth brow, a small nose, fuller lips and cheeks, and larger eyes tilted up at the outer
-    corners. barefoot 0..1 swaps the wrestling boots for bare feet. jaw, chin, nose, brow,
+    corners. barefoot 0..1 swaps the wrestling boots for bare feet. navel 0 leaves the navel
+    out (a gut fills it in anyway). jaw, chin, nose, brow,
     cheeks, eyes and lips (-1..1) vary the face from one wrestler to the next (FACE_SHAPES)."""
     mt = 1 + (0.22 if mass > 0 else 0.15) * mass   # torso girth
     ml = 1 + (0.17 if mass > 0 else 0.14) * mass   # limb girth
@@ -189,8 +194,8 @@ def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.
         for a, b in zip(pts, pts[1:]):
             sub(round_cone, "spine" if b[2] <= 1.30 else "chest", 0.03, a=a, b=b,
                 r1=0.016 + 0.004 * cut, r2=0.016 + 0.004 * cut)
-    if gut < 0.5:
-        sub(sphere, "spine", 0.008, c=(0, front(0, 1.107) - 0.002, 1.107), r=0.0065)
+    if gut < 0.5 and navel > 0.5:
+        sub(sphere, "spine", 0.008, c=(0, front(0, NAVEL_Z) - 0.002, NAVEL_Z), r=0.0065)
 
     # ---------------------------------------------------------------- neck
     for s in (1.0, -1.0):
@@ -884,12 +889,17 @@ def build_body(armature, quick=False):
     # fold over each other the way they do when vertices travel along their own normals.
     ob.shape_key_add(name="Basis", from_mix=False)
     face = co[:, 2] > FACE_FLOOR
+    navel_area = (np.abs(co[:, 0]) < NAVEL_REACH) & (np.abs(co[:, 2] - NAVEL_Z) < NAVEL_REACH) & (co[:, 1] < -0.03)
     for key, overrides in BLEND_SHAPES.items():
         variant = body_shape(**{**BASE_PARAMS, **overrides})
         if key in FACE_SHAPES:
             # nothing below the jaw moves
             p = co.copy()
             p[face] = variant.project(co[face], iters=6)
+        elif key == "belted":
+            # only the navel moves: the rest of the body would pick up rounding noise
+            p = co.copy()
+            p[navel_area] = variant.project(co[navel_area], iters=8)
         else:
             p = variant.project(_prewarp(co, weights, overrides), iters=8)
         sk = ob.shape_key_add(name=key, from_mix=False)

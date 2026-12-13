@@ -50,6 +50,40 @@ func test_look_drives_blend_shapes_and_hair() -> void:
 		assert_eq(hair.visible, hair.name == &"hair_mohawk", String(hair.name))
 
 
+func test_title_belt_fills_the_navel_under_the_plate() -> void:
+	var belted := model.body.find_blend_shape_by_name("belted")
+	var look := WrestlerLook.new()
+	model.look = look
+	assert_eq(model.body.get_blend_shape_value(belted), 0.0, "no belt, the navel shows")
+	model.set_belt(1)
+	assert_eq(model.body.get_blend_shape_value(belted), 1.0, "the navel is filled under the plate")
+	look.gut = 0.75
+	model.look = look
+	assert_almost_eq(model.body.get_blend_shape_value(belted), 0.25, 0.001,
+		"a gut fills the navel already: the two together fill it once")
+	model.set_belt(0)
+	assert_eq(model.body.get_blend_shape_value(belted), 0.0, "taking the belt off shows the navel again")
+
+
+func test_belted_shape_only_moves_the_navel() -> void:
+	var mesh := model.body.mesh as ArrayMesh
+	var base: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[
+		model.body.find_blend_shape_by_name("belted")][Mesh.ARRAY_VERTEX]
+	var relative := mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+	var moved := 0
+	var deepest := 0.0
+	for i in base.size():
+		var d := (target[i] if relative else target[i] - base[i]).length()
+		if d > 0.0002:
+			moved += 1
+			deepest = maxf(deepest, d)
+			assert_lt(absf(base[i].x), 0.031, "moved vertex %d is off the navel (%s)" % [i, base[i]])
+	assert_gt(moved, 0, "the navel is filled in")
+	assert_lt(moved, 400, "only the navel moves")
+	assert_lt(deepest, 0.01, "the navel is a shallow dent")
+
+
 func test_look_drives_the_face_and_the_facial_hair_on_it() -> void:
 	var look := WrestlerLook.new()
 	look.facial_hair = "beard"
