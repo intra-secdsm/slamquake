@@ -1,0 +1,164 @@
+class_name PairPose
+extends SkeletonModifier3D
+## Fit the animated bodies in rig space only. The modifier runs after blending
+## and seeking, and Godot restores the authored pose after skinning.
+
+# Keep a new record per move so replay frames never depend on live partners.
+class Contact:
+	var ratio: float
+	var entry: Transform3D
+	var move: String
+	var role: String
+
+
+var contact: Contact
+var player: AnimationPlayer
+
+
+func begin(id: String, role: String, height: float, other_height: float, entry: Transform3D) -> void:
+	contact = Contact.new()
+	contact.move = id
+	contact.role = role
+	contact.ratio = other_height / height
+	contact.entry = entry
+	contact.entry.origin /= height
+
+
+func _process_modification() -> void:
+	if player.current_animation in ["getup", "getup_tired"]:
+		_plant(get_skeleton(), player.current_animation_position, 0.35, 0.64)
+	elif contact and player.current_animation != "":
+		_fit(get_skeleton(), player.current_animation, player.current_animation_position)
+
+
+## Fade only during the load and release. Planted wrestlers keep their own
+## scale, and the airborne partner follows the support point at that scale.
+static func _hold(t: float, start: float, up: float, release: float, end: float) -> float:
+	return smoothstep(start, up, t) * (1.0 - smoothstep(release, end, t))
+
+
+func _fit(sk: Skeleton3D, clip: String, t: float) -> void:
+	var delta := contact.ratio - 1.0
+	var offset := Vector3.ZERO
+	match clip:
+		"thunder_bomb_d":
+			offset = Vector3(0, 1.49, 0.06) * delta * _hold(t, 0.3, 0.82, 1.15, 1.5)
+		"quetzal_rana_a":
+			offset = Vector3(0, 1.42, 0.81) * delta * _hold(t, 0.2, 0.43, 0.83, 1.07)
+		"supernova_d":
+			offset = Vector3(0, 1.46, 0.13) * delta * _hold(t, 0.24, 0.55, 1.4, 1.58)
+		"system_crash_d":
+			# Pivot round the supporting shoulder as the carrier turns.
+			var chest := _point(sk, "chest")
+			offset = Vector3(chest.x, 1.47, chest.z) * delta * _hold(t, 0.2, 0.52, 0.97, 1.27)
+		"checkmate_a":
+			# Follow the near hip until the bridge releases the opponent.
+			var hip := Vector3(-0.08, 1.2, 0.44).lerp(Vector3(-0.34, 1.88, -0.15), smoothstep(0.7, 0.88, t))
+			_reach(sk, "L", hip, _hold(t, 0.62, 0.73, 0.84, 0.99))
+		"checkmate_d":
+			offset = Vector3(-0.1, 1.43, 0.05) * delta * _hold(t, 0.62, 0.78, 0.84, 1.16)
+		"wipeout_d":
+			# Adjust the stagger distance before the spear, while the target is stepping.
+			offset.z = 1.48 * delta * _hold(t, 0.14, 0.62, 0.98, 1.32)
+		"iron_drop_d":
+			var lift := _hold(t, 0.3, 0.84, 1.15, 1.4)
+			var neck := _point(sk, "neck")
+			# Rise directly from the standing grip. Blending two independent
+			# lifts would make a tall opponent bob back down before release.
+			var high := Vector3(-0.16, 1.97, 0.33) * contact.ratio
+			if t <= 1.15:
+				var grip := Vector3(0, 1.56, 0.71).lerp(high, lift)
+				offset = (grip - neck) * smoothstep(0.28, 0.36, t)
+			else:
+				offset = (high - Vector3(0, 2.38, 0.69)) * lift
+			# Draw the knees up so a tall opponent clears a short carrier's boots.
+			for side in ["L", "R"]:
+				_turn(sk, "thigh." + side, Vector3.RIGHT, 0.24 * lift)
+				_turn(sk, "shin." + side, Vector3.RIGHT, -1.28 * lift)
+		"iron_drop_a":
+			var grip := Vector3(0, 1.56, 0.61) * contact.ratio
+			grip = grip.lerp(Vector3(-0.16, 1.94, 0.26), smoothstep(0.3, 0.84, t))
+			_reach(sk, "R", grip, _hold(t, 0.08, 0.3, 1.15, 1.32))
+		"volt_shock_a":
+			# Sit back under the hooked jaw during the turn.
+			offset.z = -0.21 * _hold(t, 0.08, 0.39, 0.42, 0.85)
+		"volt_shock_d":
+			# Fold over the shoulder without moving either planted boot.
+			var bend := clampf(1.15 - contact.ratio * 0.91, 0.0, 0.5)
+			var hook := _hold(t, 0.2, 0.4, 0.41, 0.6)
+			_turn(sk, "spine", Vector3.RIGHT, -(0.73 + bend * 1.65) * hook)
+			_turn(sk, "spine", Vector3.UP, -0.56 * hook)
+		"suplex_d":
+			if contact.move == "double_suplex":
+				offset = Vector3(0, 1.55 * delta, -0.15) * _hold(t, 0.3, 0.7, 1.0, 1.35)
+		"suplex_a":
+			if contact.move == "double_suplex":
+				var lead := contact.role == "a"
+				_reach(sk, "R" if lead else "L", Vector3(-0.31 if lead else 0.31, 1.83, 0.18),
+					_hold(t, 0.3, 0.7, 1.0, 1.23))
+		"cover_a", "cover_hold", "cover_release":
+			_cover(sk, clip, t, delta)
+			if clip == "cover_release":
+				_plant(sk, t, 0.16, 0.29)
+		_:
+			return
+	if offset != Vector3.ZERO:
+		var root := sk.find_bone("root")
+		sk.set_bone_pose_position(root, sk.get_bone_pose_position(root) + offset)
+
+
+func _cover(sk: Skeleton3D, clip: String, t: float, delta: float) -> void:
+	var root := sk.find_bone("root")
+	var pose := sk.get_bone_global_pose(root)
+	var weight := 1.0
+	if clip == "cover_a":
+		# The gameplay anchor changes immediately. Carry the old stance into the dive.
+		pose = contact.entry.interpolate_with(pose, smoothstep(0.0, 0.36, t))
+		weight = smoothstep(0.12, 0.45, t)
+	elif clip == "cover_release":
+		weight = 1.0 - smoothstep(0.0, 0.28, t)
+
+	pose.origin.z += 0.5 * delta * weight
+	sk.set_bone_global_pose(root, pose)
+	var lean := (0.36 - delta * 0.64) * weight
+	_turn(sk, "spine", Vector3.RIGHT, lean)
+	for side in ["L", "R"]:
+		_turn(sk, "upper_arm." + side, Vector3.RIGHT, -lean)
+
+
+# Take up the fore-aft travel of the boots with the hips as the legs extend.
+# The tired get-up finishes staggered, so follow the midpoint of the pair.
+static func _plant(sk: Skeleton3D, t: float, start: float, planted: float) -> void:
+	if t < start - 0.05:
+		return
+	var left := _point(sk, "toe.L")
+	var right := _point(sk, "toe.R")
+	var center := (left.z + right.z) * 0.5
+	var stance := lerpf(0.17, 0.13, smoothstep(0.04, 0.22, absf(left.z - right.z)))
+	var root := sk.find_bone("root")
+	var pos := sk.get_bone_pose_position(root)
+	pos.z += (stance - center) * smoothstep(start, planted, t)
+	pos.y += maxf(0.0, 0.025 - minf(left.y, right.y)) * smoothstep(start - 0.05, start, t)
+	sk.set_bone_pose_position(root, pos)
+
+
+static func _point(sk: Skeleton3D, bone: String) -> Vector3:
+	return sk.get_bone_global_pose(sk.find_bone(bone)).origin
+
+
+static func _turn(sk: Skeleton3D, bone: String, axis: Vector3, angle: float) -> void:
+	var index := sk.find_bone(bone)
+	var pose := sk.get_bone_global_pose(index)
+	pose.basis = Basis(axis, angle) * pose.basis
+	sk.set_bone_global_pose(index, pose)
+
+
+static func _reach(sk: Skeleton3D, side: String, target: Vector3, weight: float) -> void:
+	var arm := "upper_arm." + side
+	var pivot := _point(sk, arm)
+	var hand := _point(sk, "hand." + side)
+	var rotation := Quaternion((hand - pivot).normalized(), (target - pivot).normalized())
+	var index := sk.find_bone(arm)
+	var pose := sk.get_bone_global_pose(index)
+	pose.basis = Basis(Quaternion.IDENTITY.slerp(rotation, weight)) * pose.basis
+	sk.set_bone_global_pose(index, pose)
