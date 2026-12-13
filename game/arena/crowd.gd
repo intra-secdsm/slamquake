@@ -5,6 +5,8 @@ extends Node3D
 ## `excitement` (0..1) and they go from milling about to bouncing with their arms up.
 ## Includes fan signs and camera flashes that pop more on big moments.
 
+enum Reaction { NONE, GASP, ROAR, TITLE }
+
 const FAN_SPACING := 0.56
 const SIGN_SHARE := 0.07
 const INSTANCE_STRIDE := 16
@@ -23,8 +25,14 @@ var fan_count := 0
 var _fans: MultiMeshInstance3D
 var _fan_mat := ShaderMaterial.new()
 var _sign_mat := ShaderMaterial.new()
+var _cameras: Node3D
 var _flashes: Array[GPUParticles3D] = []
 var _flash := 0.0
+var _reaction := Reaction.NONE
+var _elapsed := 0.0
+var _duration := 0.0
+var _target := Vector3.ZERO
+var _pose := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -94,6 +102,39 @@ func _append_instance(buffer: PackedFloat32Array, t: Transform3D, colour: Color,
 		colour.r, colour.g, colour.b, seed]))
 
 
+## One envelope for the entire stand. The shader staggers movement by fan and row.
+func react(cue: Reaction) -> void:
+	# Hide even particles already in flight, without changing individual flash settings.
+	_cameras.visible = cue != Reaction.GASP
+	_reaction = cue
+	_elapsed = 0.0
+	_target = Vector3.ZERO
+	match cue:
+		Reaction.GASP:
+			_duration = Referee.COUNT_PERIOD
+			_target.x = 1.0
+		Reaction.ROAR:
+			_duration = 1.55
+			_target.y = 1.0
+		Reaction.TITLE:
+			_duration = 3.0
+			_target.z = 1.0
+		Reaction.NONE: _duration = 0.0
+	_update_flashes()
+
+
+func _animate_reaction(delta: float) -> void:
+	_elapsed += delta
+	if _reaction != Reaction.NONE and _elapsed >= _duration:
+		react(Reaction.NONE)
+	var weight := smoothstep(0.0, 0.25, _duration - _elapsed)
+	_pose = _pose.move_toward(_target * weight, delta * 8.0)
+	var motion := Vector4(_pose.x, _pose.y, _pose.z, _elapsed if _reaction != Reaction.NONE else 0.0)
+	_fan_mat.set_shader_parameter("reaction", motion)
+	_sign_mat.set_shader_parameter("reaction", motion)
+	_update_flashes()
+
+
 ## A burst of camera flashes and a brightening of the crowd (finishers, near falls).
 func pop(amount: float = 1.0) -> void:
 	if Settings.reduce_flashes:
@@ -111,9 +152,15 @@ func _update_flashes() -> void:
 	for f in _flashes:
 		f.visible = not Settings.reduce_flashes
 		f.amount_ratio = 1.0 if _flash > 0.0 else 0.08 + 0.92 * excitement * excitement
+		if _reaction == Reaction.TITLE and _flash <= 0.0:
+			# Two swells of camera activity during the victory fanfare.
+			var swell := 0.5 + 0.5 * cos(_elapsed * TAU / 1.5)
+			f.amount_ratio = lerpf(f.amount_ratio * 0.35, 1.0, swell)
 
 
 func _process(delta: float) -> void:
+	if _reaction != Reaction.NONE or _pose != Vector3.ZERO:
+		_animate_reaction(delta)
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * 1.5)
 		_fan_mat.set_shader_parameter("flash", _flash)
@@ -200,6 +247,8 @@ func _profile(st: SurfaceTool, origin: Vector3, rows: Array[Vector3], part: floa
 
 
 func _build_flashes() -> void:
+	_cameras = Node3D.new()
+	add_child(_cameras)
 	var a: Dictionary = Ring.spec()["arena"]
 	var inner: float = a["stands_inner"]
 	var span := float(a["rows"]) * float(a["row_depth"])
@@ -240,7 +289,7 @@ func _build_flashes() -> void:
 		p.position = basis * Vector3(0, hgt * 0.5 + 1.6, inner + span * 0.5)
 		p.rotation.y = side * PI / 2.0
 		p.visibility_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
-		add_child(p)
+		_cameras.add_child(p)
 		_flashes.append(p)
 
 

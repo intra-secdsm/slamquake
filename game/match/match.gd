@@ -249,6 +249,7 @@ func _on_count(n: int) -> void:
 	_last_pin_defender = _pin["defender"]
 	hud.meters.slap(n)
 	if n == 2:
+		arena.crowd.react(Crowd.Reaction.GASP)
 		AudioDirector.play_crowd("crowd_gasp", -9.0)
 	elif n >= 3:
 		replay.mark("three")
@@ -260,8 +261,11 @@ func _on_kicked_out(defender: Wrestler) -> void:
 		return
 	if referee.count == 2 and not _saved:
 		hud.banner("KICK OUT AT 2!", 1.2)
+		arena.crowd.react(Crowd.Reaction.ROAR)
 		AudioDirector.play_crowd("crowd_nearfall", -4.0)
 		excite(0.3, 0.6)
+	elif referee.count == 2:
+		arena.crowd.react(Crowd.Reaction.NONE)
 	_saved = false
 	_pin = {}
 	hud.show_kickout(null, 0.0)
@@ -341,6 +345,8 @@ func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
 	if reason == "" and Settings.replays:
 		await _play_replay()
 	var title := _title_result(win)
+	if title != "":
+		arena.crowd.react(Crowd.Reaction.TITLE)
 	if win:
 		var entry := Roster.get_entry(int(win.get_meta("roster", 0)))
 		AudioDirector.play_music(AudioDirector.victory_track(entry["theme"], title != ""), 0.2, false, 0.0, true)

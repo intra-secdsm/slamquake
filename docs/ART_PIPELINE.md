@@ -311,3 +311,10 @@ holder use the same seat transform and motion seed. The integer part of the
 seed marks a sign holder. The fractional part controls movement and appearance.
 If you change shoulder height or reach in `Crowd._fan_mesh`, update the pivot
 and grip in `game/arena/fan_motion.gdshaderinc` to match.
+
+The [crowd reaction preview](img/crowd-reactions.webm) shows three cues in
+a silent close-up. At two, fans lean in and lower their signs while camera
+flashes stop. A late kick-out sends fists and signs up. When the title
+fanfare starts, a wave travels up the rows and the signs turn gold.
+Both materials receive the same `reaction` vector. Its first three components
+blend those poses and the fourth tracks seconds since the cue.

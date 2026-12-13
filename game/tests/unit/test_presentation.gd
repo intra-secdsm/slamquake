@@ -215,6 +215,61 @@ func test_a_crowd_pop_keeps_its_burst_of_camera_flashes() -> void:
 	assert_lt(crowd._flashes[0].amount_ratio, 1.0, "back to the usual level once it is over")
 
 
+func test_two_count_quiets_cameras_then_a_late_kickout_lifts_the_stands() -> void:
+	await _start_match()
+	var crowd := m.arena.crowd
+	var defender := m.wrestlers[1]
+	m._on_pin_started(m.wrestlers[0], defender)
+	m._on_count(1)
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+	m.referee.count = 2
+	m._on_count(2)
+	m.arena.heat = 0.9
+	crowd._process(0.2)
+	assert_false(crowd._flashes[0].is_visible_in_tree())
+	assert_eq(crowd._pose, Vector3.RIGHT)
+	m._on_kicked_out(defender)
+	crowd._process(0.2)
+	assert_eq(crowd._pose, Vector3.UP)
+	assert_true(crowd._flashes[0].is_visible_in_tree())
+	assert_eq(crowd._flashes[0].amount_ratio, 1.0)
+	assert_eq(crowd._fan_mat.get_shader_parameter("reaction"), crowd._sign_mat.get_shader_parameter("reaction"))
+	crowd._process(2.0)
+	assert_eq(crowd._fan_mat.get_shader_parameter("reaction"), Vector4.ZERO)
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+
+
+func test_tag_save_interrupts_the_gasp_without_a_kickout_roar() -> void:
+	await _start_match()
+	m._on_pin_started(m.wrestlers[0], m.wrestlers[1])
+	m.referee.count = 2
+	m._on_count(2)
+	m._on_pin_saved(m.wrestlers[1], m.wrestlers[0])
+	m._on_kicked_out(m.wrestlers[1])
+	assert_eq(m.arena.crowd._reaction, Crowd.Reaction.NONE)
+	assert_true(m.arena.crowd._flashes[0].is_visible_in_tree())
+
+
+func test_championship_wave_starts_with_fanfare_and_returns_to_ambient() -> void:
+	await _start_match()
+	var card := GameState.career_card
+	GameState.career_card = {"title": "world"}
+	var crowd := m.arena.crowd
+	m._finish(m.wrestlers[0], m.wrestlers[1])
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+	await wait_for_signal(m.match_ended, 2.0)
+	GameState.career_card = card
+	assert_eq(crowd._reaction, Crowd.Reaction.TITLE)
+	crowd._process(0.7)
+	assert_gt(crowd._pose.z, 0.9)
+	assert_lt(crowd._flashes[0].amount_ratio, 0.5)
+	crowd._process(0.8)
+	assert_gt(crowd._flashes[0].amount_ratio, 0.9)
+	crowd._process(2.0)
+	assert_eq(crowd._sign_mat.get_shader_parameter("reaction"), Vector4.ZERO)
+	assert_eq(crowd._reaction, Crowd.Reaction.NONE)
+
+
 class Taunter:
 	extends WrestlerController
 	func update(_w: Wrestler, _d: float) -> void:

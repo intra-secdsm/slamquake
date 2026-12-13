@@ -5,7 +5,7 @@ render_mode cull_disabled;
 void vertex() {
 	custom = INSTANCE_CUSTOM;
 	float tilt;
-	cheer(VERTEX, custom.a, 0.0, true, tilt);
+	cheer(VERTEX, custom.a, 0.0, true, MODEL_MATRIX[3].y, tilt);
 }
 
 void fragment() {
@@ -27,6 +27,8 @@ void fragment() {
 	}
 	float border = max(abs(UV.x - 0.5) * 1.71 - 0.768, abs(UV.y - 0.5) - 0.43);
 	vec3 board = mix(custom.rgb, vec3(1.0), 0.22);
+	// Gold placards for the champions.
+	board = mix(board, vec3(1.0, 0.69, 0.10), reaction.z);
 	float aa = max(fwidth(UV.y), fwidth(UV.x));
 	vec3 col = mix(vec3(0.015, 0.009, 0.05), board, smoothstep(-aa, aa, min(d, abs(border) - 0.018)));
 	ALBEDO = col;
