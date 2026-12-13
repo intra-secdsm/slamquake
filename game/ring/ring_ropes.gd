@@ -23,6 +23,8 @@ class Rope:
 	var velocity := Vector3.ZERO
 	var pressed := false      # held kinematically this frame
 	var mesh := ArrayMesh.new()
+	var vertices := PackedVector3Array()
+	var cross_section := PackedVector3Array()
 	var awake := true
 
 	## Rest point at t (0..1), including a slight sag.
@@ -72,7 +74,7 @@ func setup(spec: Dictionary) -> void:
 			mi.material_override = mat
 			add_child(mi)
 			ropes.append(r)
-			_rebuild_mesh(r)
+			_build_mesh(r)
 
 
 ## Deflect ropes near `point` by `impulse` (m/s), falling off over `radius` metres.
@@ -84,6 +86,24 @@ func push(point: Vector3, impulse: Vector3, radius: float = 0.6) -> void:
 		var f := 1.0 - c.y / radius
 		_move_contact(r, c.x)
 		r.velocity += impulse * f * f
+		r.awake = true
+
+
+## A landing sends a short vertical pulse through the ring. Distance is
+## measured along the canvas. The lower cables pick up more of the vibration.
+func canvas_impact(at: Vector3, strength: float) -> void:
+	for r in ropes:
+		if r.pressed:
+			continue
+		var contact := r.closest(at).x
+		var delta := r.rest_point(contact) - at
+		delta.y = 0.0
+		var falloff := 1.0 - smoothstep(0.0, 2.3 + strength * 2.1, delta.length())
+		if falloff < 0.08:
+			continue
+		_move_contact(r, contact)
+		var impulse := strength * falloff * (1.0 - 0.2 * r.level)
+		r.velocity += (delta.normalized() * 0.43 + Vector3.DOWN) * impulse
 		r.awake = true
 
 
@@ -131,22 +151,34 @@ func _physics_process(delta: float) -> void:
 				r.offset = Vector3.ZERO
 				r.velocity = Vector3.ZERO
 				r.awake = false
-		_rebuild_mesh(r)
+		_update_vertices(r)
+		r.mesh.surface_update_vertex_region(0, 0, r.vertices.to_byte_array())
 
 
-func _rebuild_mesh(r: Rope) -> void:
-	var verts := PackedVector3Array()
+## Keep the mesh and index buffer when a landing wakes all twelve ropes.
+## Only the centre of each cross section changes during the spring motion.
+func _update_vertices(r: Rope) -> void:
+	for i in SEGMENTS + 1:
+		var centre := r.point(float(i) / SEGMENTS)
+		for j in RADIAL:
+			r.vertices[i * RADIAL + j] = centre + r.cross_section[j]
+
+
+func _build_mesh(r: Rope) -> void:
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var along := (r.b - r.a).normalized()
 	var side := along.cross(Vector3.UP).normalized()
+	var section_normals := PackedVector3Array()
+	for j in RADIAL:
+		var ang := TAU * j / RADIAL
+		var n := Vector3.UP * cos(ang) + side * sin(ang)
+		r.cross_section.append(n * _radius)
+		section_normals.append(n)
 	for i in SEGMENTS + 1:
-		var p := r.point(float(i) / SEGMENTS)
-		for j in RADIAL:
-			var ang := TAU * j / RADIAL
-			var n := Vector3.UP * cos(ang) + side * sin(ang)
-			verts.append(p + n * _radius)
-			normals.append(n)
+		normals.append_array(section_normals)
+	r.vertices.resize((SEGMENTS + 1) * RADIAL)
+	_update_vertices(r)
 	for i in SEGMENTS:
 		for j in RADIAL:
 			var a := i * RADIAL + j
@@ -154,8 +186,8 @@ func _rebuild_mesh(r: Rope) -> void:
 			indices.append_array([a, a + RADIAL, b, b, a + RADIAL, b + RADIAL])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_VERTEX] = r.vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
-	r.mesh.clear_surfaces()
-	r.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	r.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	r.mesh.custom_aabb = r.mesh.get_aabb().grow(MAX_DEFLECTION)

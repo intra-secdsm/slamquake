@@ -324,3 +324,102 @@ func test_victory_uses_the_actual_winners_theme() -> void:
 	await wait_for_signal(m.match_ended, 2.0)
 	assert_eq(AudioDirector.music_playing(), "victory_zip")
 	assert_eq(AudioDirector._music[AudioDirector._music_on].stream.loop_mode, AudioStreamWAV.LOOP_DISABLED)
+
+
+func test_strikes_use_short_directional_sparks_and_pause_with_the_match() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	b.struck.emit(a, b, Strikes.get_move("jab"), false)
+	var burst := m.get_child(-1) as HitFx
+	var sparks := burst.get_node_or_null("Sparks") as MeshInstance3D
+	assert_not_null(sparks)
+	if not sparks:
+		return
+	assert_gt(sparks.global_basis.x.normalized().dot(a.flat_dir_to(b)), 0.99)
+	var spray := burst.get_child(0) as CPUParticles3D
+	assert_not_null(spray.color_ramp, "droplets fade instead of blinking off")
+	m._toggle_pause()
+	await wait_process_frames(42)
+	assert_true(is_instance_valid(burst), "pausing cannot consume the hit")
+	m._toggle_pause()
+	await wait_seconds(0.8)
+	assert_false(is_instance_valid(burst))
+
+
+func test_standing_grapples_do_not_kick_up_canvas_dust() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	var before := m.get_child_count()
+	b._take_move_damage(a, Grapples.get_move("chop"))
+	assert_eq(m.get_child_count() - before, 1, "only the contact burst")
+
+
+func test_finisher_hits_the_landing_point_and_shakes_the_near_ropes() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	var mv := Grapples.get_move("thunder_bomb")
+	var land := Transform3D(Basis.IDENTITY, Vector3(0, Ring.canvas_height(), 2.2))
+	a._anchor = land * Grapples.root_xform(mv.root_end_d, b.model_scale()).affine_inverse()
+	b._take_move_damage(a, mv)
+	var fx := m.get_child(-1) as HitFx
+	assert_lt(fx.position.distance_to(land.origin), 0.6, "landing, not shared grapple anchor")
+	assert_not_null(fx.get_node_or_null("Shockwave"))
+	var near := m.ring.ropes.ropes[0]
+	var far := m.ring.ropes.ropes[2]
+	assert_gt(near.velocity.length(), far.velocity.length())
+	assert_gt(far.velocity.length(), 0.0, "a finisher travels across the ring")
+
+
+func test_toss_to_the_floor_does_not_shake_the_canvas() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	var mv := Grapples.get_move("rope_toss")
+	var land := Transform3D(Basis.IDENTITY, Vector3(0, 0, 4.7))
+	a._anchor = land * Grapples.root_xform(mv.root_end_d, b.model_scale()).affine_inverse()
+	b._take_move_damage(a, mv)
+	var fx := m.get_child(-1) as HitFx
+	assert_lt(fx.global_position.y, 0.1)
+	assert_gt(fx.global_position.z, Ring.canvas_half())
+	assert_null(fx.get_node_or_null("Shockwave"))
+	for rope in m.ring.ropes.ropes:
+		assert_eq(rope.velocity, Vector3.ZERO)
+
+
+func test_turnbuckle_impact_kicks_both_adjoining_sides_without_floor_dust() -> void:
+	var b := m.wrestlers[1]
+	b.global_position = b._corner_spot(0)
+	b._corner = 0
+	b._enter(Wrestler.State.WHIPPED)
+	b._st_whipped(1.0 / 60.0)
+	assert_eq(b.state, Wrestler.State.CORNER_HIT)
+	var fx := m.get_child(-1) as HitFx
+	assert_gt(fx.position.y, Ring.canvas_height() + 0.8)
+	for r in m.ring.ropes.ropes:
+		if r.level == 1:
+			assert_eq(r.velocity.length() > 0.0, r.side in [0, 3])
+
+
+func test_finisher_wave_starts_on_contact_and_uses_the_attackers_colour() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	a.global_position = Vector3(-0.45, Ring.canvas_height(), 0)
+	b.global_position = Vector3(0.45, Ring.canvas_height(), 0)
+	a.rotation.y = PI / 2
+	var contacts := []
+	b.landed_on_canvas.connect(func(_w, _at, _strength, finisher):
+		contacts.append(finisher)
+		var wave := m.get_child(-1).get_node_or_null("Shockwave") as MeshInstance3D
+		assert_not_null(wave)
+		if wave:
+			assert_eq(wave.get_instance_shader_parameter("accent"), Roster.get_entry(0).color)
+		assert_gt(m.hud._flash.color.a, 0.0))
+	a._start_finisher(b)
+	for i in 240:
+		if not contacts.is_empty():
+			break
+		assert_eq(m.hud._flash.color.a, 0.0, "no flash before the landing")
+		await wait_physics_frames(1)
+	assert_eq(contacts, [true])
+	await wait_seconds(0.9)
+	assert_eq(contacts.size(), 1)
+	assert_eq(m.hud._flash.color.a, 0.0)

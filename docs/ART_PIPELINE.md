@@ -233,6 +233,24 @@ Keep the landing cue on the fall clip and match its final pose to `DOWN_BACK`.
 For a looping hold use `Paired(..., loop=True)` and match both partners'
 poses and roots at the ends of the cycle.
 
+### Combat impacts
+
+[Watch the impact preview](img/impacts.webm) · [Thunder Bomb landing](img/thunder_bomb.png)
+
+The preview uses scripted moves, close cameras and a hidden HUD. It opens with a
+blocked jab, a combination and a knockdown. The second shot shows a suplex near
+the ropes. The last shot shows the Thunder Bomb and its expanding ring of light.
+
+For a strike, set the target region in `game/data/strikes.gd`. The effect follows
+the animated head or chest. For a throw, check the defender's final root transform
+and the attacker's impact marker. A move that leaves the defender down uses the
+landing point for dust and rope vibration. A finisher adds the attacker's colour
+to the wave, which stops at the apron. The ring stays still for floor landings.
+
+Keep one-shot materials shared in `game/fx/hit_fx.gd` and animate shader parameters
+per instance. Run `tools/test.sh --fixed-fps 60 -gselect=test_match` to check
+contact, pause behaviour and the timing of finisher effects.
+
 ## Ring, props and arena
 
 These are built from boxes, tubes, prisms and flat polygons by `_Builder` in `ring.py`, with

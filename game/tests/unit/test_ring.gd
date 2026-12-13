@@ -93,3 +93,26 @@ func test_canvas_and_print_share_the_same_scale() -> void:
 				assert_eq(mat.get_shader_parameter("half_width"), Ring.canvas_half())
 				surfaces[part] = mat.get_shader_parameter("print_layer")
 	assert_eq(surfaces, {"canvas": 0, "canvas_logo": 1, "canvas_ring": 2})
+
+
+func test_mat_pulse_falls_off_up_the_ropes_and_leaves_pressed_ropes_alone() -> void:
+	var low := _rope_at(0, 0)
+	var mid := _rope_at(1, 0)
+	var high := _rope_at(2, 0)
+	var at := low.rest_point(0.45)
+	at.y = Ring.canvas_height()
+	ring.ropes.press(mid.rest_point(0.45), Vector3.BACK * 0.35, 0.25)
+	ring.ropes.canvas_impact(at, 1.0)
+	assert_eq(mid.velocity, Vector3.ZERO)
+	assert_lt(low.velocity.y, high.velocity.y)
+	assert_lt(high.velocity.y, 0.0)
+	assert_eq(_rope_at(0, 2).velocity, Vector3.ZERO, "ordinary falls only shake nearby ropes")
+	for i in 6:
+		ring.ropes._physics_process(DT)
+	assert_gt(low.offset.length(), 0.025)
+	assert_eq(low.point(0.0), low.a)
+	assert_eq(low.point(1.0), low.b)
+	for i in 360:
+		ring.ropes._physics_process(DT)
+	assert_false(low.awake)
+	assert_eq(low.offset, Vector3.ZERO)
