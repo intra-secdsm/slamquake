@@ -312,3 +312,83 @@ func test_nobody_fights_or_taunts_before_the_bell() -> void:
 	for w in m.wrestlers:
 		assert_eq(w.momentum, 0.0, "%s starts the match with no momentum" % w.display_name)
 		assert_false(Ring.is_outside(w.global_position))
+
+
+func test_each_wrestler_has_a_distinct_screen_motif() -> void:
+	var used := []
+	for entry in Roster.builtin() + Roster.hidden():
+		assert_has(Roster.MOTIFS, entry.motif)
+		assert_does_not_have(used, entry.motif, entry.name)
+		used.append(entry.motif)
+
+
+func test_world_champion_comes_out_last_and_the_stage_clears_on_skip() -> void:
+	var belts := GameState.belts
+	GameState.belts = {Roster.get_entry(2).id: 1}
+	Settings.entrances = true
+	await _start_match()
+	GameState.belts = belts
+	assert_same(m.camera._follow, m.wrestlers[0], "the other side enters before the champion")
+	var start := m.camera.global_position
+	await wait_seconds(0.8)
+	assert_gt(m.camera.global_position.distance_to(start), 0.1, "moving shot during the pose")
+	assert_true(m.hud._card.visible)
+	var ent: Entrance = m.find_children("*", "Entrance", false, false)[0]
+	ent._skipped = true
+	await wait_process_frames(4)
+	assert_false(m.intro)
+	assert_false(m.hud._card.visible)
+	assert_null(m.camera._follow)
+	assert_eq(m.camera.fov, 42.0)
+	assert_eq(m.find_children("*", "Pyro", true, false).size(), 0)
+
+
+func test_tag_champions_are_introduced_together_on_screen() -> void:
+	GameState.match_entrants.append({"roster": 1, "control": "cpu", "slot": 2, "difficulty": 2})
+	GameState.match_entrants.append({"roster": 4, "control": "cpu", "slot": 3, "difficulty": 2})
+	var belts := GameState.belts
+	GameState.belts = {Roster.get_entry(2).id: 2, Roster.get_entry(4).id: 2}
+	Settings.entrances = true
+	await _start_match()
+	assert_same(m.camera._follow, m.wrestlers[0])
+	for i in 1200:
+		if m.camera._follow == m.wrestlers[1]:
+			break
+		await wait_physics_frames(1)
+	GameState.belts = belts
+	var screen := m.arena.titantron
+	assert_eq(screen._sub.text, "TAG TEAM CHAMPIONS")
+	assert_string_contains(screen._label.text, " & ")
+
+
+func test_entrance_restarts_a_shared_theme_and_times_the_reveal() -> void:
+	for track in Roster.THEMES:
+		assert_has(Entrance.BPM, track)
+	AudioDirector.play_music("theme_bruno", 0.0)
+	var previous := AudioDirector._music_on
+	Settings.entrances = true
+	await _start_match()
+	assert_ne(AudioDirector._music_on, previous, "restart from the opening beat even on a mirror match")
+	assert_null(m.hud._card)
+	await wait_seconds(0.85)
+	assert_true(m.hud._card.visible)
+	assert_eq(m.hud._card._accent, Roster.get_entry(2).color.lerp(Color.WHITE, 0.16))
+	var ent: Entrance = m.find_children("*", "Entrance", false, false)[0]
+	assert_true(is_instance_valid(ent._pyro))
+	assert_true(is_instance_valid(ent._light))
+	ent._skipped = true
+	await wait_process_frames(4)
+	assert_null(ent._light)
+
+
+func test_widest_created_team_fits_inside_the_plate() -> void:
+	var card := EntranceCard.new()
+	var root := Control.new()
+	add_child_autofree(root)
+	root.add_child(card)
+	var name := "W".repeat(CawStore.NAME_MAX)
+	var pair := name + " & " + name
+	var subtitle := "W".repeat(CawStore.TAGLINE_MAX)
+	card.present(pair, subtitle, Color.BLACK, false)
+	assert_lte(card._measure(pair, card._title_size), EntranceCard.MAX_TEXT)
+	assert_lte(card._measure(subtitle, card._sub_size), EntranceCard.MAX_TEXT)

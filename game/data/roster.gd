@@ -7,7 +7,8 @@ class_name Roster
 
 ## "champion" is earned in career mode (Unlocks "pyro_champion")
 const PYRO_STYLES := ["classic", "fireworks", "flames", "sparks", "none", "champion"]
-const MOTIFS := ["grid", "storm", "bolts", "steel", "feathers", "checker", "waves", "circuit", "stars"]
+const MOTIFS := ["grid", "storm", "bolts", "steel", "feathers", "checker", "waves", "circuit", "stars",
+	"hurricane", "midnight"]
 ## Every theme a created wrestler can walk out to. Keep earlier selection indices stable.
 const THEMES := ["theme_thunder", "theme_zip", "theme_bruno", "theme_quetzal", "theme_silas", "theme_kai",
 	"theme_overclock", "theme_nova", "theme_anthem", "theme_groove", "theme_grunge",
@@ -42,7 +43,7 @@ static func hidden() -> Array[Dictionary]:
 	if _hidden.is_empty():
 		_hidden = [
 			{"id": "roxy_ravage", "style": "brawler", "name": "Roxy Ravage", "look": _roxy(), "theme": "theme_roxy",
-				"color": Color("ff9ec8"), "tagline": "THE HEAVY METAL HURRICANE", "pyro": "flames", "motif": "bolts",
+				"color": Color("ff9ec8"), "tagline": "THE HEAVY METAL HURRICANE", "pyro": "flames", "motif": "hurricane",
 				"stats": {"power": 4, "speed": 3, "toughness": 3, "charisma": 2},
 				"moves": {"kick": "big_boot", "running": "clothesline", "tieup_punch": "headbutt",
 					"tieup_punch_dir": "neckbreaker", "tieup_kick": "suplex", "tieup_kick_dir": "piledriver",
@@ -50,7 +51,7 @@ static func hidden() -> Array[Dictionary]:
 					"dive_kick": "dive_splash", "taunt": "taunt_roar", "finisher": "wipeout"}},
 			{"id": "mister_midnight", "style": "technician", "name": "Mister Midnight", "look": _midnight(),
 				"theme": "theme_midnight", "color": Color("6a5cff"), "tagline": "THE LAST THING YOU SEE", "pyro": "none",
-				"motif": "stars", "stats": {"power": 4, "speed": 2, "toughness": 4, "charisma": 2},
+				"motif": "midnight", "stats": {"power": 4, "speed": 2, "toughness": 4, "charisma": 2},
 				"moves": {"kick": "superkick", "running": "shoulder_tackle", "tieup_punch": "chop",
 					"tieup_punch_dir": "body_slam", "tieup_kick": "gutwrench", "tieup_kick_dir": "powerslam",
 					"back_grapple": "back_suplex", "ground_punch": "knee_drop", "dive_punch": "dive_headbutt",

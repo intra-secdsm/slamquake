@@ -198,6 +198,20 @@ Other details:
 To add moves, add a module under `anims/`, append it to `anims/__init__.py`, rebuild, then
 check poses with `--anim=<name> --anim_time=<t>` on the showcase screenshot.
 
+### Entrances
+
+[Watch Roxy Ravage and Mister Midnight enter the arena](img/entrances.webm) · [Tag champions on stage](img/tag_entrance.png)
+
+The opening beat starts the pose and camera sweep. The second beat launches the
+nameplate, spotlight and pyro. The walk starts on the first beat after the show,
+with one extra beat for champions. Keep `Entrance.BPM` in sync with the track
+tempos in `tools/synth_music.py`. The 17.5-second clip includes the original game
+mix captured in Godot.
+
+Append new Titantron motifs to `Roster.MOTIFS` and add the matching index to
+`arena/titantron.gdshader`. Check the stage shot with long tag names and both
+wrestlers in frame. Keep the aisle clear between the two banks of flame jets.
+
 ### Match movement and contact
 
 [Watch the combat preview](img/combat.webm) · [Movement tests](../game/tests/unit/test_footwork.gd)

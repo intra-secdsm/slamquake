@@ -758,3 +758,11 @@ func test_the_menu_tells_an_unreadable_save_from_a_deleted_wrestler() -> void:
 	assert_true("no longer exists" in screen._sub.text)
 	assert_false("couldn't be read" in screen._sub.text)
 	_erase_unreadable_copies()
+
+
+func test_dual_champion_wears_the_belt_for_the_match() -> void:
+	c.champion = c.you
+	c.tag_champs = [c.you, c.partner]
+	assert_eq(c.belts()[c.you], 1)
+	assert_eq(c.belts(true)[c.you], 2)
+	assert_eq(c.belts(true)[c.partner], 2)

@@ -199,10 +199,13 @@ func _star_burst(at: Vector3, color: Color) -> void:
 
 func _flames(color: Color, width: float) -> void:
 	var jets: Array[GPUParticles3D] = []
-	var n := 7
+	# Line the jets up with the six stage pods, leaving the aisle clear even for a team.
+	var pods := [-0.92, -0.66, -0.4, 0.4, 0.66, 0.92]
+	var n := pods.size()
+	var mesh := _flame_mesh()
 	for i in n:
-		var jet := _flame_jet(color)
-		jet.position = Vector3(lerpf(-width, width, i / float(n - 1)) * 0.9, 0.05, 0.1)
+		var jet := _flame_jet(color, mesh)
+		jet.position = Vector3(width * pods[i], 0.05, -0.15)
 		add_child(jet)
 		jets.append(jet)
 	# left to right, right to left, then all of them at once
@@ -220,7 +223,7 @@ func _flames(color: Color, width: float) -> void:
 	tw.parallel().tween_property(_glow, "position:x", width * 0.9, 0.7).set_delay(0.05)
 	tw.tween_property(_glow, "position:x", -width * 0.9, 0.7).set_delay(0.1)
 	tw.tween_property(_glow, "position:x", 0.0, 0.1)
-	tw.tween_property(self, "_glow_level", 14.0, 0.1)
+	tw.tween_property(self, "_glow_level", 6.0, 0.1)
 	tw.tween_property(self, "_glow_level", 0.0, 1.0).set_delay(0.5)
 	AudioDirector.play("pyro", global_position + Vector3.UP * 2.0, -2.0, 0.05)
 	create_tween().tween_callback(AudioDirector.play.bind("pyro", global_position + Vector3.UP * 2.0, 4.0, 0.03)) \
@@ -236,7 +239,7 @@ func _burn(jet: GPUParticles3D, delay: float, length: float, whoosh: bool = true
 	tw.tween_callback(jet.set_emitting.bind(false)).set_delay(length)
 
 
-func _flame_jet(color: Color) -> GPUParticles3D:
+func _flame_jet(color: Color, mesh: QuadMesh) -> GPUParticles3D:
 	var g := GPUParticles3D.new()
 	g.amount = 44
 	g.lifetime = 0.7
@@ -251,8 +254,8 @@ func _flame_jet(color: Color) -> GPUParticles3D:
 	pm.damping_min = 7.0
 	pm.damping_max = 9.0
 	pm.gravity = Vector3(0, 1.5, 0)
-	pm.angle_min = -180.0
-	pm.angle_max = 180.0
+	pm.angle_min = -19.0
+	pm.angle_max = 19.0
 	pm.scale_min = 0.8
 	pm.scale_max = 1.25
 	var sc := Curve.new()
@@ -265,13 +268,13 @@ func _flame_jet(color: Color) -> GPUParticles3D:
 	pm.turbulence_enabled = true
 	pm.turbulence_noise_strength = 1.5
 	pm.turbulence_noise_scale = 2.5
-	pm.turbulence_influence_min = 0.06
-	pm.turbulence_influence_max = 0.14
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.06
 	var hot := color.lerp(Color(1.0, 0.95, 0.75), 0.55)
 	pm.color_ramp = _ramp([0.0, Color(1, 1, 0.9), 0.15, hot, 0.5, color, 0.8, Color(color.r * 0.5, color.g * 0.4,
 		color.b * 0.4, 0.5), 1.0, Color(color.r * 0.3, color.g * 0.2, color.b * 0.2, 0.0)])
 	g.process_material = pm
-	g.draw_pass_1 = _soft_mesh(0.95, 2.2)
+	g.draw_pass_1 = mesh
 	g.visibility_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 7, 4))
 	return g
 
@@ -397,11 +400,21 @@ func _spark_mesh(color: Color, size: float) -> QuadMesh:
 	return q
 
 
-## A soft blob tinted only by the particle colour (flames).
-func _soft_mesh(size: float, boost: float) -> QuadMesh:
+## A tapered, curling flame with a hot core. All six emitters share the same quad.
+func _flame_mesh() -> QuadMesh:
+	var image := Image.create(32, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		var h := 1.0 - y / 63.0
+		var radius := 0.44 * sin(PI * pow(h, 0.58))
+		for x in 32:
+			var d := absf(x / 31.0 - 0.5 + 0.13 * sin(h * 7.0) * h)
+			var heat := smoothstep(0.0, 0.25, radius - d)
+			image.set_pixel(x, y, Color(1.0, 0.16 + 0.68 * heat, 0.08 + 0.18 * heat, 0.5 * heat))
+	var mat := _glow_material(Color.WHITE, true)
+	mat.albedo_texture = ImageTexture.create_from_image(image)
 	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
-	q.material = _glow_material(Color(boost, boost, boost), true)
+	q.size = Vector2(0.52, 1.4)
+	q.material = mat
 	return q
 
 
