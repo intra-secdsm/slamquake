@@ -4,14 +4,16 @@ extends Camera3D
 ## tracked wrestler framed, eases smoothly, and can shake on big impacts. For
 ## finishers it cuts to a low, slowly orbiting close-up of the pair.
 
-@export var height := 1.45
-@export var base_distance := 4.4
-@export var spread_zoom := 0.75
+const LIVE_FOV := 42.0
+const RING_PITCH := 0.36
+@export var base_distance := 5.0
 @export var follow_speed := 3.5
 
 var targets: Array[Node3D] = []
 var _focus := Vector3(0, 2.0, 0)
 var _distance := 8.0
+var _pitch := RING_PITCH
+var _fill := SpotLight3D.new()
 var _shake := 0.0
 var _rng := RandomNumberGenerator.new()
 var _cine: Array = []
@@ -25,7 +27,13 @@ var _stage_length := 0.0
 
 
 func _ready() -> void:
-	fov = 42.0
+	fov = LIVE_FOV
+	# A soft camera light fills the dark corners beyond the overhead rig.
+	_fill.spot_angle = 36.0
+	_fill.spot_range = 13.0
+	_fill.light_volumetric_fog_energy = 0.0
+	_fill.light_energy = 0.0
+	add_child(_fill)
 	_snap()
 
 
@@ -50,6 +58,7 @@ func follow(target: Node3D, stage_length := 0.0, partner: Node3D = null) -> void
 	_stage_time = 0.0
 	_stage_length = stage_length
 	if target:
+		_fill.light_energy = 0.0
 		fov = 50.0
 		_frame_entrance()
 	else:
@@ -99,7 +108,7 @@ func _process(delta: float) -> void:
 			_stage_time += delta
 			_frame_entrance()
 			return
-	_update(clampf(delta * follow_speed, 0.0, 1.0))
+	_update(1.0 - exp(-delta * follow_speed))
 	if _cine_left > 0.0:
 		_cine_left -= delta
 		_cine_blend = minf(1.0, _cine_blend + delta * 6.0)
@@ -108,6 +117,8 @@ func _process(delta: float) -> void:
 		_cine_blend = maxf(0.0, _cine_blend - delta * 2.5)
 	if _cine_blend > 0.0:
 		_apply_cinematic()
+	if Settings.reduce_shake:
+		_shake = 0.0
 	if _shake > 0.0:
 		h_offset = _rng.randf_range(-1, 1) * _shake * 0.08
 		v_offset = _rng.randf_range(-1, 1) * _shake * 0.08
@@ -120,20 +131,63 @@ func _process(delta: float) -> void:
 func _update(t: float) -> void:
 	if targets.is_empty():
 		return
-	var lo := Vector3(INF, INF, INF)
-	var hi := Vector3(-INF, -INF, -INF)
+	# Keep the same horizontal camera axis for camera-relative controls.
+	# Fit vertical and horizontal extents separately, including depth toward
+	# the camera. A pair near the barricade can be close together but still
+	# need a wider view than a pair on the canvas.
+	var points := PackedVector3Array()
+	var floor_weight := 0.0
+	var high_spot := false
 	for n in targets:
-		lo = lo.min(n.global_position)
-		hi = hi.max(n.global_position)
-	var centre := (lo + hi) * 0.5
-	var spread := maxf(hi.x - lo.x, (hi.z - lo.z) * 0.6)
-	var want_focus := Vector3(centre.x * 0.85, centre.y + 0.85, centre.z * 0.6)
-	var want_distance := base_distance + spread * spread_zoom
-	_focus = _focus.lerp(want_focus, t)
-	_distance = lerpf(_distance, want_distance, t)
-	var pos := _focus + Vector3(0, height + _distance * 0.1, _distance)
-	look_at_from_position(pos, _focus)
-	fov = 42.0
+		var feet := n.global_position
+		var top := feet + Vector3.UP * 2.1
+		floor_weight = maxf(floor_weight, 1.0 - smoothstep(0.0, Ring.canvas_height(), feet.y))
+		if n is Wrestler:
+			top = feet + Vector3.UP * 2.1 * n.model_scale()
+			if n.state in [Wrestler.State.CLIMB, Wrestler.State.PERCH, Wrestler.State.DIVE]:
+				high_spot = true
+				# Lead the arc early and retain the landing even on a missed dive.
+				if n.state == Wrestler.State.DIVE:
+					points.append(Vector3(n._dive_to.x, Ring.canvas_height(), n._dive_to.z))
+					top = feet + Vector3.UP * 1.2
+				else:
+					top.y = Ring.canvas_height() + 1.28 + 2.3 * n.model_scale()
+		points.append(feet)
+		points.append(top)
+	var bounds := AABB(points[0], Vector3.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	var centre := bounds.get_center()
+	_focus = _focus.lerp(centre, t)
+	# Look down over the apron when the fight moves to the floor.
+	var tilt := lerpf(RING_PITCH, 0.59, floor_weight)
+	if centre.z < 0.0:
+		tilt += 0.38 * floor_weight * smoothstep(0.0, 3.5, -centre.z)
+	else:
+		# Look over the front barricade, particularly on grounded attacks.
+		tilt += 0.52 * floor_weight * smoothstep(3.6, 5.8, centre.z)
+	_fill.light_energy = 3.5 * smoothstep(5.0, 7.0, Vector2(_focus.x, _focus.z).length())
+	_pitch = lerpf(_pitch, tilt, t)
+	var back := Vector3(0, sin(_pitch), cos(_pitch))
+	var up := Vector3(0, back.z, -back.y)
+	var viewport := get_viewport().get_visible_rect().size
+	var half_y := tan(deg_to_rad(LIVE_FOV * 0.5))
+	var half_x := half_y * viewport.aspect()
+	var required := base_distance
+	for point in points:
+		var offset := point - _focus
+		var depth := offset.dot(back)
+		var across := (absf(offset.x) + 0.65) / (half_x * 0.87)
+		var vertical := (absf(offset.dot(up)) + 0.28) / (half_y * 0.77)
+		required = maxf(required, depth + maxf(across, vertical))
+	# Pull back quickly for a save or dive, ease in after the landing.
+	var desired := maxf(required, base_distance + bounds.size.x * 0.44)
+	if high_spot:
+		desired += 0.45
+	var blend := 1.0 - pow(1.0 - t, 2.5) if desired > _distance else t
+	_distance = maxf(required * 0.91, lerpf(_distance, desired, blend))
+	look_at_from_position(_focus + back * _distance, _focus)
+	fov = LIVE_FOV
 
 
 func _apply_cinematic() -> void:

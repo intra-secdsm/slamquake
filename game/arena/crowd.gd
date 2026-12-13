@@ -62,6 +62,7 @@ func _ready() -> void:
 	sign_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sign_node)
 	_build_flashes()
+	Settings.changed.connect(_update_flashes)
 	excitement = excitement
 
 
@@ -95,6 +96,8 @@ func _append_instance(buffer: PackedFloat32Array, t: Transform3D, colour: Color,
 
 ## A burst of camera flashes and a brightening of the crowd (finishers, near falls).
 func pop(amount: float = 1.0) -> void:
+	if Settings.reduce_flashes:
+		return
 	_flash = maxf(_flash, amount)
 	_update_flashes()
 
@@ -102,7 +105,11 @@ func pop(amount: float = 1.0) -> void:
 ## Camera flashes follow the excitement, and all go off together for as long as a pop lasts
 ## (the match sets the excitement every frame, which must not cut the burst short).
 func _update_flashes() -> void:
+	if Settings.reduce_flashes and _flash > 0.0:
+		_flash = 0.0
+		_fan_mat.set_shader_parameter("flash", 0.0)
 	for f in _flashes:
+		f.visible = not Settings.reduce_flashes
 		f.amount_ratio = 1.0 if _flash > 0.0 else 0.08 + 0.92 * excitement * excitement
 
 

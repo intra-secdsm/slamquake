@@ -21,6 +21,8 @@ static func fire(parent: Node, at: Vector3, color: Color, style: String = "class
 	p.process_mode = Node.PROCESS_MODE_PAUSABLE
 	parent.add_child(p)
 	p.global_position = at
+	if Settings.reduce_flashes:
+		style = "none"
 	match style:
 		"fireworks":
 			p._fireworks(color, width)

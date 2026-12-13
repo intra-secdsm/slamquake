@@ -13,6 +13,7 @@ uniform vec4 tint : source_color = vec4(1.0, 0.17, 0.84, 1.0);
 uniform vec4 tint2 : source_color = vec4(0.0, 0.9, 1.0, 1.0);
 uniform int motif = 0;
 uniform float energy = 1.0;
+uniform bool reduce_flashes = false;
 
 const float ASPECT = 1.7778;
 const float CAPTION_Y = 0.07;      // centre of the title, in p units (see fragment)
@@ -105,7 +106,7 @@ vec3 storm(vec2 p, float t) {
 	float slot = floor(t / 0.9);
 	float dt = t - slot * 0.9 - (0.05 + 0.45 * hash11(slot * 3.17));
 	float flash = 0.0;
-	if (hash11(slot * 7.31) < 0.85 && dt > 0.0) {
+	if (!reduce_flashes && hash11(slot * 7.31) < 0.85 && dt > 0.0) {
 		flash = exp(-dt * 12.0) + 0.8 * step(0.1, dt) * exp(-(dt - 0.1) * 7.0);
 	}
 	vec2 at = vec2((hash11(slot * 1.93) - 0.5) * 1.4, 0.18 + 0.22 * hash11(slot * 2.7));

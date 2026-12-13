@@ -277,10 +277,11 @@ func _build_title() -> Control:
 
 # ---------------------------------------------------------------- options
 
-const OPTIONS := ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "high_quality", "crt", "entrances", "replays"]
+const OPTIONS := ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "high_quality", "crt", "entrances", "replays",
+	"reduce_shake", "reduce_flashes"]
 const OPTION_NAMES := {"music_volume": "Music", "sfx_volume": "Sound effects", "crowd_volume": "Crowd",
 	"fullscreen": "Fullscreen", "high_quality": "Graphics", "crt": "CRT filter (menus)", "entrances": "Entrances",
-	"replays": "Instant replays"}
+	"replays": "Instant replays", "reduce_shake": "Reduce camera shake", "reduce_flashes": "Reduce flashes"}
 
 
 func _build_options() -> Control:
@@ -294,9 +295,9 @@ func _build_options() -> Control:
 	shade.size = Vector2(760, 1000)
 	root.add_child(shade)
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 80)
+	box.position = Vector2(80, 62)
 	box.custom_minimum_size = Vector2(680, 0)
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 9)
 	root.add_child(box)
 	var title := Label.new()
 	title.text = "OPTIONS"
