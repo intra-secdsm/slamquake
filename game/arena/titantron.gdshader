@@ -7,6 +7,7 @@ shader_type canvas_item;
 //   4 feathers: neon wings fanning open and shut    5 checker: a turning, sliding chessboard
 //   6 waves: curling neon breakers                  7 circuit: traces with travelling pulses
 //   8 stars: warp-speed starfield with bursts
+//   9 hurricane: spiralling metal blades    10 midnight: eclipsed clock and moving hands
 
 uniform vec4 tint : source_color = vec4(1.0, 0.17, 0.84, 1.0);
 uniform vec4 tint2 : source_color = vec4(0.0, 0.9, 1.0, 1.0);
@@ -405,6 +406,44 @@ vec3 stars(vec2 p, float t) {
 }
 
 
+// A spinning saw of curved, bevelled blades, with streaks racing along their edges.
+vec3 hurricane(vec2 p, float t) {
+	float r = length(p);
+	float a = atan(p.y, p.x) + 2.7 * sqrt(r) - 0.85 * t;
+	float blade = fract(a * 8.0 / TAU);
+	float bevel = smoothstep(0.66, 0.98, blade);
+	float glint = pow(abs(cos(a * 4.0 - r * 12.0 + t * 2.0)), 12.0);
+	vec3 metal = mix(vec3(0.035, 0.0, 0.07), tint.rgb, 0.38 * blade + 0.52 * bevel);
+	metal += vec3(1.0, 0.05, 0.26) * (neon(blade - 0.23, 0.025) + 0.3 * glint);
+	metal += tint2.rgb * (bevel * glint + neon(blade - 0.95, 0.015));
+	float sparks = fract(32.0 * a / TAU - t - 1.6 * r);
+	metal += tint2.rgb * step(0.91, sparks) * pow(max(0.0, cos(r * 16.0 - t * 5.0)), 8.0);
+	return metal * smoothstep(0.13, 0.39, r) + tint.rgb * neon(r - 0.21, 0.006);
+}
+
+
+// The minute hand sweeps past twelve against a violet corona.
+vec3 midnight(vec2 p, float t) {
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float rays = 0.5 + 0.5 * sin(36.0 * a + t + 9.0 * r);
+	vec3 col = vec3(0.012, 0.004, 0.05) + tint.rgb * (0.14 + 0.42 * rays) * smoothstep(0.39, 0.75, r);
+	col += tint.rgb * (neon(r - 0.425, 0.008) + neon(r - 0.315, 0.003));
+	float tick = abs(fract(a * 60.0 / TAU + 0.5) - 0.5);
+	float hour = abs(fract(a * 12.0 / TAU + 0.5) - 0.5);
+	float marks = step(tick, 0.08) * step(0.374, r) + step(hour, 0.037) * step(0.335, r);
+	col += vec3(1.0, 0.76, 0.35) * marks * step(r, 0.399);
+	vec2 minute = rot(t * 0.55) * p;
+	vec2 short_hand = rot(t * 0.55 / 12.0) * p;
+	col += tint2.rgb * (neon(minute.x, 0.007) * step(0.0, minute.y) * step(minute.y, 0.37)
+			+ neon(short_hand.x, 0.012) * step(0.0, short_hand.y) * step(short_hand.y, 0.26));
+	// Crescent moons flank the dial.
+	vec2 moon = vec2(abs(p.x) - 0.65, p.y - 0.23);
+	float crescent = smoothstep(0.12, 0.115, length(moon)) * smoothstep(0.105, 0.11, length(moon + vec2(0.05, -0.03)));
+	return col + tint2.rgb * (crescent + 0.25 * exp(-length(moon) * 10.0));
+}
+
+
 void fragment() {
 	vec2 uv = UV;
 	vec2 p = vec2((uv.x - 0.5) * ASPECT, 0.5 - uv.y);    // centred, y up, |y| <= 0.5
@@ -426,6 +465,10 @@ void fragment() {
 		col = circuit(p, t);
 	} else if (motif == 8) {
 		col = stars(p, t);
+	} else if (motif == 9) {
+		col = hurricane(p, t);
+	} else if (motif == 10) {
+		col = midnight(p, t);
 	} else {
 		col = grid(uv, t);
 	}

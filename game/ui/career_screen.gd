@@ -267,7 +267,7 @@ func _play_match() -> void:
 	GameState.career_result = ""
 	GameState.match_entrants = career.entrants()
 	GameState.rules = card["rules"]
-	GameState.belts = career.belts()
+	GameState.belts = career.belts(GameState.match_entrants.size() == 4)
 	AudioDirector.play_music("", 0.6)
 	AudioDirector.crowd_ambience(false)
 	get_tree().change_scene_to_file("res://match/match.tscn")

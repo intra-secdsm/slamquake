@@ -19,7 +19,9 @@ var _cine_left := 0.0
 var _cine_angle := 0.0
 var _cine_blend := 0.0
 var _follow: Node3D
-var _follow_wide := false
+var _partner: Node3D
+var _stage_time := 0.0
+var _stage_length := 0.0
 
 
 func _ready() -> void:
@@ -40,31 +42,37 @@ func cinematic(subjects: Array, facing: Vector3, seconds: float) -> void:
 	_cine_blend = 0.0
 
 
-## Entrance camera: walk backwards in front of `target` (null returns to the hard cam).
-## `wide` pulls right back to show the stage, the titantron and the pyro behind them.
-func follow(target: Node3D, wide := false) -> void:
-	var was := _follow
+## Sweep across the stage, then push in for a low tracking shot down the ramp.
+## Aim between both members of a team. Cutting back to the ring clears both targets.
+func follow(target: Node3D, stage_length := 0.0, partner: Node3D = null) -> void:
 	_follow = target
-	_follow_wide = wide
-	if target and was == null:
-		global_transform = _follow_xform(target)
-	elif target == null and was != null:
+	_partner = partner
+	_stage_time = 0.0
+	_stage_length = stage_length
+	if target:
+		fov = 50.0
+		_frame_entrance()
+	else:
 		_snap()
 
 
-func _follow_xform(target: Node3D) -> Transform3D:
-	var chest := target.global_position + Vector3.UP * 1.35
-	var to_ring := Vector3(-chest.x, 0, -chest.z)
-	to_ring = to_ring.normalized() if to_ring.length() > 0.5 else Vector3.BACK
-	var side := to_ring.cross(Vector3.UP)
-	var pos := chest + to_ring * 5.2 + side * 1.5 + Vector3.UP * 0.5
-	var aim := chest
-	if _follow_wide:
-		pos = chest + to_ring * 10.0 + side * 2.2 + Vector3.UP * 0.6
-		aim = chest + Vector3.UP * 1.1 - side * 0.6
-	var x := Transform3D.IDENTITY.looking_at(aim - pos, Vector3.UP)
-	x.origin = pos
-	return x
+func _frame_entrance() -> void:
+	var feet := _follow.global_position
+	if _partner:
+		feet = feet.lerp(_partner.global_position, 0.5)
+	var pose := smoothstep(0.0, _stage_length, _stage_time) if _stage_length > 0.0 else 1.0
+	var walk := smoothstep(0.0, 1.55, _stage_time - _stage_length)
+	var start := Vector3(-2.1, 3.4, 9.4)
+	var end := Vector3(0.55, 1.05, 8.0)
+	var tracking := Vector3(1.05, 0.88, 3.9 if _partner else 3.15)
+	var offset := start.lerp(end, pose).lerp(tracking, walk)
+	var aim := Vector3(0.0, lerpf(3.05, 2.82, pose), 0.0)
+	aim = aim.lerp(Vector3(-0.32, 1.1, 0), walk)
+	# Leave room for the team's longer nameplate on the lower left.
+	if _partner:
+		aim.x -= lerpf(1.38, 0.32, walk)
+		offset.z += (1.0 - walk) * 0.65
+	look_at_from_position(feet + offset, feet + aim)
 
 
 func in_cinematic() -> bool:
@@ -88,8 +96,8 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(_follow):
 			_follow = null
 		else:
-			global_transform = global_transform.interpolate_with(_follow_xform(_follow), clampf(delta * 3.0, 0.0, 1.0))
-			fov = 50.0
+			_stage_time += delta
+			_frame_entrance()
 			return
 	_update(clampf(delta * follow_speed, 0.0, 1.0))
 	if _cine_left > 0.0:

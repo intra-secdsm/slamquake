@@ -343,11 +343,13 @@ func rank_of(id: String) -> int:
 
 
 ## Belts to wear to the ring: roster id -> 1 (World title) or 2 (tag titles).
-func belts() -> Dictionary:
+func belts(tag_match := false) -> Dictionary:
 	var out := {}
 	for id in tag_champs:
 		out[id] = 2
-	out[champion] = 1
+	# A double champion brings the tag belt when wrestling with a partner.
+	if not tag_match or not out.has(champion):
+		out[champion] = 1
 	return out
 
 
