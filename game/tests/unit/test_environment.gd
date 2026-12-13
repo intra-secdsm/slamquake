@@ -168,6 +168,122 @@ func test_rope_toss_through_the_table() -> void:
 	assert_false(m.tables[0].intact, "table smashed")
 
 
+func _step_onto_apron(out: Vector3) -> void:
+	_place(a, out * lim + Vector3.UP * Ring.canvas_height(), out)
+	ca.hold_move = out
+	ca.press = "grapple"
+	await wait_physics_frames(2)
+	ca.hold_move = Vector3.ZERO
+	assert_eq(a.state, S.APRON_OUT)
+	assert_true(await _wait_until(func() -> bool: return a.state == S.LEDGE, 55))
+	assert_false(a.outside)
+	assert_false(a.on_apron(), "the legal wrestler remains in play")
+	assert_gt(a.global_position.dot(out), float(Ring.spec().post_half))
+	assert_lt(a.global_position.dot(out), Ring.canvas_half())
+
+
+func test_apron_returns_to_the_same_edge(p = use_parameters([
+		[Vector3.RIGHT, 0.88, "block"], [Vector3.LEFT, 1.12, "grapple"],
+		[Vector3.FORWARD, 1.0, ""], [Vector3.BACK, 1.0, "block"]])) -> void:
+	_set_height(a, p[1])
+	_place(b, Vector3.UP * Ring.canvas_height(), Vector3.RIGHT)
+	await _step_onto_apron(p[0])
+	ca.press = p[2]
+	assert_true(await _wait_until(func() -> bool: return a.state == S.APRON_BACK, 165))
+	assert_true(await _wait_until(func() -> bool: return a.state == S.IDLE, 70))
+	assert_almost_eq(a.global_position.dot(p[0]), lim, 0.04)
+	assert_gt(a.facing().dot(-p[0]), 0.99)
+	assert_false(a.outside)
+	assert_eq(a.collision_layer, 2)
+
+
+func test_apron_attacks_land_on_the_floor(p = use_parameters([
+		["punch", "dive_apron_elbow"], ["kick", "dive_apron_splash"], ["kick", "crossbody"]])) -> void:
+	_place(b, Vector3(-5.0, 0, 0), Vector3.RIGHT)
+	b.outside = true
+	if p[1] != "crossbody":
+		b._go_down(3.0)
+	await _step_onto_apron(Vector3.LEFT)
+	var landings := []
+	a.landed_on_canvas.connect(func(_w, at, _strength, _finisher): landings.append(at.y))
+	var hp := b.health
+	ca.press = p[0]
+	await wait_physics_frames(2)
+	assert_eq(a.state, S.DIVE)
+	assert_eq(a._dive_kind, p[1])
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 60))
+	assert_eq(landings, [0.0])
+	assert_lt(b.health, hp)
+	assert_true(a.outside)
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DOWN, 70))
+	assert_lt(a.global_position.y, 0.1)
+	assert_gt(m.outside_count(), 0)
+
+
+func test_apron_dive_can_be_dodged(p = use_parameters(["roll_in", "sidestep"])) -> void:
+	_place(b, Vector3(-4, 0, 0), Vector3.RIGHT)
+	b.outside = true
+	await _step_onto_apron(Vector3.LEFT)
+	ca.press = "punch"
+	await wait_physics_frames(3)
+	var hp := a.health
+	var theirs := b.health
+	var landing := a._dive_to
+	if p == "roll_in":
+		b._start_root_anim(S.ENTER_RING, "enter_ring")
+	else:
+		cb.hold_move = Vector3.BACK
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 55))
+	assert_eq(a._dive_to, landing)
+	assert_eq(b.health, theirs)
+	assert_lt(a.health, hp)
+	assert_true(a.outside)
+
+
+func test_apron_dive_without_a_floor_target_is_a_miss() -> void:
+	_place(b, Vector3.UP * Ring.canvas_height(), Vector3.RIGHT)
+	await _step_onto_apron(Vector3.LEFT)
+	var hp := a.health
+	ca.press = "kick"
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 60))
+	assert_eq(a._dive_kind, "whiff")
+	assert_lt(a.health, hp)
+	assert_true(a.outside)
+
+
+func test_apron_crossbody_breaks_the_table(p = use_parameters([true, false])) -> void:
+	a.ragdoll_falls = p
+	b.ragdoll_falls = p
+	_place(b, Vector3(5.2, 0, 0), Vector3.LEFT)
+	b.outside = true
+	await _step_onto_apron(Vector3.RIGHT)
+	assert_true(m.tables[0].intact)
+	var hp := a.health
+	ca.press = "kick"
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 60))
+	assert_false(m.tables[0].intact)
+	assert_lt(a.health, hp)
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DOWN, 70))
+	assert_lt(a.global_position.y, 0.1)
+
+
+func test_cpu_follows_to_the_apron_and_rechecks_the_target(p = use_parameters([true, false])) -> void:
+	_place(a, Vector3(-lim, Ring.canvas_height(), 0), Vector3.LEFT)
+	_place(b, Vector3(-4.8, 0, 0), Vector3.RIGHT)
+	b.outside = true
+	b._go_down(4.0)
+	var cpu := CpuController.new(3, 104)
+	cpu._follow_outside = true
+	cpu._target_was_outside = true
+	a.controller = cpu
+	assert_true(await _wait_until(func() -> bool: return a.state == S.LEDGE, 60))
+	if p:
+		b._start_root_anim(S.ENTER_RING, "enter_ring")
+		assert_true(await _wait_until(func() -> bool: return a.state == S.APRON_BACK, 30))
+	else:
+		assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE, 30))
+
+
 func test_climb_and_elbow_drop_from_the_top() -> void:
 	var corner := Ring.corner(0)
 	_place(a, Vector3(corner.x - 0.6, Ring.canvas_height(), corner.z - 0.6), Vector3(1, 0, 1).normalized())

@@ -148,7 +148,9 @@ func _update(t: float) -> void:
 				high_spot = true
 				# Lead the arc early and retain the landing even on a missed dive.
 				if n.state == Wrestler.State.DIVE:
-					points.append(Vector3(n._dive_to.x, Ring.canvas_height(), n._dive_to.z))
+					points.append(Vector3(n._dive_to.x, 0.0 if n.outside else Ring.canvas_height(), n._dive_to.z))
+					if n.outside:
+						floor_weight = 1.0
 					top = feet + Vector3.UP * 1.2
 				else:
 					top.y = Ring.canvas_height() + 1.28 + 2.3 * n.model_scale()

@@ -103,6 +103,16 @@ func update(w: Wrestler, delta: float) -> void:
 		Wrestler.State.DOWN, Wrestler.State.PINNED, Wrestler.State.CORNERED, Wrestler.State.CORNER_HIT:
 			mash = _rng.randf() < profile["mash"] * delta
 			return
+		Wrestler.State.LEDGE:
+			move = Vector3.ZERO
+			if w.state_time > profile["reaction"]:
+				if not w.apron_target():
+					grapple = true
+				elif _rng.randf() < 0.5:
+					punch = true
+				else:
+					kick = true
+			return
 		Wrestler.State.PERCH:
 			move = Vector3.ZERO
 			if w.state_time > profile["reaction"] + 0.3:
@@ -248,6 +258,17 @@ func _environment(w: Wrestler, target: Wrestler, dist: float, dir: Vector3, delt
 			move = _toward_ring(w)
 			return true
 		return false            # brawl on the floor
+
+	# On the way out, take a short dive if the opponent is still within reach.
+	if target.outside and _follow_outside and dist < 2.9 and w.state == Wrestler.State.IDLE:
+		var out := w.apron_direction(_toward_floor(w, target))
+		var m := w.get_parent() as Match
+		if out != Vector3.ZERO and target.global_position.dot(out) > Ring.canvas_half() \
+				and (not m or m.outside_count() < 7) and (target.can_be_hit() or target.down_time_left() > 1.5):
+			move = out
+			grapple = true
+			_follow_outside = false
+			return true
 
 	if target.outside and not target.is_down():
 		var mm := w.get_parent() as Match

@@ -63,3 +63,23 @@ apron_exit = Anim("apron_exit", [
 ], events={"tag": 0.12})
 
 ALL = [apron_wait, apron_reach, apron_enter, apron_exit]
+
+# The active wrestler faces the floor, unlike a reserve waiting for a tag.
+# Leave enough room to plant both boots even at the maximum character height.
+LEDGE = 0.7
+BRACE = merge(CROUCH, sym({"upper_arm.L": {"raise": 35, "swing": -40},
+                            "forearm.L": {"bend": 16}, "fingers.L": {"curl": 50}}),
+              {"spine": {"bend": 18}, "neck": {"bend": -14}})
+apron_out = Anim("apron_out", [
+    (0.0, STANCE), (0.2, root(STEP_OVER, 0.17)), (0.43, root(STEP_THROUGH, 0.46)),
+    (0.67, root(BRACE, LEDGE)),
+])
+apron_brace = Anim("apron_brace", [
+    (0.0, BRACE), (0.46, add(BRACE, {"spine": {"bend": 5}, "chest": {"turn": 6}})), (0.93, BRACE),
+], loop=True)
+apron_back = Anim("apron_back", [
+    (0.0, BRACE), (0.17, root(STANCE, 0, turn=90)), (0.33, root(APRON_WAIT, 0, turn=180)),
+    (0.53, root(STEP_OVER, -0.17, turn=180)), (0.77, root(STEP_THROUGH, -0.46, turn=180)),
+    (1.0, root(STANCE, -LEDGE, turn=180)),
+])
+ALL += [apron_out, apron_brace, apron_back]

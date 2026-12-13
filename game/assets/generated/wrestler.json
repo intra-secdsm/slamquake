@@ -1,5 +1,47 @@
 {
   "animations": {
+    "apron_back": {
+      "events": {},
+      "length": 1.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          -0.7
+        ],
+        "yaw": 180
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "apron_brace": {
+      "events": {},
+      "length": 0.93,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
     "apron_enter": {
       "events": {},
       "length": 0.7,
@@ -34,6 +76,27 @@
           0.85
         ],
         "yaw": 180
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "apron_out": {
+      "events": {},
+      "length": 0.67,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.7
+        ],
+        "yaw": 0.0
       },
       "root_start": {
         "pos": [
@@ -798,6 +861,48 @@
           0.8
         ],
         "yaw": 180
+      }
+    },
+    "dive_apron_elbow": {
+      "events": {},
+      "length": 0.8,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "dive_apron_splash": {
+      "events": {},
+      "length": 0.8,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
       }
     },
     "dive_elbow": {

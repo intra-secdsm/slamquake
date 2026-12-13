@@ -94,6 +94,12 @@ dive (crossbody onto a standing opponent, elbow drop/splash onto a downed one); 
 to knock them off. Grapple next to the chair to pick it up, punch to swing, grapple to drop it.
 Land someone on the ringside table to smash it.
 
+**[Apron dives](docs/img/apron-moves.webm)** — At the middle of any side, hold outward and tap
+Grapple as you reach the ropes. Facing a downed opponent on the floor, press Punch for an elbow
+drop or Kick for a splash. Either button launches a crossbody against a standing opponent.
+Press Block or Grapple to step back inside, or wait 2.5 seconds. A missed dive hurts the attacker.
+In tag matches, only the legal wrestler can set up a dive. Grapple at your corner still tags.
+
 **Reading the [match HUD](docs/img/tag-hud.png)**
 
 Each health segment represents 10 HP. The white trail shows recent damage. When you bank a

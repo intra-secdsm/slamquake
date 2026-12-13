@@ -418,3 +418,14 @@ func test_scoreboard_swaps_rows_on_tag_and_fits_long_names() -> void:
 	assert_true(meters.fighters[a1].reserve)
 	assert_eq(meters.fighters[a2].status, "LEGAL")
 	assert_false(meters.fighters[a2].reserve)
+
+
+func test_outward_grapple_at_tag_station_still_tags() -> void:
+	a1.global_position = a1.entry_spot()
+	a1.controller.hold_move = Vector3.FORWARD
+	a1.controller.press = "grapple"
+	await wait_physics_frames(2)
+	assert_false(a1.legal)
+	assert_eq(a1.state, S.APRON_EXIT)
+	assert_eq(a2.state, S.APRON_ENTER)
+	assert_eq(a1.apron_direction(Vector3.FORWARD), Vector3.ZERO)

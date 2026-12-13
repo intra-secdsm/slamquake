@@ -46,12 +46,14 @@ const NAMES := {
 	"elbow_drop": "Elbow Drop", "leg_drop": "Leg Drop", "knee_drop": "Knee Drop",
 	"dive_elbow": "Diving Elbow", "dive_splash": "Splash", "dive_moonsault": "Moonsault",
 	"dive_headbutt": "Flying Headbutt",
+	"dive_apron_elbow": "Apron Elbow", "dive_apron_splash": "Apron Splash", "dive_apron_crossbody": "Apron Crossbody",
 	"taunt": "Flex", "taunt_roar": "Roar", "taunt_zap": "Power Surge", "taunt_wings": "Spread the Wings",
 	"taunt_think": "Mastermind", "taunt_shaka": "Hang Loose", "taunt_robot": "Reboot", "taunt_star": "Reach for the Stars",
 }
 
 ## Damage when a dive lands on a downed opponent.
-const DIVE_DAMAGE := {"dive_elbow": 16.0, "dive_splash": 14.0, "dive_moonsault": 18.0, "dive_headbutt": 16.0}
+const DIVE_DAMAGE := {"dive_elbow": 16.0, "dive_splash": 14.0, "dive_moonsault": 18.0, "dive_headbutt": 16.0,
+	"dive_apron_elbow": 13.0, "dive_apron_splash": 12.0}
 
 
 static func slot(id: String) -> Dictionary:
