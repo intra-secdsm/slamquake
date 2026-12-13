@@ -316,3 +316,13 @@ func test_combo_knuckles_reach_an_opponents_face_at_the_hit_event() -> void:
 		var bone := sk.find_bone("fingers.L" if move == "jab" else "fingers.R")
 		var knuckles := sk.to_global(sk.get_bone_global_pose(bone).origin)
 		assert_lt(knuckles.distance_to(target), 0.10, move)
+
+
+func test_each_roster_motion_has_a_dedicated_victory_pose() -> void:
+	var count := 0
+	for clip: String in model.anim_player.get_animation_list():
+		if clip.begins_with("entrance_"):
+			var victory := "victory_" + clip.trim_prefix("entrance_")
+			assert_true(model.has_animation(victory), victory)
+			count += 1
+	assert_eq(count, 10)

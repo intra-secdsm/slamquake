@@ -3402,6 +3402,216 @@
         "yaw": 180
       }
     },
+    "victory_bruno_kessler": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_kai_breakwater": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_mister_midnight": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_nova_reyes": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_overclock": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_quetzal_neon": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_roxy_ravage": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_silas_wren": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_thunder_mack": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "victory_zip_volta": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
     "volt_shock_a": {
       "events": {
         "impact": 0.4

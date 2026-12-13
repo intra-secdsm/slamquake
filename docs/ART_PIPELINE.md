@@ -233,6 +233,24 @@ Keep the landing cue on the fall clip and match its final pose to `DOWN_BACK`.
 For a looping hold use `Paired(..., loop=True)` and match both partners'
 poses and roots at the ends of the cycle.
 
+### Closing shot
+
+[Watch the victory poses](img/closing-shot.webm) · [Tag title defence](img/tag-victory.png)
+
+The preview cuts directly to three scripted results. Thunder Mack wins the World
+title, Zip Volta and Quetzal Neón retain their tag titles, and Roxy Ravage wins
+a singles match.
+
+Each movement style needs a three-second, non-looping `victory_<motion_id>`
+clip in `blender/wrestle_gen/anims/victory.py`. Created wrestlers use the same
+style as their walk. Rebuild with `tools/build_assets.sh wrestler`.
+
+The closing camera frames copies of the winners at centre ring so a partner on
+the apron can join the shot without changing the match state. The pose lands
+about 0.71 seconds in, on the sustained brass chord in the 126 BPM title theme.
+If the music changes, check the belt and name card cue in
+`game/match/closing_shot.gd` against the new recording.
+
 ### Instant replay
 
 [Watch both replay angles](img/replays.webm) · [Thunder Bomb in slow motion](img/replay.png)
