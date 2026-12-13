@@ -180,6 +180,7 @@ func test_a_reversed_finisher_gets_no_finisher_treatment() -> void:
 	def.global_position = Vector3(0.45, Ring.canvas_height(), 0)
 	att.gain_momentum(Wrestler.MOMENTUM_MAX)
 	m.arena.heat = 0.3
+	Settings.replays = true
 	att._start_finisher(def)
 	await wait_physics_frames(2)
 	assert_true(att.performing("volt_shock"))
@@ -192,5 +193,7 @@ func test_a_reversed_finisher_gets_no_finisher_treatment() -> void:
 		slowest = minf(slowest, Engine.time_scale)
 		hottest = maxf(hottest, m.arena.heat)
 		await wait_process_frames(1)
+	Settings.replays = false
+	assert_eq(m.replay.frames_since("finisher"), -1, "a countered move cannot win the replay")
 	assert_eq(slowest, 1.0, "no slow motion")
 	assert_lt(hottest, 0.8, "no finisher crowd pop")

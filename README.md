@@ -149,8 +149,10 @@ Mister Midnight. The career saves after every show to `user://career.json`, and 
 **Presentation:** matches open with entrances (theme music, pyro, the titantron, a walk down the ramp);
 press any button to skip. Every wrestler walks, runs and stands in their own way. The crowd chants
 as a match heats up, gasps at two and roars at a late kick-out, and the winner leaves to a short
-reprise of their own theme (a fanfare on title nights). Pinfall wins get a slow-motion VHS instant replay of the finish. **Options**
-(main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances and replays,
+reprise of their own theme (a fanfare on title nights). After a pinfall, the [instant replay](docs/img/replays.webm)
+slows down at the winning team's finisher or the referee's third slap. Press **Enter** or **A** to skip.
+
+**Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances and replays,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
 
 ## Testing

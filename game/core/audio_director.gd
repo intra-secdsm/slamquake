@@ -3,6 +3,9 @@ extends Node
 ## crossfades) and the looping crowd bed whose level follows the match's heat.
 ## Buses: SFX, Music, Crowd (created by Settings).
 
+## One-shots only. The replay captures the chosen pitch and volume once.
+signal cue_played(stream: AudioStream, bus: StringName, at: Vector3, db: float, pitch: float)
+
 const SFX_DIR := "res://assets/audio/sfx/"
 const MUSIC_DIR := "res://assets/audio/music/"
 const VOICES := 16
@@ -175,6 +178,7 @@ func play_crowd(sfx: String, volume_db: float) -> void:
 	player.volume_db = volume_db
 	player.pitch_scale = _rng.randf_range(0.97, 1.03)
 	player.play()
+	cue_played.emit(player.stream, player.bus, Vector3.ZERO, volume_db, player.pitch_scale)
 
 
 ## Briefly move the crowd bed behind an impact. Leave the user's bus levels alone.
@@ -193,6 +197,8 @@ func play(sfx: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float 
 	p.volume_db = volume_db
 	p.pitch_scale = 1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter)
 	p.play()
+	if sfx != "bell" and sfx != "bell_triple":
+		cue_played.emit(p.stream, p.bus, at, volume_db, p.pitch_scale)
 
 
 ## Crowd ambience level (0..1): a murmur that swells into a roar.

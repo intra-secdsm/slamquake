@@ -392,3 +392,125 @@ func test_widest_created_team_fits_inside_the_plate() -> void:
 	card.present(pair, subtitle, Color.BLACK, false)
 	assert_lte(card._measure(pair, card._title_size), EntranceCard.MAX_TEXT)
 	assert_lte(card._measure(subtitle, card._sub_size), EntranceCard.MAX_TEXT)
+
+
+func test_replay_skip_restores_the_exact_live_state() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	for w in m.wrestlers:
+		w.controller = null
+	await wait_physics_frames(45)
+	var here := a.global_transform
+	a.set_physics_process(false)
+	var camera := get_viewport().get_camera_3d()
+	var position_before := m.camera.global_transform
+	var restored := []
+	m.replay.done.connect(func(): restored.append(m.camera.global_transform))
+	watch_signals(m.replay)
+	m.replay.play(40, 40, [a, b])
+	await wait_process_frames(5)
+	assert_ne(get_viewport().get_camera_3d(), camera)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	get_viewport().push_input(key)
+	await wait_process_frames(4)
+	assert_signal_emit_count(m.replay, "done", 1)
+	assert_same(get_viewport().get_camera_3d(), camera)
+	assert_false(a.is_physics_processing())
+	assert_true(a.global_transform.is_equal_approx(here))
+	assert_eq(restored, [position_before])
+	assert_true(m.camera.is_processing())
+	key.pressed = false
+	get_viewport().push_input(key)
+
+
+func test_replay_recreates_contacts_without_applying_damage() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	for w in m.wrestlers:
+		w.controller = null
+	await wait_physics_frames(10)
+	m.replay.mark("hit")
+	b.struck.emit(a, b, Strikes.get_move("jab"), false)
+	AudioDirector.play("jab", b.global_position)
+	await wait_physics_frames(52)
+	var health := b.health
+	var momentum := a.momentum
+	var seen := []
+	m.replay.child_entered_tree.connect(func(n: Node):
+		if n is HitFx or n is AudioStreamPlayer3D:
+			seen.append(n.get_class()))
+	await m.replay.play(m.replay.frames_since("hit") + 4, 28, [a, b])
+	assert_eq(seen.count("Node3D"), 1, "one strike burst")
+	assert_eq(seen.count("AudioStreamPlayer3D"), 1, "one recorded impact sound")
+	assert_eq(b.health, health)
+	assert_eq(a.momentum, momentum)
+	assert_eq(Engine.time_scale, 1.0)
+
+
+func test_replay_shows_intact_table_before_break_and_restores_live_ropes() -> void:
+	Settings.replays = true
+	await _start_match()
+	for w in m.wrestlers:
+		w.controller = null
+	var ropes := m.ring.ropes
+	ropes.set_physics_process(false)
+	var still := ropes.capture_pose()
+	await wait_physics_frames(12)
+	var table := m.tables[0]
+	table.smash()
+	ropes.ropes[0].offset = Vector3.UP * 0.25
+	var bent := ropes.capture_pose()
+	await wait_physics_frames(12)
+	m.replay.play(22, 21, m.wrestlers)
+	assert_eq(ropes.capture_pose(), still)
+	var copies := m.replay._stage._copies
+	assert_eq(copies.size(), 2 + FoldingTable.PIECES)
+	assert_true(copies[1].visible, "intact tabletop")
+	assert_false(copies.back().visible, "no future fragments")
+	await wait_seconds(0.47)
+	assert_false(copies[1].visible)
+	assert_true(copies.back().visible)
+	await wait_for_signal(m.replay.done, 3.0)
+	assert_false(table.intact)
+	assert_false(table._intact_mesh.visible)
+	assert_eq(ropes.capture_pose(), bent)
+	assert_false(ropes.is_physics_processing())
+
+
+func test_replay_slow_motion_centres_on_confirmed_landing() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	a.controller = null
+	b.controller = null
+	a.global_position = Vector3(-0.45, Ring.canvas_height(), 0)
+	b.global_position = Vector3(0.45, Ring.canvas_height(), 0)
+	a.rotation.y = PI / 2
+	a._start_finisher(b)
+	await wait_physics_frames(5)
+	assert_eq(m.replay.frames_since("finisher"), -1)
+	for i in 240:
+		if m.replay.frames_since("finisher") > 0:
+			break
+		await wait_physics_frames(1)
+	var ago := m.replay.frames_since("finisher")
+	assert_true(m.replay.has_runup(ago, 0.65))
+	assert_eq(m._finisher_by, [a, b])
+	assert_eq(m._finish_name, a.finisher_name())
+	await wait_seconds(0.8)
+	assert_lt(m.replay._speed(0.0, false), m.replay._speed(-0.6, false))
+	assert_lt(m.replay._speed(0.0, false), m.replay._speed(0.6, false))
+	var effects := []
+	m.replay.child_entered_tree.connect(func(n: Node):
+		if n is HitFx or n is AudioStreamPlayer:
+			effects.append(n.get_class()))
+	await m.replay.highlight(m.replay.frames_since("finisher"), 0.2, 0.4, [a, b], m._finish_name, false)
+	assert_eq(effects.count("Node3D"), 1, "one landing")
+	assert_eq(effects.count("AudioStreamPlayer"), 1, "one crowd reaction")

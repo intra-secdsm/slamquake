@@ -23,7 +23,7 @@ void fragment() {
 	col.b = texture(screen, uv - vec2(bleed, 0.0)).b;
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
 	col = mix(col, vec3(l) * vec3(1.05, 1.0, 0.92), 0.3 * strength);
-	col *= 0.86 + 0.14 * sin(SCREEN_UV.y * 1100.0);
+	col *= 1.0 - 0.14 * strength * (1.0 - sin(SCREEN_UV.y * 1100.0));
 	col += (rand(SCREEN_UV * vec2(t * 3.1, t * 1.7)) - 0.5) * 0.09 * strength;
 	col += band * 0.12 * strength;
 	vec2 v = SCREEN_UV - 0.5;
