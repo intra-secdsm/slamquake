@@ -146,3 +146,18 @@ func test_changing_an_option_leaves_a_maximized_window_alone() -> void:
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, true), D.WINDOW_MODE_FULLSCREEN)
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, true), D.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, false), D.WINDOW_MODE_WINDOWED)
+
+
+func test_camera_options_are_independent_and_fit_the_panel() -> void:
+	menu._show_options()
+	await wait_process_frames(2)
+	for key in ["reduce_shake", "reduce_flashes"]:
+		var row: Button = menu._opt_rows[menu.OPTIONS.find(key)]
+		assert_true(Settings._keys().has(key))
+		row.pressed.emit()
+		assert_true(Settings.get(key))
+		assert_string_contains(row.text, "On")
+		row.pressed.emit()
+		assert_false(Settings.get(key))
+	var box := menu._credits_button.get_parent() as VBoxContainer
+	assert_lte(box.get_global_rect().end.y, 1040.0)

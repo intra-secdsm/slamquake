@@ -164,6 +164,11 @@ slows down at the winning team's finisher or the referee's third slap. Press **E
 **Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances and replays,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
 
+The camera pulls back for [top-rope dives](docs/img/live-dive.png) and tag saves, then tilts down
+for [ringside action](docs/img/ringside-camera.png). In **Options**, turn on **Reduce camera shake**
+to stop impact jolts or **Reduce flashes** to tone down entrances, crowd flashes and big hits.
+Both start off and save independently. Moving spotlights and some bright effects remain.
+
 ## Testing
 
 ```bash

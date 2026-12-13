@@ -14,6 +14,8 @@ var fullscreen := false
 var crt := true             ## CRT filter on the menus
 var entrances := true       ## wrestler entrances before matches
 var replays := true         ## instant replay of the finish
+var reduce_shake := false
+var reduce_flashes := false
 var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution
 
 signal changed
@@ -85,7 +87,8 @@ static func window_mode_for(now: DisplayServer.WindowMode, want_fullscreen: bool
 
 
 func _keys() -> Array[String]:
-	return ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "crt", "entrances", "replays", "high_quality"]
+	return ["music_volume", "sfx_volume", "crowd_volume", "fullscreen", "crt", "entrances", "replays", "high_quality",
+		"reduce_shake", "reduce_flashes"]
 
 
 static func _bus(bus_name: String, linear: float) -> void:

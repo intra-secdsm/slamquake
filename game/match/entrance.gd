@@ -135,7 +135,7 @@ func _side(members: Array) -> void:
 		subtitle = Roster.THEME_NAMES.get(theme, "SLAMQUAKE!").to_upper()
 	m.hud.name_card(names, title if champion else subtitle, color, champion)
 	_pyro = Pyro.fire(self, stage + Vector3(0, 0, 1.0), color, pyro)
-	_light.light_energy = 14.0
+	_light.light_energy = 2.0 if Settings.reduce_flashes else 14.0
 	_light.create_tween().tween_property(_light, "light_energy", 6.0, beat)
 	m.excite(0.5, 0.8)
 	if await _wait(hold):

@@ -59,6 +59,13 @@ static func prewarm(camera: Camera3D) -> void:
 				child.visible = false
 			if child is CPUParticles3D:
 				child.local_coords = true
+				# Billboard particles discard the parent scale. Shrink only the
+				# warm-up quad so the first live frames never get a dust cloud.
+				if child.mesh == _dust_mesh:
+					var tiny := QuadMesh.new()
+					tiny.material = _dust_mesh.material
+					tiny.size = _dust_mesh.size * 0.001
+					child.mesh = tiny
 
 
 static func dust(parent: Node, at: Vector3, strength := 1.0, finisher := false,
@@ -92,7 +99,7 @@ static func dust(parent: Node, at: Vector3, strength := 1.0, finisher := false,
 	puff.mesh = _dust_mesh
 	fx.add_child(puff)
 	puff.emitting = true
-	if finisher and is_equal_approx(at.y, Ring.canvas_height()):
+	if finisher and not Settings.reduce_flashes and is_equal_approx(at.y, Ring.canvas_height()):
 		var wave := fx._animate("Shockwave", _wave, 0.44)
 		wave.set_instance_shader_parameter("half_width", Ring.canvas_half())
 		wave.set_instance_shader_parameter("accent", accent)
@@ -115,6 +122,8 @@ func _animate(label: String, shape: Mesh, duration: float) -> MeshInstance3D:
 
 
 func _burst(blow: Vector3, power: float, lift := 0.0) -> void:
+	if Settings.reduce_flashes:
+		return
 	var sparks := _animate("Sparks", _sparks, 0.13 + 0.06 * power)
 	if not blow.is_zero_approx():
 		sparks.rotation.y = atan2(-blow.z, blow.x)
