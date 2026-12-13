@@ -531,6 +531,48 @@ func test_replay_recreates_contacts_without_applying_damage() -> void:
 	assert_eq(Engine.time_scale, 1.0)
 
 
+func test_ragdoll_table_replay_keeps_break_and_landing_in_sync() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	a.controller = null
+	b.controller = null
+	b.ragdoll_falls = true
+	var table := m.tables[0]
+	watch_signals(table)
+	var lim := float(Ring.spec()["post_half"]) - Wrestler.ROPE_MARGIN
+	a.global_position = Vector3(lim - 1.2, Ring.canvas_height(), 0.0)
+	b.global_position = Vector3(lim - 0.3, Ring.canvas_height(), 0.0)
+	a.partner = b
+	a._start_rope_toss(Vector3.RIGHT)
+	var clip := b.model.anim_player.current_animation
+	assert_true(clip.contains("_table_"))
+	await wait_physics_frames(82)
+	assert_eq(b.state, Wrestler.State.DOWN)
+	var health := b.health
+	var tape := m.replay
+	var first := -1
+	for i in tape._buf.size():
+		if tape._buf[i].props.size() > 2:
+			first = i
+			break
+	assert_gt(first, 2)
+	if first < 3:
+		return
+	tape._stage.begin(tape)
+	tape._apply(first - 2)
+	assert_eq(b.model.anim_player.current_animation, clip)
+	assert_true(tape._stage._copies[1].visible)
+	tape._apply(first + 15)
+	assert_false(tape._stage._copies[1].visible)
+	for i in 6:
+		assert_lt(tape._stage._copies[i + 2].global_position.y, 0.45, "slab falls clear")
+	tape._stage.restore()
+	assert_signal_emit_count(table, "broken", 1)
+	assert_eq(b.health, health)
+
+
 func test_replay_shows_intact_table_before_break_and_restores_live_ropes() -> void:
 	Settings.replays = true
 	await _start_match()

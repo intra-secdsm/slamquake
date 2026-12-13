@@ -589,3 +589,36 @@ func test_rope_tossed_victim_lands_without_a_jump(p = use_parameters([
 	assert_almost_eq(b.global_position.y, 0.0, 0.05, "on the floor")
 	_assert_lands_without_a_jump(trace, S.PAIRED, "rope toss a=%.2f d=%.2f" % [p[0], p[1]])
 
+
+
+func test_ragdoll_floor_slam_reacts_only_on_a_confirmed_break() -> void:
+	b.ragdoll_falls = true
+	var table := m.tables[0]
+	var at := table.global_position
+	at.y = 0.0
+	a.outside = true
+	b.outside = true
+	_place(a, at, Vector3.FORWARD)
+	_place(b, at + Vector3.FORWARD, Vector3.BACK)
+	a._start_paired("body_slam", b)
+	assert_eq(b.model.anim_player.current_animation, "body_slam_d")
+	assert_true(await _wait_until(func() -> bool: return not table.intact, 90))
+	assert_true(b.model.anim_player.current_animation.begins_with("ragdoll_body_slam_d"))
+	assert_almost_eq(b.model.anim_player.current_animation_position, 0.98, 0.05)
+	assert_eq(b.model.anim_player.speed_scale, 0.0)
+	assert_true(await _wait_until(func() -> bool: return b.state == S.DOWN, 50))
+
+
+func test_another_landing_breaks_the_table_mid_flight() -> void:
+	b.ragdoll_falls = true
+	_place(b, Vector3(lim - 0.1, Ring.canvas_height(), 0.0), Vector3.LEFT)
+	_place(a, Vector3(lim - 1.0, Ring.canvas_height(), 0.0), Vector3.RIGHT)
+	b.receive_strike(a, Strikes.get_move("clothesline"))
+	await wait_physics_frames(24)
+	var player := b.model.anim_player
+	assert_true(player.current_animation.contains("_table_"))
+	var time := player.current_animation_position
+	m._on_landed_outside(a, m.tables[0].global_position)
+	assert_false(player.current_animation.contains("_table_"))
+	assert_almost_eq(player.current_animation_position, time, 0.001)
+	assert_true(await _wait_until(func() -> bool: return b.state == S.DOWN, 65))

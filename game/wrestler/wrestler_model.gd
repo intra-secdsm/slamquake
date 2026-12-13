@@ -49,6 +49,7 @@ var _model: Node3D
 # with the root track's index and the untouched source key heights. See _set_absolute_root_height().
 var _absolute_root: Array[Dictionary] = []
 var _absolute_root_height := 1.0
+var _clearance: RagdollFall.ApronClearance
 
 
 func _ready() -> void:
@@ -336,3 +337,32 @@ func _set_absolute_root_height(height: float) -> void:
 			var p: Vector3 = a.track_get_key_value(t, k)
 			p.y = rest + (heights[k] - rest) / height
 			a.track_set_key_value(t, k, p)
+
+
+## Keep this active for the entire tape, even when a replay rewinds to
+## a ringside recovery that happened before the first rope fall.
+func set_apron_clearance(enabled: bool) -> void:
+	if enabled and _clearance == null:
+		_clearance = RagdollFall.ApronClearance.new()
+		_clearance.player = anim_player
+		skeleton.add_child(_clearance)
+	if _clearance:
+		_clearance.active = enabled
+
+
+## Cache by half-metre/second push in the model's private animation library.
+## Keeping old variants lets a single replay show several different falls.
+func ragdoll_clip(clip: String, push: float, tabletop := 0.0) -> String:
+	var bucket := clampi(roundi(push * 2.0), 0, 10)
+	var height := clampf(look.height, 0.88, 1.12)
+	var variant := "ragdoll_%s_%d_%d" % [clip, bucket, roundi(height * 1000)]
+	if tabletop > 0.0:
+		variant += "_table_%d" % roundi(tabletop * 1000)
+	if not anim_player.has_animation(variant):
+		var source := anim_player.get_animation(clip)
+		var info: Dictionary = manifest().animations[clip]
+		var drop := -float(info.root_end.pos[1])
+		var impact := 0.0 if clip in RagdollFall.CLIPS else float(info.events.impact)
+		var fall := RagdollFall.bake(skeleton, source, bucket * 0.5, height, drop, impact, tabletop)
+		anim_player.get_animation_library(&"").add_animation(variant, fall)
+	return variant
