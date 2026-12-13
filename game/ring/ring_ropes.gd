@@ -155,6 +155,27 @@ func _physics_process(delta: float) -> void:
 		r.mesh.surface_update_vertex_region(0, 0, r.vertices.to_byte_array())
 
 
+## Store the bend point and displacement. Velocities and held contacts stay live.
+func capture_pose() -> PackedVector4Array:
+	var pose := PackedVector4Array()
+	for r in ropes:
+		pose.append(Vector4(r.offset.x, r.offset.y, r.offset.z, r.contact))
+	return pose
+
+
+func show_pose(pose: PackedVector4Array) -> void:
+	for i in ropes.size():
+		var r := ropes[i]
+		var v := pose[i]
+		var offset := Vector3(v.x, v.y, v.z)
+		if r.offset == offset and is_equal_approx(r.contact, v.w):
+			continue
+		r.offset = offset
+		r.contact = v.w
+		_update_vertices(r)
+		r.mesh.surface_update_vertex_region(0, 0, r.vertices.to_byte_array())
+
+
 ## Keep the mesh and index buffer when a landing wakes all twelve ropes.
 ## Only the centre of each cross section changes during the spring motion.
 func _update_vertices(r: Rope) -> void:

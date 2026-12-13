@@ -29,6 +29,7 @@ var chairs: Array[Chair] = []
 var _pin: Dictionary = {}          # {attacker, defender}
 var _saved := false
 var _finisher_by: Array = []
+var _finish_name := ""
 var _last_pin_attacker: Wrestler
 var _last_pin_defender: Wrestler
 var _count := 0
@@ -248,6 +249,7 @@ func _on_count(n: int) -> void:
 	if n == 2:
 		AudioDirector.play_crowd("crowd_gasp", -9.0)
 	elif n >= 3:
+		replay.mark("three")
 		_finish(_pin["attacker"], _pin["defender"])
 
 
@@ -375,7 +377,7 @@ func _on_struck(attacker: Wrestler, victim: Wrestler, move: Dictionary, blocked:
 			at += Vector3.UP * 0.12 * victim.model_scale()
 	if heavy:
 		AudioDirector.duck_crowd()
-	HitFx.spawn(self, at, heavy, blow)
+	replay.strike(at, heavy, blow)
 	camera.shake(1.0 if heavy else 0.35)
 
 
@@ -446,7 +448,7 @@ func _on_corner_hit(w: Wrestler) -> void:
 	var outward := -w.facing()
 	var at := w.global_position + Vector3.UP * 1.08
 	ring.ropes.push(at, outward * 4.5, 1.05)
-	HitFx.spawn(self, at, true, outward)
+	replay.strike(at, true, outward)
 	AudioDirector.duck_crowd()
 	camera.shake(0.8)
 
@@ -459,9 +461,13 @@ func _on_landed(w: Wrestler, at: Vector3, strength: float, finisher: bool) -> vo
 	if finisher and w.partner:
 		var entry := Roster.get_entry(int(w.partner.get_meta("roster", 0)))
 		accent = entry.get("color", accent)
-	HitFx.dust(self, at, strength, finisher, accent)
+	replay.landing(at, strength, finisher, accent)
 	camera.shake(0.8 * strength)
 	if finisher:
+		if w.partner:
+			replay.mark("finisher")
+			_finisher_by = [w.partner, w]
+			_finish_name = w.partner.finisher_name()
 		# Only confirmed impacts get the flash and pop, even after a late reversal.
 		hud.flash()
 		camera.shake(2.0)
@@ -499,8 +505,6 @@ func _on_special_ready(w: Wrestler) -> void:
 func _finisher_cinematic(w: Wrestler, id: String) -> void:
 	var mv := Grapples.get_move(id)
 	var impact := float(mv["events"].get("impact", 1.0))
-	replay.mark("finisher")
-	_finisher_by = [w, w.partner]
 	hud.banner(w.finisher_name() + "!", impact + 0.6)
 	camera.cinematic([w, w.partner], w.facing(), float(mv["length"]) + 0.3)
 	AudioDirector.play_crowd("crowd_ooh", -6.0)
@@ -514,22 +518,22 @@ func _finisher_cinematic(w: Wrestler, id: String) -> void:
 	Engine.time_scale = 1.0
 
 
-## The finish again, on tape: the last finisher if it was recent, else the run-up to the pin.
+## Use the winning side's last confirmed finisher on the pinned wrestler.
+## Otherwise follow the cover through the referee's third slap.
 func _play_replay() -> void:
 	var hz := Engine.physics_ticks_per_second
 	var ago := replay.frames_since("finisher")
-	var subjects: Array = _finisher_by.filter(func(n: Variant) -> bool: return is_instance_valid(n))
-	var start := ago + int(0.3 * hz)
-	var length := int(3.2 * hz)
-	if ago < 0 or subjects.size() < 2:
-		ago = replay.frames_since("pin")
-		if ago < 0:
-			return
-		start = ago + int(3.5 * hz)
-		length = int(4.0 * hz)
-		subjects = [_last_pin_attacker, _last_pin_defender]
 	hud.banner("", 0.0)
-	await replay.play(start, length, subjects)
+	if replay.has_runup(ago, 0.65) and _finisher_by.size() == 2 and _finisher_by[0].team == _winning_team \
+			and _finisher_by[1] == _last_pin_defender:
+		await replay.highlight(ago, 2.1, 1.05, _finisher_by, _finish_name, false)
+		return
+	ago = replay.frames_since("three")
+	var cover := replay.frames_since("pin")
+	if ago < 0:
+		return
+	var runup := clampf(float(cover - ago) / hz + 1.45, 3.0, 5.2)
+	await replay.highlight(ago, runup, 0.24, [_last_pin_attacker, _last_pin_defender], "PINFALL", true)
 
 
 func _exit_tree() -> void:

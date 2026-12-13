@@ -11,6 +11,24 @@ static var _spray_fade: Gradient
 static var _sparks: QuadMesh
 static var _wave: PlaneMesh
 
+var _animations: Array[Tween] = []
+
+
+## A replay has its own clock. Stretch the spray, glow and shader curves together.
+func set_playback_speed(speed: float) -> void:
+	for animation in _animations:
+		if animation.is_valid():
+			animation.set_speed_scale(speed)
+	for child in get_children():
+		if child is CPUParticles3D:
+			child.speed_scale = speed
+
+
+func _tween() -> Tween:
+	var animation := create_tween()
+	_animations.append(animation)
+	return animation
+
 
 func _init() -> void:
 	# Match itself processes pause-menu input even when the fight is frozen.
@@ -24,7 +42,7 @@ static func spawn(parent: Node, at: Vector3, heavy: bool, blow := Vector3.ZERO) 
 	fx.global_position = at
 	fx._sweat(heavy, blow)
 	fx._burst(blow, 1.0 if heavy else 0.64)
-	fx.create_tween().tween_callback(fx.queue_free).set_delay(0.6)
+	fx._tween().tween_callback(fx.queue_free).set_delay(0.6)
 	return fx
 
 
@@ -80,7 +98,7 @@ static func dust(parent: Node, at: Vector3, strength := 1.0, finisher := false,
 		wave.set_instance_shader_parameter("accent", accent)
 	if finisher or strength >= 1.2:
 		fx._burst(Vector3.ZERO, 1.65 if finisher else 0.78, 0.2)
-	fx.create_tween().tween_callback(fx.queue_free).set_delay(0.75)
+	fx._tween().tween_callback(fx.queue_free).set_delay(0.75)
 	return fx
 
 
@@ -90,7 +108,7 @@ func _animate(label: String, shape: Mesh, duration: float) -> MeshInstance3D:
 	node.mesh = shape
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
-	var tw := create_tween()
+	var tw := _tween()
 	tw.tween_method(func(t: float) -> void: node.set_instance_shader_parameter("progress", t), 0.0, 1.0, duration)
 	tw.tween_callback(node.hide)
 	return node
@@ -109,7 +127,7 @@ func _burst(blow: Vector3, power: float, lift := 0.0) -> void:
 	flash.light_energy = 4.0 * power
 	flash.omni_range = 2.5
 	add_child(flash)
-	create_tween().tween_property(flash, "light_energy", 0.0, 0.12)
+	_tween().tween_property(flash, "light_energy", 0.0, 0.12)
 
 
 func _sweat(heavy: bool, blow: Vector3) -> void:

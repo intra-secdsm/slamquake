@@ -233,6 +233,26 @@ Keep the landing cue on the fall clip and match its final pose to `DOWN_BACK`.
 For a looping hold use `Paired(..., loop=True)` and match both partners'
 poses and roots at the ends of the cycle.
 
+### Instant replay
+
+[Watch both replay angles](img/replays.webm) · [Thunder Bomb in slow motion](img/replay.png)
+
+The preview uses two scripted setups. The first cues a replay directly after the
+Thunder Bomb. The second plays a pinfall through the winner announcement. In a
+match, a pinfall triggers one replay. The winning team's last confirmed finisher
+on the pinned wrestler takes priority if the eight-second buffer still contains
+at least 0.65 seconds of the lead-up. Otherwise the camera looks down on the cover
+and the replay holds the final pose through the third slap.
+
+For new impact effects, record the world position, direction and colour in
+`game/match/replay.gd` at contact. Keep playback separate from damage and match
+signals. The tape records one-shot effects and crowd reactions with their original
+pitch. The arena ambience continues live. The pink tick marks contact and the
+gold tick shows playback progress. Press Enter or gamepad A to skip.
+
+Run `tools/test.sh --fixed-fps 60 -gselect=test_presentation` to check cue timing,
+props, rope movement and the return to the live camera.
+
 ### Combat impacts
 
 [Watch the impact preview](img/impacts.webm) · [Thunder Bomb landing](img/thunder_bomb.png)
