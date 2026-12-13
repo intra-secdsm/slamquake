@@ -35,6 +35,29 @@ func test_all_manifest_animations_exist_with_loop_flags() -> void:
 		assert_almost_eq(a.length, float(anims[anim_name]["length"]), 0.05)
 
 
+func test_every_move_ends_in_the_pose_its_end_state_starts_from() -> void:
+	# The leg drop and the powerslam ended "getup" with the attacker already standing, so the
+	# get-up snapped them back to the mat and stood them up a second time.
+	var head := model.skeleton.find_bone("head")
+	for id: String in Grapples.ALL:
+		var mv: Dictionary = Grapples.ALL[id]
+		for role: String in ["a", "d"]:
+			var end: String = mv.get("end_" + role, "")
+			var lying := end in ["getup", "down", "pinned"]
+			var standing := end in ["idle", "stun", "tieup", "held", "whipped"]
+			if not (lying or standing):
+				continue
+			var clip: String = String(mv.get("anim", id)) + "_" + role
+			model.anim_player.play(clip)
+			model.anim_player.seek(model.anim_player.get_animation(clip).length, true)
+			await wait_process_frames(2)
+			var y := model.skeleton.get_bone_global_pose(head).origin.y
+			if lying:
+				assert_lt(y, 0.8, "%s: %s ends lying down for its \"%s\" (head at %.2f m)" % [id, clip, end, y])
+			else:
+				assert_gt(y, 1.2, "%s: %s ends on its feet for its \"%s\" (head at %.2f m)" % [id, clip, end, y])
+
+
 func test_look_drives_blend_shapes_and_hair() -> void:
 	var look := WrestlerLook.new()
 	look.mass = 1.0
