@@ -273,6 +273,31 @@ func test_cpu_route_back_in_goes_round_the_table() -> void:
 	assert_almost_eq(cpu._toward_ring(a), Vector3.LEFT, Vector3.ONE * 0.01, "once it's broken, straight in")
 
 
+func test_cpu_heads_back_in_after_a_brawl_that_never_pauses() -> void:
+	# A no-DQ brawl on the floor went on for minutes: the time outside only counted while
+	# the CPU stood idle, and throws, knockdowns and getting up left almost no idle time.
+	GameState.rules = "nodq"
+	_place(a, Vector3(Ring.canvas_half() + 1.2, 0, 0.5), Vector3.LEFT)
+	_place(b, Vector3(Ring.canvas_half() + 1.2, 0, -0.5), Vector3.LEFT)
+	a.outside = true
+	b.outside = true
+	var cpu := CpuController.new(3, 1)
+	a.controller = cpu
+	var brawl := func(seconds: float) -> void:
+		for st in [S.PAIRED, S.DOWN, S.GETUP, S.TIEUP, S.KNOCKDOWN]:
+			a.state = st
+			for i in roundi(seconds * 6.0):
+				cpu.update(a, 1.0 / 30.0)    # never idle
+		a.state = S.IDLE
+		cpu.update(a, 1.0 / 60.0)
+	brawl.call(5.0)
+	assert_false(cpu.move.is_equal_approx(cpu._toward_ring(a)), "5 s in, it is still brawling")
+	brawl.call(15.0)
+	assert_almost_eq(cpu.move, cpu._toward_ring(a), Vector3.ONE * 0.01,
+		"after 20 s of non-stop brawling it heads for the ring, though the opponent is outside too")
+	assert_lt(CpuController.LINGER_MAX + 2.0, 20.0, "the test outlasts the longest linger")
+
+
 func test_letting_go_of_run_stops_a_diagonal_run() -> void:
 	# corner to corner, every rope comes before the run wears off: it must still stop
 	_place(b, Vector3(-2, Ring.canvas_height(), -2), Vector3.FORWARD)

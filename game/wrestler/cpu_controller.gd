@@ -34,8 +34,12 @@ var profile: Dictionary
 var _mods: Dictionary
 var _think := 0.0
 var _plan_time := 0.0
+## Seconds a CPU brawls on the floor before heading back in, plus 2 (counted in every state,
+## not just while standing: soaks found 10-16 s keeps the floor action without stalling no-DQ).
+const LINGER_MIN := 8.0
+const LINGER_MAX := 14.0
 var _outside_time := 0.0
-var _linger := 2.0               # how long to brawl outside before heading back in
+var _linger := 8.0               # how long to brawl outside before heading back in (plus 2 s)
 var _follow_outside := false
 var _target_was_outside := false
 var _climb_corner := -1
@@ -81,6 +85,13 @@ func update(w: Wrestler, delta: float) -> void:
 		block_held = false
 	if w.state != Wrestler.State.PAIRED:
 		_rev_rolled = false
+	# Time on the floor counts in every state: a brawl that never pauses (throws, knockdowns,
+	# getting up) must still head back in, or a no-DQ match, with no count-out, never ends.
+	if w.outside:
+		_outside_time += delta
+	else:
+		_outside_time = 0.0
+		_linger = _rng.randf_range(LINGER_MIN, LINGER_MAX)
 	var target := w.nearest_opponent()
 	if target == null or difficulty == 0:
 		move = Vector3.ZERO
@@ -192,11 +203,6 @@ func _environment(w: Wrestler, target: Wrestler, dist: float, dir: Vector3, delt
 	if target.outside and not _target_was_outside:
 		_follow_outside = _rng.randf() < (0.35 if GameState.rules != "normal" else 0.55)
 	_target_was_outside = target.outside
-	if w.outside:
-		_outside_time += delta
-	else:
-		_outside_time = 0.0
-		_linger = _rng.randf_range(1.5, 5.0)
 
 	if w.held_item:
 		if target.is_down() or (target.state == Wrestler.State.KNOCKDOWN):
