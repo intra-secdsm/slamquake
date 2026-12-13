@@ -94,7 +94,11 @@ var _to_director := false        # rolling in during an entrance: the director t
 var _won := false                # how the match ended for us (once match_over)
 var ring: Ring
 var model: WrestlerModel
-var ragdoll_falls := DevTools.has_arg("ragdoll-falls")
+var ragdoll_falls := DevTools.has_arg("ragdoll-falls"):
+	set(enabled):
+		ragdoll_falls = enabled
+		if is_node_ready():
+			model.set_apron_clearance(enabled)
 var state: State = State.IDLE
 var state_time := 0.0
 var health := MAX_HEALTH
@@ -184,6 +188,7 @@ func _ready() -> void:
 	model = WrestlerModel.new()
 	model.look = look if look else WrestlerLook.new()
 	add_child(model)
+	model.set_apron_clearance(ragdoll_falls)
 	moves = Movesets.resolve(moves)
 	stats = Stats.sanitize(stats)
 	_enter(State.IDLE)
@@ -1556,6 +1561,8 @@ func _play(anim_name: String, blend: float, restart: bool = false) -> void:
 	# Keep the gameplay event lookup on the original clip.
 	if ragdoll_falls and state == State.KNOCKDOWN and anim_name in RagdollFall.CLIPS:
 		anim_name = model.ragdoll_clip(anim_name, _push.length())
+	elif ragdoll_falls and anim_name in RagdollFall.RINGSIDE:
+		anim_name = model.ragdoll_clip(anim_name, 0.0, _landing_table_height(anim_name))
 	if restart and model.anim_player.current_animation == anim_name:
 		model.anim_player.seek(0.0, true)
 	model.play(anim_name, blend)
@@ -1563,6 +1570,47 @@ func _play(anim_name: String, blend: float, restart: bool = false) -> void:
 		model.anim_player.seek(phase * _anim_length(anim_name))
 	elif blend <= 0.0:
 		model.anim_player.seek(0.0, true)
+
+
+## For a slam already on the floor, switch at the confirmed break. Keep
+## the current playback time and hitstop. Rope variants include their own drop.
+func table_recoil() -> void:
+	if not ragdoll_falls or state != State.PAIRED or _role != "d" or _anim in RagdollFall.RINGSIDE:
+		return
+	if _pair.get("end_d") != "down":
+		return
+	var time := model.anim_player.current_animation_position
+	model.play(model.ragdoll_clip(_anim, 0.0), 0.0)
+	model.anim_player.seek(time, true)
+
+
+## Another wrestler broke the table during our flight. Resume the floor
+## variant at the same phase, without restarting the toss or its events.
+func recheck_landing() -> void:
+	if not ragdoll_falls or _anim not in RagdollFall.RINGSIDE:
+		return
+	var player := model.anim_player
+	if not player.assigned_animation.contains("_table_") or state_time >= _event(_anim, "impact", 0.75):
+		return
+	var time := player.current_animation_position
+	model.play(model.ragdoll_clip(_anim, 0.0, _landing_table_height(_anim)), 0.08)
+	player.seek(time, true)
+
+
+## Sample the same chest point as landed_outside. The match still owns
+## the impact, table state, damage and debris.
+func _landing_table_height(clip: String) -> float:
+	var m := get_parent() as Match
+	if m == null:
+		return 0.0
+	var paired := clip == "rope_toss_d"
+	var anchor := _anchor if paired else _root_start
+	var land := anchor * Grapples.root_xform(_root_info(clip, "root_end"), model_scale())
+	var point := land.origin - land.basis.z * 0.35 * (model_scale() if paired else 1.0)
+	for table in m.tables:
+		if table.intact and table.covers(point):
+			return table.global_position.y + FoldingTable.SIZE.y
+	return 0.0
 
 
 func _set_stride_rate(speed: float) -> void:

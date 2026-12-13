@@ -544,7 +544,11 @@ func _exit_tree() -> void:
 func _on_landed_outside(w: Wrestler, at: Vector3) -> void:
 	for t in tables:
 		if t.intact and t.covers(at):
-			t.smash()
+			t.smash(Vector3.UP, w.ragdoll_falls)
+			w.table_recoil()
+			for other in wrestlers:
+				if other != w:
+					other.recheck_landing()
 			w._damage(10.0, null, "table")
 			camera.shake(1.6)
 			hud.banner("THROUGH THE TABLE!", 1.6)
