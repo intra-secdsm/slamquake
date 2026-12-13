@@ -15,9 +15,11 @@ var career: Career
 var _stage: MenuStage
 var _page := ""
 var _panel: Control
+var _board: MatchBoard
 var _title: Label
 var _sub: Label
 var _body: RichTextLabel
+var _stats: HBoxContainer
 var _list: VBoxContainer
 var _hint: Label
 var _rows: Array[Button] = []
@@ -68,7 +70,7 @@ func _ready() -> void:
 		# Preserve the partner's reprise on tag wins, and the fanfare on title nights.
 		var music := AudioDirector.music_playing()
 		GameState.end_career_match()
-		var report := career.record(result)
+		var report := _record_result(result)
 		if music.begins_with("victory_"):
 			report["music"] = music
 		_show_results(report)
@@ -218,13 +220,20 @@ func _show_hub() -> void:
 	if career.unsaved:
 		lines += "\n[color=#ff3b4e]⚠ THE LAST SAVE FAILED — your progress is not in the file yet.[/color]"
 	_body.text = lines
-	var looks := []
 	var belts := []
-	var belt_of := career.belts()
+	var entries := []
+	var roles := []
+	var belt_of := career.belts(us.size() == 2)
 	for id in us + card["opponents"]:
-		looks.append(career.entry(id)["look"])
+		entries.append(career.entry(id))
+		var role := "YOU" if id == career.you else "ALLY" if id in us else "CPU"
+		match belt_of.get(id, 0):
+			1: role = "WORLD CH."
+			2: role = "TAG CH."
+		roles.append(role)
 		belts.append(belt_of.get(id, 0))
-	_stage.show_lineup(looks, belts)
+	_stage.match_card(entries, belts)
+	_board.versus(entries, roles)
 	var hub_rows: Array[Dictionary] = [{"text": "★  TO THE RING  ★", "press": _play_match}]
 	if career.unsaved:
 		hub_rows.append({"text": "Retry save", "press": _retry_save})
@@ -316,6 +325,65 @@ func _show_record() -> void:
 	_build([{"text": "Back", "press": _show_hub}])
 
 
+## Snapshot tonight before record() advances the calendar. These extra fields
+## belong only to the screen. Never infer tonight's title from next week's card.
+func _record_result(result: String) -> Dictionary:
+	var card := career.card()
+	var previous_world := career.champion
+	var previous_tags := career.tag_champs.duplicate()
+	var points := int(career.points[career.you])
+	var event := career.event_name()
+	var report := career.record(result)
+	report["event"] = event
+	report["points_change"] = int(career.points[career.you]) - points
+	report["tag"] = card["partner"] != ""
+	report["featured"] = [career.you, card["partner"]] if report.tag else [career.you]
+	report["banner"] = card.label
+	if card["title"] == "tag":
+		report.featured = career.tag_champs.duplicate()
+		report.banner = "TAG TITLES RETAINED" if previous_tags == career.tag_champs else "NEW TAG TEAM CHAMPIONS"
+	elif card["title"] == "world" or previous_world != career.champion:
+		report.featured = [career.champion]
+		report.banner = "WORLD TITLE RETAINED" if previous_world == career.champion else "NEW WORLD CHAMPION"
+		if card["title"] != "world":
+			report.banner = "ELSEWHERE TONIGHT   /   NEW WORLD CHAMPION"
+	return report
+
+
+func _show_stats(change: int) -> void:
+	for child in _stats.get_children():
+		child.free()
+	var rank := career.rank_of(career.you)
+	var values := ["CHAMPION" if rank == 0 else "#%d" % rank,
+		"%d – %d" % [career.wins[career.you], career.losses[career.you]],
+		"%d (%+d)" % [career.points[career.you], change]]
+	for i in 3:
+		var tile := PanelContainer.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("241d44")
+		style.border_color = [GOLD, CYAN, PINK][i]
+		style.border_width_top = 5
+		tile.add_theme_stylebox_override("panel", style)
+		tile.custom_minimum_size = Vector2(248, 126)
+		_stats.add_child(tile)
+		var stack := VBoxContainer.new()
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		tile.add_child(stack)
+		var caption := _label(20, style.border_color, Color.BLACK, 2)
+		caption.text = ["WORLD RANK", "WINS / LOSSES", "POINTS"][i]
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stack.add_child(caption)
+		var value := _label(36, Color.WHITE, Color.BLACK, 3)
+		value.text = values[i]
+		var px := 36
+		while value.get_theme_font("font").get_string_size(value.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 236 and px > 14:
+			px -= 1
+		value.add_theme_font_size_override("font_size", px)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stack.add_child(value)
+	_stats.show()
+
+
 func _show_results(report: Dictionary) -> void:
 	_page = "results"
 	_report = report
@@ -323,20 +391,27 @@ func _show_results(report: Dictionary) -> void:
 	_layout(verdict.get(report["result"], ""), report["headline"])
 	AudioDirector.play_music(report.get("music", "victory") if report["result"] == "win" else "theme_menu", 0.4,
 		report["result"] != "win", AudioDirector.MENU_DB)
-	var t := ""
-	if not report["unlocked"].is_empty():
-		t += "[color=#3dff6e]UNLOCKED![/color]\n"
-		for u in report["unlocked"]:
-			t += "★ %s\n" % u
-		t += "\n"
+	var color := MatchBoard.MINT if report.result == "win" else PINK if report.result == "loss" else CYAN
+	_title.add_theme_color_override("font_color", color)
+	_title.add_theme_color_override("font_outline_color", Color.BLACK)
+	_show_stats(report.points_change)
+	var t := "[color=#36e4ff]%s   /   MATCH REPORT[/color]\n" % report.event
+	t += _tag_standing(career) + "\n\n"
+	if career.unsaved:
+		t += "[color=#ff657b]⚠ THIS SHOW COULDN'T BE SAVED — retry from the hub.[/color]\n\n"
 	t += "[color=#ffd400]ELSEWHERE TONIGHT[/color]\n"
 	for line in report["results"]:
 		t += "%s\n" % line
-	t += "\n" + _standing(career)
-	if career.unsaved:
-		t += "\n\n[color=#ff3b4e]⚠ THIS SHOW COULDN'T BE SAVED — retry from the hub.[/color]"
 	_body.text = t
-	_stage.show_lineup([career.entry(career.you)["look"]], [career.belts().get(career.you, 0)])
+	var entries := []
+	var belts := []
+	var belt_of := career.belts(report.tag)
+	for id in report.featured:
+		entries.append(career.entry(id))
+		belts.append(belt_of.get(id, 0))
+	_stage.match_card(entries, belts, true)
+	_board.result(report.banner, career.team_name(report.featured), GOLD if belts.max() > 0 else color, report.unlocked)
+	_stage.arena.titantron.show_text(report.event, "", color, GOLD)
 	_build([{"text": "Continue", "press": func() -> void:
 		var beats: Array = report["beats"].filter(func(b: Dictionary) -> bool: return not b["lines"].is_empty())
 		if beats.is_empty():
@@ -362,12 +437,14 @@ func _standing(c: Career) -> String:
 	var t := "WORLD HEAVYWEIGHT CHAMPION" if r == 0 else "Ranked #%d of %d  ·  %d pts" % [r, c.ranking().size(),
 		c.points[c.you]]
 	t += "  ·  %d-%d" % [c.wins[c.you], c.losses[c.you]]
+	return t + ("\n" + _tag_standing(c) if c.week >= 1 or c.you in c.tag_champs else "")
+
+
+func _tag_standing(c: Career) -> String:
 	if c.you in c.tag_champs:
-		t += "\nTag team champions with %s" % c.name_of(c.partner)
-	elif c.week >= 1:
-		t += "\nTag team with %s: %d of %d wins toward a title shot" % [c.name_of(c.partner),
-			mini(c.tag_wins, Career.TAG_WINS_FOR_SHOT), Career.TAG_WINS_FOR_SHOT]
-	return t
+		return "Tag team champions with %s" % c.name_of(c.partner)
+	return "Tag team with %s: %d of %d wins toward a title shot" % [c.name_of(c.partner),
+		mini(c.tag_wins, Career.TAG_WINS_FOR_SHOT), Career.TAG_WINS_FOR_SHOT]
 
 
 # ---------------------------------------------------------------- story scenes
@@ -469,8 +546,10 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_panel)
+	_board = MatchBoard.new()
+	_panel.add_child(_board)
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.06, 0.8)
+	shade.color = Color("100d24ed")
 	shade.position = Vector2(40, 40)
 	shade.size = Vector2(840, 1000)
 	_panel.add_child(shade)
@@ -487,6 +566,9 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sub.custom_minimum_size = Vector2(760, 0)
 	box.add_child(_sub)
+	_stats = HBoxContainer.new()
+	_stats.add_theme_constant_override("separation", 8)
+	box.add_child(_stats)
 	_body = RichTextLabel.new()
 	_body.bbcode_enabled = true
 	_body.fit_content = true
@@ -502,7 +584,6 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_list.add_theme_constant_override("separation", 6)
 	box.add_child(_list)
 	_hint = _label(18, Color(1, 1, 1, 0.7), Color.BLACK, 4)
-	_hint.text = "↑↓ select   ←→ change   A: press   B: back"
 	box.add_child(_hint)
 
 
@@ -550,6 +631,11 @@ func _label(font_size: int, color: Color, outline: Color, outline_size: int) -> 
 func _layout(title: String, sub: String) -> void:
 	_panel.visible = true
 	_caption.visible = false
+	_hint.text = "Enter / A to continue" if _page == "results" else "↑↓ select   ←→ change   A: press   B: back"
+	_board.hide()
+	_stats.hide()
+	_title.add_theme_color_override("font_outline_color", CYAN)
+	_title.add_theme_color_override("font_color", PINK)
 	_title.text = title
 	_sub.text = sub
 	_sub.visible = sub != ""
@@ -565,6 +651,7 @@ func _build(defs: Array[Dictionary]) -> void:
 	for i in defs.size():
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		MatchBoard.style_button(b, GOLD if i == 0 else CYAN)
 		b.add_theme_font_size_override("font_size", 30)
 		ArrowClick.track(b)
 		b.gui_input.connect(_on_row_input.bind(i))
@@ -638,5 +725,5 @@ func _dev_page(page: String) -> void:
 		"rankings": _show_rankings()
 		"record": _show_record()
 		"results":
-			var r := career.record("win")
+			var r := _record_result("win")
 			_show_results(r)

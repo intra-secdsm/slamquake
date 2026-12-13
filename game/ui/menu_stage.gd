@@ -6,9 +6,12 @@ extends Node3D
 ## ("stage") posing on the entrance stage under their titantron with their pyro going off.
 ## Career story scenes use promo(): the cast face each other mid-ring, the camera on the speaker.
 
+const BOARD_CENTER := 420.0
+
 var _models: Array[WrestlerModel] = []
 var _lineup := 0      # how many of them the current lineup uses; the rest stay hidden
 var _cam: Camera3D
+var _card_distance := 0.0
 var _t := 0.0
 var arena: Arena
 # create-a-wrestler preview
@@ -39,8 +42,8 @@ func _ready() -> void:
 
 
 ## Put these looks in the ring, facing the camera (up to four); belts: a championship belt
-## each (WrestlerModel.set_belt), if given.
-func show_lineup(looks: Array, belts: Array = []) -> void:
+## each (WrestlerModel.set_belt), if given. Pass roster entries for signature stances.
+func show_lineup(looks: Array, belts: Array = [], entries: Array = []) -> void:
 	end_preview()
 	_lineup = looks.size()
 	var y := Ring.canvas_height()
@@ -56,11 +59,32 @@ func show_lineup(looks: Array, belts: Array = []) -> void:
 		if not m.visible:
 			continue
 		m.look = looks[i]
-		m.apply_look()
+		var stance := "idle" if entries.is_empty() else "idle_" + Wrestler.motion_for(entries[i])
+		if m.anim_player.current_animation != stance:
+			m.play(stance, 0.12)
 		var n := looks.size()
 		m.position = Vector3(0.2 + (i - (n - 1) * 0.5) * 1.15, y, 0.6 - absf(i - (n - 1) * 0.5) * 0.35)
 		m.rotation.y = 0.25 - i * 0.12
 		m.set_belt(belts[i] if i < belts.size() else 0)
+
+
+## Place the two sides above their nameplates. Keep the lens inside the
+## ropes and move the lineup back for four wrestlers.
+func match_card(entries: Array, belts: Array = [], result := false) -> void:
+	var looks := entries.map(func(e: Dictionary) -> WrestlerLook: return e.look)
+	show_lineup(looks, belts, entries)
+	_focus = "card"
+	var tag := looks.size() == 4
+	_card_distance = 5.13 if tag else 3.83
+	for i in looks.size():
+		var m := _models[i]
+		var slot := float(i) - (looks.size() - 1) * 0.5
+		m.position.x = slot * (0.93 if tag else 1.37)
+		m.position.z = 2.88 - _card_distance
+		# Face the lens, then turn the two sides slightly towards each other.
+		m.rotation.y = atan2(-m.position.x, _card_distance)
+		if not result:
+			m.rotation.y -= signf(slot) * 0.39
 
 
 ## A story scene: up to three wrestlers face each other mid-ring; speaker is the one talking
@@ -177,6 +201,18 @@ func _start_move() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var y := Ring.canvas_height()
+	if _focus == "card":
+		# Shift the image instead of yawing the camera. Both teams stay
+		# the same size and the screen behind them stays centred.
+		var view := 2.0 * _cam.near * tan(deg_to_rad(22.5))
+		var height := view * get_viewport().get_visible_rect().size.y / 1080.0
+		if _cam.projection != Camera3D.PROJECTION_FRUSTUM or not is_equal_approx(_cam.size, height):
+			_cam.set_frustum(height, Vector2(-BOARD_CENTER * view / 1080.0, 0), _cam.near, _cam.far)
+		var eye := Vector3(0, y + 1.75, 2.88)
+		_cam.look_at_from_position(eye, Vector3(0, y + 1.0, 2.88 - _card_distance))
+		return
+	if _cam.projection == Camera3D.PROJECTION_FRUSTUM:
+		_cam.set_perspective(45, _cam.near, _cam.far)
 	if _focus == "promo":
 		_promo_view(delta)
 		return

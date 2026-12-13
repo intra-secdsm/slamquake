@@ -102,7 +102,7 @@ next to a dazed opponent, to hit your finisher. Kicking out right after a finish
 just as a tie-up move (or finisher, or Irish whip) starts on you to reverse it into a hip toss (or a
 reversed whip). Mashing block never works: a press right after another one doesn't count.
 
-**Tag team (2v2):** pick *Tag Team* in the menu; each of the four slots can be a human or the CPU
+**Tag team (2v2)** — On the [versus screen](docs/img/versus.png), pick *Tag Team*. Assign each slot to a human or the CPU
 (press Enter/A on a slot to switch). Humans get input in slot order: P1 and P2 can use the keyboard,
 P3 and P4 need gamepads 3 and 4. The legal wrestler fights while the partner waits on the far apron and
 slowly recovers. **Tag** by pressing grapple next to your corner. Tagging out below half health is a
@@ -143,7 +143,8 @@ Wins earn ranking points, and whoever is number one when a month starts challeng
 that PPV. You also get a tag partner (two tag wins earn a tag title shot) and a rival each month,
 with comic-style promo scenes and a no-DQ grudge match at the PPV. Champions wear their belts to the
 ring. Unlocks: the *Champion* pyro for created wrestlers and two hidden wrestlers, Roxy Ravage and
-Mister Midnight. The career saves after every show to `user://career.json`, and unlocks go to
+Mister Midnight. The [results screen](docs/img/career-results.png) shows your world rank, win-loss
+record, points gained or lost, title changes and new unlocks. The career saves after every show to `user://career.json`, and unlocks go to
 `user://unlocks.json`.
 
 **Presentation:** matches open with entrances (theme music, pyro, the titantron, a walk down the ramp);

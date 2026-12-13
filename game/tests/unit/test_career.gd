@@ -660,6 +660,92 @@ func _erase_unreadable_copies() -> void:
 			DirAccess.remove_absolute(dir.path_join(f))
 
 
+func test_results_from_a_1_01_save_match_the_unmodified_record_path() -> void:
+	var fixture := FileAccess.get_file_as_string(SAVE_101)
+	_put_save(fixture)
+	var reference := Career.load_saved()
+	assert_true(reference.record("draw").saved)
+	var expected := FileAccess.get_file_as_string(Career.path)
+	_put_save(fixture)
+	GameState.career = Career.load_saved()
+	GameState.career_result = "draw"
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	add_child_autofree(viewport)
+	viewport.add_child(screen)
+	await wait_process_frames(3)
+	assert_eq(screen._page, "results")
+	assert_eq(screen._title.text, "DRAW")
+	assert_eq(screen._report.points_change, 0)
+	assert_eq(FileAccess.get_file_as_string(Career.path), expected)
+	for pressed in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = JOY_BUTTON_A
+		event.pressed = pressed
+		viewport.push_input(event, true)
+		await wait_process_frames(1)
+	assert_ne(screen._page, "results")
+	assert_false(screen._stats.is_visible_in_tree())
+	var back := Career.load_saved()
+	assert_eq(back.week, 8)
+	assert_eq(back.history.size(), 8)
+	assert_eq(FileAccess.get_file_as_string(Career.path), expected)
+	GameState.career = null
+
+
+func test_title_result_shows_the_actual_champion_and_unlocks() -> void:
+	c.week = 3
+	c.contender = c.you
+	c.rival = c.champion
+	GameState.career = c
+	GameState.career_result = "win"
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_process_frames(3)
+	var board: MatchBoard = screen._board
+	assert_eq(board.headline, "NEW WORLD CHAMPION")
+	assert_eq(board.names, ["THUNDER MACK"])
+	assert_has(board.awards, Unlocks.ITEMS.mister_midnight.name)
+	assert_has(board.awards, Unlocks.ITEMS.pyro_champion.name)
+	assert_eq(screen._stage._models[0]._belt, 1)
+	c.week = 7
+	screen._show_results(screen._record_result("draw"))
+	assert_eq(board.headline, "WORLD TITLE RETAINED")
+	assert_true(board.awards.is_empty())
+	c.week = 11
+	var challenger := c.name_of(c.contender)
+	screen._show_results(screen._record_result("loss"))
+	assert_eq(board.headline, "NEW WORLD CHAMPION")
+	assert_eq(board.names, [challenger.to_upper()])
+	assert_eq(screen._title.text, "DEFEAT")
+	GameState.career = null
+
+
+func test_tag_card_and_results_use_the_tag_belts_for_a_dual_champion() -> void:
+	c.week = 1
+	c.champion = c.you
+	c.tag_wins = Career.TAG_WINS_FOR_SHOT
+	GameState.career = c
+	GameState.career_result = "win"
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	add_child_autofree(screen)
+	await wait_process_frames(2)
+	assert_eq(screen._board.headline, "NEW TAG TEAM CHAMPIONS")
+	assert_has(screen._board.awards, Unlocks.ITEMS.roxy_ravage.name)
+	for i in 2:
+		assert_eq(screen._stage._models[i]._belt, 2)
+	c.week = 5
+	screen._mark_story_seen()
+	screen._show_hub()
+	assert_eq(screen._board.roles.slice(0, 2), ["TAG CH.", "TAG CH."])
+	assert_eq(screen._stage._models[0]._belt, 2)
+	screen._show_results(screen._record_result("loss"))
+	assert_eq(screen._report.featured, c.tag_champs)
+	assert_false(c.you in screen._report.featured)
+	GameState.career = null
+
+
 func test_a_save_from_1_01_plays_on() -> void:
 	_put_save(FileAccess.get_file_as_string(SAVE_101))
 	var back := Career.load_saved()
