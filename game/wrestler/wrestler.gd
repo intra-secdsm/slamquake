@@ -29,7 +29,7 @@ enum State {
 	GRAB_WHIFF, TIEUP, HELD, PAIRED, WHIPPED, CORNER_HIT, CORNERED, CORNER_EXIT,
 	STOMP, DOWN_HIT, PINNING, PINNED, KICKOUT, COVER_RELEASE, STUN, CELEBRATE,
 	EXIT_RING, ENTER_RING, FALL_OUT, CLIMB, PERCH, CLIMB_DOWN, DIVE, DIVE_LAND, ITEM_PICKUP, CHAIR_SWING, PARRY,
-	APRON, APRON_ENTER, APRON_EXIT, ENTRANCE,
+	APRON, APRON_ENTER, APRON_EXIT, ENTRANCE, APRON_OUT, LEDGE, APRON_BACK,
 }
 
 const WALK_SPEED := 2.5
@@ -65,11 +65,13 @@ const DOWNED := [State.KNOCKDOWN, State.DOWN, State.GETUP, State.DOWN_HIT, State
 	State.FALL_OUT, State.DIVE_LAND]
 const BUSY := [State.TIEUP, State.HELD, State.PAIRED, State.PINNING, State.PINNED, State.CELEBRATE,
 	State.EXIT_RING, State.ENTER_RING, State.CLIMB, State.CLIMB_DOWN, State.DIVE,
-	State.APRON, State.APRON_ENTER, State.APRON_EXIT, State.ENTRANCE]
+	State.APRON, State.APRON_ENTER, State.APRON_EXIT, State.ENTRANCE,
+	State.APRON_OUT, State.LEDGE, State.APRON_BACK]
 ## states whose motion is fully scripted (no gravity, collision response or ring clamping)
 const SCRIPTED := [State.PAIRED, State.HELD, State.TIEUP, State.PINNING, State.PINNED, State.EXIT_RING,
 	State.ENTER_RING, State.FALL_OUT, State.CLIMB, State.PERCH, State.CLIMB_DOWN, State.DIVE,
-	State.APRON, State.APRON_ENTER, State.APRON_EXIT, State.ENTRANCE]
+	State.APRON, State.APRON_ENTER, State.APRON_EXIT, State.ENTRANCE,
+	State.APRON_OUT, State.LEDGE, State.APRON_BACK]
 ## states in which a held chair stays in hand
 const ITEM_OK := [State.IDLE, State.CHAIR_SWING, State.ITEM_PICKUP, State.EXIT_RING, State.ENTER_RING]
 const EDGE_PUSH_TIME := 0.35
@@ -384,7 +386,8 @@ func _physics_process(delta: float) -> void:
 		State.TAUNT: _st_taunt(delta)
 		State.PARRY: _st_parry(delta)
 		State.APRON: _st_apron(delta)
-		State.APRON_ENTER, State.APRON_EXIT: _st_root_anim(delta)
+		State.APRON_ENTER, State.APRON_EXIT, State.APRON_OUT, State.APRON_BACK: _st_root_anim(delta)
+		State.LEDGE: _st_ledge()
 		State.ENTRANCE: pass        # driven by the match's Entrance director
 		State.GRAB_WHIFF: _st_anim_then_idle("grab_whiff")
 		State.TIEUP: _st_tieup(delta)
@@ -476,7 +479,7 @@ func _enter(s: State, blend: float = -1.0, clip: String = "") -> void:
 		State.CORNER_EXIT: ["corner_exit", 0.15], State.STOMP: ["stomp", 0.08], State.DOWN_HIT: ["down_hit", 0.04],
 		State.PINNING: ["cover_hold", 0.0], State.PINNED: ["down", 0.0], State.KICKOUT: ["kickout", 0.05],
 		State.COVER_RELEASE: ["cover_release", 0.0], State.STUN: ["groggy", 0.15], State.CELEBRATE: ["taunt", 0.2],
-		State.PERCH: ["perch", 0.1], State.DIVE_LAND: ["dive_land", 0.05], State.ITEM_PICKUP: ["item_pickup", 0.1],
+		State.LEDGE: ["apron_brace", 0.0], State.PERCH: ["perch", 0.1], State.DIVE_LAND: ["dive_land", 0.05], State.ITEM_PICKUP: ["item_pickup", 0.1],
 		State.CHAIR_SWING: ["chair_swing", 0.06], State.PARRY: ["parry", 0.04], State.APRON: ["apron_wait", 0.2],
 	}
 	if anims.has(s):
@@ -944,7 +947,7 @@ func _try_grapple(target: Wrestler) -> void:
 	if target and _try_double_team(target):
 		return
 	if target == null:
-		if not _try_pick_up_item() and not _try_climb():
+		if not _try_apron_step() and not _try_pick_up_item() and not _try_climb():
 			_enter(State.GRAB_WHIFF)
 		return
 	var to := flat_dir_to(target)
@@ -961,7 +964,7 @@ func _try_grapple(target: Wrestler) -> void:
 			_start_paired(move_for("back_grapple"), target)
 		else:
 			_start_tieup(target)
-	elif not _try_pick_up_item() and not _try_climb():
+	elif not _try_apron_step() and not _try_pick_up_item() and not _try_climb():
 		_enter(State.GRAB_WHIFF)
 
 
@@ -1783,6 +1786,10 @@ func _st_root_anim(_delta: float) -> void:
 	match state:
 		State.FALL_OUT: _go_down(0.5, 0.0)
 		State.CLIMB: _enter(State.PERCH, 0.0)
+		State.APRON_OUT:
+			_set_solid(false)
+			_enter(State.LEDGE, 0.0)
+		State.APRON_BACK: _enter(State.IDLE, 0.0)
 		State.APRON_EXIT: _enter(State.APRON, 0.0)
 		State.ENTER_RING when _to_apron: _enter(State.APRON, 0.0)
 		State.ENTER_RING when _to_director:
@@ -1860,6 +1867,80 @@ func _try_climb() -> bool:
 	return false
 
 
+## A legal wrestler can step through the ropes to attack the floor.
+## Reserve partners keep their own fixed apron spots, tag rules and recovery.
+func apron_direction(move: Vector3) -> Vector3:
+	if not legal or outside or held_item:
+		return Vector3.ZERO
+	var out := _edge_normal(move)
+	var along := absf(global_position.dot(out.cross(Vector3.UP)))
+	# Leave room for corner climbs, the steps and both tag stations.
+	if along > 1.8 or (teammate and out.z < 0.0 and along > 1.0):
+		return Vector3.ZERO
+	return out
+
+
+func _try_apron_step() -> bool:
+	var out := apron_direction(controller.move) if controller else Vector3.ZERO
+	if out == Vector3.ZERO:
+		return false
+	_face(out, 0.0, true)
+	_start_root_anim(State.APRON_OUT, "apron_out")
+	return true
+
+
+func _st_ledge() -> void:
+	var action := _take_buffered()
+	if action == "grapple" or action == "block" or state_time >= 2.5:
+		_start_root_anim(State.APRON_BACK, "apron_back")
+	elif action == "punch" or action == "kick":
+		_start_apron_dive(action)
+
+
+## Pick a landing once. A wrestler who gets up, moves or rolls back inside
+## during the flight can evade it. Ignore opponents around the corner.
+func apron_target() -> Wrestler:
+	var best: Wrestler
+	var reach := 3.1
+	for t in opponents:
+		if not t.outside or (not t.is_down() and not t.can_be_hit()):
+			continue
+		if t.global_position.dot(facing()) < Ring.canvas_half():
+			continue
+		var d := _flat_len(t.global_position - global_position)
+		if d < reach:
+			best = t
+			reach = d
+	return best
+
+
+func _start_apron_dive(button: String) -> void:
+	var out := facing()
+	var across := out.cross(Vector3.UP)
+	var t := apron_target()
+	_dive_target = t
+	_dive_kind = "whiff"
+	var clip := "dive_apron_elbow" if button == "punch" else "dive_apron_splash"
+	var to := global_position + out * 1.6
+	if t:
+		# The elbow or chest lands ahead of the animated hips.
+		to = (t.body_center() if t.is_down() else t.global_position) - out * 0.48 * model_scale()
+		_dive_kind = clip if t.is_down() else "crossbody"
+	# Keep the landing in the same strip of floor, short of the barricade.
+	var depth := clampf(to.dot(out), Ring.canvas_half() + 0.7, float(Ring.spec().barricade_half) - 1.1 * model_scale())
+	_dive_to = out * depth + across * clampf(to.dot(across), -2.2, 2.2)
+	_dive_to.y = 0.8 if _dive_kind == "crossbody" else 0.12
+	_dive_from = global_position
+	_dive_time = 0.46 + 0.05 * _flat_len(_dive_to - _dive_from)
+	_face(_dive_to - _dive_from, 0.0, true)
+	outside = true
+	state = State.DIVE
+	state_time = 0.0
+	_play("dive_apron_splash" if _dive_kind == "crossbody" else clip, 0.05, true)
+	var id := "dive_apron_crossbody" if _dive_kind == "crossbody" else clip
+	move_performed.emit(self, id if t else "dive_whiff")
+
+
 func _st_perch(_delta: float) -> void:
 	if match_over:
 		return
@@ -1908,18 +1989,21 @@ func _st_dive(_delta: float) -> void:
 	var hit := false
 	match _dive_kind:
 		"crossbody":
-			if t and t.can_be_hit() and Vector2(t.global_position.x - _dive_to.x, t.global_position.z - _dive_to.z).length() < 1.1:
+			if t and t.outside == outside and t.can_be_hit() and _flat_len(t.global_position - _dive_to) < 1.1:
 				t.receive_strike(self, {"id": "crossbody", "damage": 13.0, "knockdown": true, "knockback": 1.5,
 					"hitstop": 0.12, "sfx": "crossbody", "region": "body"})
 				hit = true
 		_ when _dive_kind.begins_with("dive_"):
-			if t and t.is_down() and t.distance_to_body(_dive_to) < 0.9:
+			if t and t.outside == outside and t.is_down() and t.distance_to_body(_dive_to) < 0.9:
 				t.receive_ground_hit(self, float(Movesets.DIVE_DAMAGE.get(_dive_kind, 14.0)), _dive_kind)
 				hit = true
 	if not hit:
 		_damage(7.0, null, "missed_" + _dive_kind)
 		AudioDirector.play("body_fall", global_position)
-	landed_on_canvas.emit(self, Vector3(position.x, Ring.canvas_height(), position.z), 1.25, false)
+	var contact := Vector3(position.x, 0.0 if outside else Ring.canvas_height(), position.z)
+	if outside:
+		landed_outside.emit(self, contact)
+	landed_on_canvas.emit(self, contact, 1.25, false)
 	_set_solid(true)
 	_enter(State.DIVE_LAND, 0.05)
 

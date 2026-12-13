@@ -9,6 +9,7 @@ from ..poses import Anim, Paired, add, at, merge, sym
 from .basic import STANCE, walk
 from .grapples import D_TIEUP, STIFF, TIEUP, TIEUP_DIST
 from .reactions import CROUCH, DOWN_BACK, RECOIL
+from .tag import BRACE
 
 CANVAS = 1.15
 EXIT_DIST = 1.25      # rope line to the floor outside the apron
@@ -152,3 +153,17 @@ item_pickup = Anim("item_pickup", [
 
 ALL = [exit_ring, enter_ring, fall_over_ropes, climb_corner, perch, climb_down, dive_splash, dive_elbow, dive_land,
        chair_hold, chair_walk, chair_swing, item_pickup] + rope_toss.anims()
+
+# The game supplies the flight arc. Keep the contact pose relative to the
+# surface under the diver so the elbow and the splash finish at body height.
+REACH = merge(SPLASH, {"hips": {"bend": 48}, "spine": {"bend": 8}},
+              sym({"upper_arm.L": {"swing": 92, "raise": 22}, "shin.L": {"bend": 55}}))
+TUCK = merge(ELBOW, {"hips": {"bend": 55}, "thigh.R": {"raise": 48},
+                     "shin.R": {"bend": 105}, "chest": {"lean": -22}})
+apron_elbow = Anim("dive_apron_elbow", [
+    (0.0, BRACE), (0.23, TUCK, {"air": 0.14}), (0.47, ELBOW), (0.8, ELBOW),
+])
+apron_splash = Anim("dive_apron_splash", [
+    (0.0, BRACE), (0.2, REACH, {"air": 0.14}), (0.43, SPLASH), (0.8, SPLASH),
+])
+ALL += [apron_elbow, apron_splash]
