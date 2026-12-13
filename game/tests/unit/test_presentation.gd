@@ -146,6 +146,26 @@ func test_replay_records_and_restores() -> void:
 	assert_true(w.is_physics_processing())
 
 
+func test_replay_uses_recorded_partner_fit_and_restores_current_cover() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	for w in m.wrestlers:
+		w.controller = null
+	a._start_paired("iron_drop", b)
+	await wait_physics_frames(45)
+	var recorded := b.model.pair_pose.contact
+	a._start_paired("cover", b)
+	var live := b.model.pair_pose.contact
+	assert_not_same(recorded, live)
+	m.replay.play(12, 8, [a, b])
+	await wait_process_frames(2)
+	assert_same(b.model.pair_pose.contact, recorded)
+	await wait_for_signal(m.replay.done, 3.0)
+	assert_same(b.model.pair_pose.contact, live)
+
+
 func test_nothing_is_recorded_while_replays_are_off() -> void:
 	assert_false(Settings.replays, "headless runs have replays off")
 	await _start_match()

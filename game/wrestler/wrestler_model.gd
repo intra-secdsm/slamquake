@@ -29,6 +29,7 @@ static var _manifest: Dictionary = {}
 
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
+var pair_pose: PairPose
 var body: MeshInstance3D
 var _hair: Dictionary = {}   # style -> MeshInstance3D
 var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
@@ -55,6 +56,9 @@ func _ready() -> void:
 	add_child(_model)
 	skeleton = _model.find_child("Skeleton3D", true, false)
 	anim_player = _model.find_child("AnimationPlayer", true, false)
+	pair_pose = PairPose.new()
+	pair_pose.player = anim_player
+	skeleton.add_child(pair_pose)
 	_body_mat.shader = BODY_SHADER
 	_hair_mat.shader = HAIR_SHADER
 	_eyes_mat.shader = EYES_SHADER

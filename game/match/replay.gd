@@ -47,7 +47,8 @@ func _physics_process(_delta: float) -> void:
 	var snap := Frame.new()
 	for n in _tracked:
 		var ap := _model(n).anim_player
-		snap.poses.append([n.global_transform, ap.current_animation, ap.current_animation_position])
+		snap.poses.append([n.global_transform, ap.current_animation, ap.current_animation_position,
+			_model(n).pair_pose.contact])
 	snap.ropes = match_node.ring.ropes.capture_pose()
 	snap.props = _stage.capture()
 	snap.cues = _pending
@@ -143,7 +144,7 @@ func play(start_ago: int, length: int, subjects: Array, impact_ago := -1, title 
 	for n in _tracked:
 		var ap := _model(n).anim_player
 		saved.append([n.global_transform, ap.current_animation, ap.current_animation_position,
-			ap.speed_scale, n.is_physics_processing()])
+			ap.speed_scale, n.is_physics_processing(), _model(n).pair_pose.contact])
 		n.set_physics_process(false)
 		ap.speed_scale = 0.0
 	var ropes := m.ring.ropes
@@ -164,6 +165,7 @@ func play(start_ago: int, length: int, subjects: Array, impact_ago := -1, title 
 	ropes.set_physics_process(moving)
 	for i in _tracked.size():
 		var n := _tracked[i]
+		_model(n).pair_pose.contact = saved[i][5]
 		n.global_transform = saved[i][0]
 		var ap := _model(n).anim_player
 		if saved[i][1] != "":
@@ -236,7 +238,10 @@ func _apply(t: float) -> void:
 	_stage.show_frame(_buf[i].props)
 	for j in _tracked.size():
 		var n := _tracked[j]
-		n.global_transform = (a[j][0] as Transform3D).interpolate_with(b[j][0], k)
+		_model(n).pair_pose.contact = a[j][3]
+		# A clip change can rebase a root bone onto the actor in one tick.
+		var blend := k if a[j][1] == b[j][1] else 0.0
+		n.global_transform = (a[j][0] as Transform3D).interpolate_with(b[j][0], blend)
 		var ap := _model(n).anim_player
 		var anim: String = a[j][1]
 		if anim == "":

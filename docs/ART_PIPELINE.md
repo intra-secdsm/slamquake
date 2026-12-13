@@ -216,6 +216,17 @@ wrestlers in frame. Keep the aisle clear between the two banks of flame jets.
 
 [Watch the combat preview](img/combat.webm) · [Movement tests](../game/tests/unit/test_footwork.gd)
 
+The [paired move preview](img/paired-moves.webm) shows Iron Drop, Quetzal Rana,
+the double suplex and a kick-out at the height limits. This silent sequence
+samples the clips directly. Match hitstop and camera cuts are omitted.
+
+`game/wrestler/pair_pose.gd` adjusts the rendered skeleton after animation
+blending. Its contact windows use clip seconds and its distances use metres
+at unit height. When changing a lift, check both height orders with
+`tools/test.sh --fixed-fps 60 -gselect=test_pair_pose`. The replay stores
+the height ratio and approach transform with the pose. Keep collision roots,
+damage and reversal timing in the match code.
+
 Each entry in `anims/footwork.py` supplies the guard, walk, run and walkout for a
 roster ID. Created wrestlers borrow a set through `Wrestler.motion_for`. The
 referee and the generic previews still use the original clips.
