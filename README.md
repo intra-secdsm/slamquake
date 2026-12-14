@@ -162,6 +162,8 @@ same 12-point budget for everyone); the CPU fights each one in character.
 | Kai Breakwater — "Hang Ten. Hit Hard." | showman | Wipeout (spear) | surf rock |
 | Overclock — "The Cybernetic Superstar" | powerhouse | System Crash (spinebuster) | industrial techno |
 | Nova Reyes — "Brighter Than a Thousand Suns" | high-flyer | Supernova (fireman's-carry driver) | eurodance |
+| Roxy Ravage (career unlock) | brawler | Riot Spiral (spinning lariat) | heavy metal |
+| Mister Midnight (career unlock) | technician | Last Chime (delayed vertical suplex) | organ and chimes |
 
 **Create-a-Wrestler** (main menu): start fresh or copy a roster wrestler, then edit the profile
 (name, nickname, colour, entrance theme, pyro, titantron), body (type, height, build, muscle, gut,

@@ -19,7 +19,7 @@ func before_each() -> void:
 
 func _capture(i: int) -> void:
 	var sk := rigs[i].skeleton
-	for bone in ["neck", "hips", "head", "upper_arm.R", "hand.L", "hand.R", "chest", "toe.L", "toe.R", "root"]:
+	for bone in ["neck", "hips", "head", "upper_arm.R", "upper_arm.L", "hand.L", "hand.R", "chest", "toe.L", "toe.R", "root"]:
 		poses[i][bone] = sk.to_global(sk.get_bone_global_pose(sk.find_bone(bone)).origin)
 
 
@@ -46,6 +46,8 @@ func test_mixed_height_finishers_meet_at_the_support_or_strike() -> void:
 	# Centres of the relevant bones, not mesh surfaces. Allow for body thickness.
 	var contacts := {
 		"thunder_bomb": [1.0, "neck", "hips", 0.30],
+		"riot_spiral": [0.8, "hand.R", "chest", 0.35],
+		"last_chime": [1.1, "upper_arm.L", "head", 0.35],
 		"iron_drop": [1.0, "hand.R", "neck", 0.14],
 		"volt_shock": [0.4, "upper_arm.R", "head", 0.27],
 		"supernova": [0.9, "neck", "chest", 0.34],

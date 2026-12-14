@@ -62,6 +62,14 @@ func _fit(sk: Skeleton3D, clip: String, t: float) -> void:
 			var waist := Vector3(0, 1.18 + lift * 1.1, 0.05 + smoothstep(0.2, 0.58, t)) * contact.ratio
 			for side in ["L", "R"]:
 				_reach(sk, side, waist, _hold(t, 0.09, 0.24, 0.43, 0.61))
+		"riot_spiral_a":
+			# Sweep across the opponent's upper chest at their own height.
+			var target := Vector3(0.1, 1.43, 1.04) * contact.ratio
+			_reach(sk, "R", target, _hold(t, 0.66, 0.79, 0.82, 0.96))
+		"last_chime_d":
+			# Keep the inverted head beside the supporting shoulder during the hold.
+			var grip := Vector3(0.29, 1.38, 0.19) * contact.ratio
+			offset = (grip - _point(sk, "head")) * _hold(t, 0.54, 0.79, 1.31, 1.52)
 		"thunder_bomb_d":
 			offset = Vector3(0, 1.49, 0.06) * delta * _hold(t, 0.3, 0.82, 1.15, 1.5)
 		"quetzal_rana_a":
