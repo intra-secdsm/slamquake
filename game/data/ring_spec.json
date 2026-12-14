@@ -27,6 +27,7 @@
     "_comment": "Arena around ringside (Godot axes: the stage and entrance aisle are on -z). Seating tiers start at stands_inner from the ring centre.",
     "stands_inner": 8.6,
     "rows": 14,
+    "venue_rows": {"gym": 3, "underground": 6, "beach": 5, "spectacular": 18},
     "row_depth": 0.85,
     "row_rise": 0.42,
     "stage_front": 11.5,

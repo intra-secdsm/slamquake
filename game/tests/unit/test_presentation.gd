@@ -684,3 +684,48 @@ func test_draw_keeps_the_live_camera_and_has_no_winner() -> void:
 	assert_null(m.closing_shot)
 	assert_same(get_viewport().get_camera_3d(), m.camera)
 	assert_eq(m.hud._banner.text, "DRAW")
+
+
+func test_each_arena_has_its_own_lights_screen_and_seating() -> void:
+	var previous := GameState.exhibition_venue
+	var counts := {}
+	for id in Venues.NAMES:
+		GameState.exhibition_venue = id
+		var show: Match = load("res://match/match.tscn").instantiate()
+		add_child(show)
+		assert_eq(show.arena.venue, id)
+		assert_eq(show.lighting.venue, id)
+		assert_not_null(show.arena.find_child("titantron_screen", true, false))
+		assert_gt(show.arena._trim.size(), 0)
+		assert_eq(show.lighting._rims[0].light_color, Venues.COLORS[id][0])
+		counts[id] = show.arena.crowd.fan_count
+		show.free()
+	GameState.exhibition_venue = previous
+	assert_lt(counts.gym, counts.beach)
+	assert_lt(counts.beach, counts.underground)
+	assert_lt(counts.underground, counts.tv)
+	assert_lt(counts.tv, counts.spectacular)
+
+
+func test_show_lights_follow_the_count_and_respect_reduce_flashes() -> void:
+	await _start_match()
+	var lights := m.lighting
+	lights.direct(m.arena, 1.0, true, false, false)
+	assert_lt(lights._key.light_energy, 10.0)
+	lights.direct(m.arena, 1.0, false, true, false)
+	assert_gt(lights._key.light_energy, 13.0)
+	assert_lt(m.arena.intensity, 0.6)
+	lights.near_fall()
+	lights.direct(m.arena, 0.4, false, false, false)
+	assert_gt(m.arena.intensity, 1.4)
+	lights.direct(m.arena, 1.0, false, false, true)
+	assert_gt(lights._gold, 0.95)
+	Settings.reduce_flashes = true
+	lights.direct(m.arena, 0.1, true, false, false)
+	assert_eq(lights._key.light_energy, 14.0)
+	assert_eq(m.arena.intensity, 1.0)
+	assert_eq(lights._gold, 0.0)
+	var angle := m.arena._t
+	m.arena._process(0.5)
+	assert_eq(m.arena._t, angle)
+	Settings.reduce_flashes = false

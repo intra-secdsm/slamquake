@@ -230,3 +230,27 @@ func test_ragdoll_option_works_with_mouse_keyboard_and_pad() -> void:
 		assert_eq(Settings.ragdoll_falls, _falls if event == key else not _falls)
 	assert_eq(Settings.high_quality, quality)
 	assert_eq(Settings.replays, replays)
+
+
+func test_arena_wraps_and_previews_in_singles_and_tag() -> void:
+	var previous := GameState.exhibition_venue
+	GameState.exhibition_venue = "tv"
+	menu._show_setup()
+	var row: Button = menu._rows[menu.ARENA_ROW]
+	row.grab_focus()
+	await wait_process_frames(2)
+	await _click(row, 10)
+	assert_eq(GameState.exhibition_venue, "spectacular")
+	assert_eq(menu._stage.arena.venue, "spectacular")
+	assert_true(menu._stage.preview_venue)
+	menu._change(0, -1)
+	await wait_process_frames(2)
+	assert_true(row.visible)
+	assert_string_contains(row.text, "Championship Spectacular")
+	assert_lte(row.get_parent().get_global_rect().end.y, 1040.0)
+	await _click(row, row.size.x - 10)
+	assert_eq(GameState.exhibition_venue, "tv")
+	assert_eq(menu._stage.arena.venue, "tv")
+	menu._start_button.grab_focus()
+	assert_false(menu._stage.preview_venue)
+	GameState.exhibition_venue = previous

@@ -14,6 +14,8 @@ var _cam: Camera3D
 var _card_distance := 0.0
 var _t := 0.0
 var arena: Arena
+var _lighting: ArenaLighting
+var preview_venue := false
 # create-a-wrestler preview
 var _pivot: Node3D
 var _hero: WrestlerModel
@@ -30,15 +32,33 @@ var _pyro_id := 0                # instance id of the pyro going off now
 
 
 func _ready() -> void:
-	add_child(ArenaLighting.new())
-	arena = Arena.new()
-	add_child(arena)
-	arena.heat = 0.45
+	set_venue("tv")
 	add_child(Ring.new())
 	_cam = Camera3D.new()
 	_cam.fov = 45
 	add_child(_cam)
 	_cam.current = true
+
+
+## Keep the lineup and ring in place while the player browses venues.
+func set_venue(id: String) -> void:
+	if arena:
+		if arena.venue == id:
+			return
+		arena.free()
+		_lighting.free()
+	_lighting = ArenaLighting.new(id)
+	add_child(_lighting)
+	arena = Arena.new(id)
+	add_child(arena)
+	arena.heat = 0.45
+	_show_logo()
+
+
+func _show_logo() -> void:
+	var colors: Array = Venues.COLORS[arena.venue]
+	var subtitle: String = "SUPLEX SPECTACULAR!" if arena.venue == "tv" else Venues.NAMES[arena.venue].to_upper()
+	arena.titantron.show_text("SLAMQUAKE!", subtitle, colors[0], colors[1])
 
 
 ## Put these looks in the ring, facing the camera (up to four); belts: a championship belt
@@ -160,7 +180,7 @@ func _leave_stage() -> void:
 	var old := instance_from_id(_pyro_id) as Node
 	if old and not old.is_queued_for_deletion():
 		old.queue_free()
-	arena.titantron.show_text("SLAMQUAKE!", "SUPLEX SPECTACULAR!")
+	_show_logo()
 
 
 ## Show a move on the preview wrestler (paired moves get the stand-in opponent); "" = idle.
@@ -208,6 +228,9 @@ func _process(delta: float) -> void:
 		var height := view * get_viewport().get_visible_rect().size.y / 1080.0
 		if _cam.projection != Camera3D.PROJECTION_FRUSTUM or not is_equal_approx(_cam.size, height):
 			_cam.set_frustum(height, Vector2(-BOARD_CENTER * view / 1080.0, 0), _cam.near, _cam.far)
+		if preview_venue:
+			_cam.look_at_from_position(Vector3(2.8, 4.6, 10.5), Vector3(0, 3.9, -2))
+			return
 		var eye := Vector3(0, y + 1.75, 2.88)
 		_cam.look_at_from_position(eye, Vector3(0, y + 1.0, 2.88 - _card_distance))
 		return

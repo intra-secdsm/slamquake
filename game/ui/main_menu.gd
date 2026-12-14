@@ -5,7 +5,8 @@ extends Node
 
 const MODES := ["1P vs CPU", "2P Versus", "Practice (vs Dummy)", "CPU vs CPU", "Tag Team (2v2)"]
 const TAG := 4
-const ROWS := 8
+const ARENA_ROW := 7
+const ROWS := 9
 const TAG_ORDER := [0, 2, 1, 3]   # Match order alternates teams.
 
 var _mode := 0
@@ -64,7 +65,7 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.position = Vector2(80, 60)
 	box.custom_minimum_size = Vector2(680, 0)
-	box.add_theme_constant_override("separation", 9)
+	box.add_theme_constant_override("separation", 5)
 	_setup.add_child(box)
 
 	box.add_child(_logo(84, 31))
@@ -192,6 +193,7 @@ func _on_caw_closed() -> void:
 
 ## Keep the finisher visible even when a custom tagline needs to be shortened.
 func _show_pick_info(row: int) -> void:
+	_stage.preview_venue = row == ARENA_ROW
 	var pick := -1
 	if _mode == TAG and row >= 1 and row <= 4:
 		pick = _picks[row - 1]
@@ -411,22 +413,23 @@ func _refresh() -> void:
 		r.focus_mode = Control.FOCUS_ALL
 		r.remove_theme_font_size_override("font_size")
 		r.add_theme_font_size_override("font_size", 30)
+	_rows[ARENA_ROW].text = "◀  Arena: %s  ▶" % Venues.NAMES[GameState.exhibition_venue]
 	_rows[0].text = "◀  Mode: %s  ▶" % MODES[_mode]
 	if _mode == TAG:
 		_refresh_tag()
 		_style_setup()
 		return
+	_rows[5].visible = false
 	_rows[6].visible = false
-	_rows[7].visible = false
 	var names := Roster.all().map(func(e: Dictionary) -> String: return e["name"])
 	_rows[1].text = "◀  %s: %s  ▶" % [_controller_label(0), names[_p1]]
 	_rows[2].text = "◀  %s: %s  ▶" % [_controller_label(1), names[_p2]]
 	_rows[3].text = "◀  CPU Difficulty: %s  ▶" % GameState.DIFFICULTIES[_difficulty]
 	_rows[3].disabled = _mode == 1 or _mode == 2
 	_rows[4].text = "◀  Rules: %s  ▶" % GameState.RULES.values()[_rules]
-	_rows[5].text = "Controls: gamepads 1–4, or keyboard (P1 WASD+JIKL, P2 arrows+numpad)"
-	_rows[5].add_theme_font_size_override("font_size", 18)
-	_rows[5].focus_mode = Control.FOCUS_NONE
+	_rows[8].text = "Controls: gamepads 1–4, or keyboard (P1 WASD+JIKL, P2 arrows+numpad)"
+	_rows[8].add_theme_font_size_override("font_size", 18)
+	_rows[8].focus_mode = Control.FOCUS_NONE
 	_style_setup()
 
 
@@ -453,9 +456,9 @@ func _refresh_tag() -> void:
 	_rows[5].text = "◀  CPU Difficulty: %s  ▶" % GameState.DIFFICULTIES[_difficulty]
 	_rows[5].disabled = not _humans.has(false)
 	_rows[6].text = "◀  Rules: %s  ▶" % GameState.RULES.values()[_rules]
-	_rows[7].text = "←→ wrestler · Enter / A on a slot: Human ⇄ CPU · players get pads/keys in order"
-	_rows[7].add_theme_font_size_override("font_size", 18)
-	_rows[7].focus_mode = Control.FOCUS_NONE
+	_rows[8].text = "←→ wrestler · Enter / A on a slot: Human ⇄ CPU · players get pads/keys in order"
+	_rows[8].add_theme_font_size_override("font_size", 18)
+	_rows[8].focus_mode = Control.FOCUS_NONE
 
 
 func _controller_label(i: int) -> String:
@@ -484,6 +487,7 @@ func _update_lineup() -> void:
 	for i in picks.size():
 		roles.append(_controller_label(i))
 	if _setup.visible:
+		_stage.set_venue(GameState.exhibition_venue)
 		_stage.match_card(entries)
 		_board.versus(entries, roles)
 	else:
@@ -513,6 +517,11 @@ func _on_row_pressed(row: int) -> void:
 
 
 func _change(row: int, step: int) -> void:
+	if row == ARENA_ROW:
+		var ids := Venues.NAMES.keys()
+		GameState.exhibition_venue = ids[wrapi(ids.find(GameState.exhibition_venue) + step, 0, ids.size())]
+		_refresh()
+		return
 	var n := Roster.all().size()
 	if _mode == TAG and row > 0:
 		match row:

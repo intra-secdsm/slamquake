@@ -4,7 +4,10 @@ extends Node3D
 ## crowd, the titantron and sweeping house lights. `heat` (0..1) drives the crowd's
 ## excitement, their noise and how lively the lights are.
 
-const ARENA_SCENE := preload("res://assets/generated/arena.glb")
+var venue: String
+var _trim: Array[StandardMaterial3D] = []
+var _wash: Array[SpotLight3D] = []
+var intensity := 1.0
 
 var crowd: Crowd
 var titantron: Titantron
@@ -17,9 +20,20 @@ var _sweeps: Array[SpotLight3D] = []
 var _t := 0.0
 
 
+func _init(id := "tv") -> void:
+	venue = id
+
+
 func _ready() -> void:
-	add_child(ARENA_SCENE.instantiate())
+	var suffix := "" if venue == "tv" else "_" + venue
+	var scene := load("res://assets/generated/arena%s.glb" % suffix) as PackedScene
+	var house := scene.instantiate()
+	add_child(house)
+	for mesh in house.find_children("*", "MeshInstance3D", true, false):
+		_colour_trim(mesh)
 	crowd = Crowd.new()
+	var a: Dictionary = Ring.spec()["arena"]
+	crowd.rows = int(a["venue_rows"].get(venue, a["rows"]))
 	add_child(crowd)
 	titantron = Titantron.new()
 	add_child(titantron)
@@ -27,7 +41,6 @@ func _ready() -> void:
 	var screen := find_child("titantron_screen", true, false) as MeshInstance3D
 	if screen:
 		screen.visible = false
-	var a: Dictionary = Ring.spec()["arena"]
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0 * float(a["screen_half_width"]), float(a["screen_top"]) - float(a["screen_bottom"]))
 	var mi := MeshInstance3D.new()
@@ -59,6 +72,20 @@ static func path_height(z: float) -> float:
 	return float(a["stage_height"]) * clampf((-z - end) / (front - end), 0.0, 1.0)
 
 
+## Imported surfaces are shared by cached scenes. Only animate local overrides.
+func _colour_trim(mesh: MeshInstance3D) -> void:
+	for i in mesh.mesh.get_surface_count():
+		var src := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+		if not src or src.resource_name not in ["led_pink", "led_cyan", "neon_pink", "neon_cyan"]:
+			continue
+		var mat := src.duplicate() as StandardMaterial3D
+		var color: Color = Venues.COLORS[venue][0 if src.resource_name.ends_with("pink") else 1]
+		mat.albedo_color = color
+		mat.emission = color
+		mesh.set_surface_override_material(i, mat)
+		_trim.append(mat)
+
+
 func _build_lights() -> void:
 	var a: Dictionary = Ring.spec()["arena"]
 	# stage wash
@@ -66,18 +93,19 @@ func _build_lights() -> void:
 		var l := SpotLight3D.new()
 		add_child(l)
 		l.look_at_from_position(Vector3(sx * 5.0, 9.0, -8.0), Vector3(0, 1.0, -float(a["stage_front"]) - 1.5))
-		l.light_color = Color("ff2bd6") if sx < 0 else Color("00e5ff")
+		l.light_color = Venues.COLORS[venue][0 if sx < 0 else 1]
+		_wash.append(l)
 		l.light_energy = 6.0
 		l.spot_range = 20.0
 		l.spot_angle = 28.0
 		l.light_volumetric_fog_energy = 0.6
 	# house lights sweeping over the crowd
-	var cols := [Color("ff2bd6"), Color("00e5ff"), Color("ffd400"), Color("7dff3a")]
+	var cols: Array = Venues.COLORS[venue]
 	for i in 4:
 		var l := SpotLight3D.new()
 		add_child(l)
 		l.position = Vector3(0, float(a["truss_height"]) + 1.0, 0)
-		l.light_color = cols[i]
+		l.light_color = cols[i % 2]
 		l.light_energy = 5.0
 		l.spot_range = 40.0
 		l.spot_angle = 9.0
@@ -86,10 +114,17 @@ func _build_lights() -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta * (0.4 + heat * 1.2)
+	if not Settings.reduce_flashes and venue != "gym":
+		_t += delta * (0.4 + heat * 1.2)
+	var level := 1.0 if Settings.reduce_flashes else intensity
+	for mat in _trim:
+		mat.emission_energy_multiplier = (4.0 if mat.resource_name.begins_with("neon") else 1.6) * level
+	for light in _wash:
+		light.light_energy = 6.0 * level
 	var a: Dictionary = Ring.spec()["arena"]
-	var r: float = float(a["stands_inner"]) + float(a["rows"]) * float(a["row_depth"]) * 0.5
+	var r: float = float(a["stands_inner"]) + crowd.rows * float(a["row_depth"]) * 0.5
 	for i in _sweeps.size():
 		var ang := _t * (0.5 + i * 0.13) + i * TAU / _sweeps.size()
 		var target := Vector3(cos(ang) * r, 2.5 + sin(_t * 1.7 + i) * 1.5, sin(ang) * r)
 		_sweeps[i].look_at(target)
+		_sweeps[i].light_energy = (2.0 if venue == "gym" else 5.0) * level

@@ -5,6 +5,7 @@ const DIFFICULTIES := ["Dummy", "Easy", "Normal", "Hard", "Legend"]
 const RULES := {"normal": "Normal (count-out, DQ)", "nodq": "No DQ (anything goes)"}
 
 var rules := "normal"
+var exhibition_venue := "tv"
 
 ## One entry per wrestler in the match.
 ## { "roster": int (index into Roster.all()), "control": "human"|"cpu", "slot": int (pad/keys),
