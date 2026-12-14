@@ -27,6 +27,7 @@ func present(m: Match, win: Wrestler, title: String, accent: Color, motif: Strin
 		var hero := WrestlerModel.new()
 		hero.look = w.model.look
 		add_child(hero)
+		hero.acting.inherit_condition(w.model.acting)
 		portraits.append(hero)
 		_height = maxf(_height, w.model_scale())
 		var side := i * 2 - 1 if team.size() == 2 else 0

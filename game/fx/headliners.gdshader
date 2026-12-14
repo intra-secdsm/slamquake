@@ -7,15 +7,32 @@ uniform vec3 edging : source_color;
 uniform vec3 lens : source_color;
 uniform vec3 frame : source_color;
 
+uniform vec3 swing;
+
+void vertex() {
+	int finish = int(round(COLOR.b * 7.0));
+	float t = COLOR.r;
+	if (finish <= 1 || finish == 7) {
+		// Free ends trail the head. Close-cropped locks move less than tails.
+		float length_weight = smoothstep(0.07, 0.18, -VERTEX.z);
+		float flex = finish == 7 ? 1.0 : mix(0.2, 0.84, length_weight);
+		VERTEX += swing * flex * t*t;
+	}
+}
+
 void fragment() {
 	float u = COLOR.r;
 	float v = COLOR.g;
-	int finish = int(round(COLOR.b * 6.0));
+	int finish = int(round(COLOR.b * 7.0));
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	float strand = v * 102.0 + sin(17.0 * u);
 	float detail = 1.0 - smoothstep(1.0, 3.0, fwidth(strand));
 	float aa = max(fwidth(v), 0.005);
-	if (finish <= 1) {
+	if (finish == 7) {
+		float trim = smoothstep(0.33, 0.41, abs(v - 0.5));
+		ALBEDO = mix(band_color, edging, trim);
+		ROUGHNESS = 0.6;
+	} else if (finish <= 1) {
 		float streak = 1.0 + 0.21 * sin(strand) * detail + 0.14 * sin(22.0 * v);
 		vec3 shade = mix(dye * 0.19, dye, smoothstep(0.02, 0.76, u));
 		if (finish == 1) {

@@ -367,3 +367,51 @@ func test_title_finishes_are_independent_between_champions() -> void:
 	assert_true(partner._tag_title.visible)
 	assert_ne(partner._tag_title.material_override, model._world_title.material_override)
 	assert_false(model._world_title.material_override.get_shader_parameter("tag"))
+
+
+func test_shout_moves_the_lower_face_and_beard_together() -> void:
+	var look := WrestlerLook.new()
+	look.facial_hair = "beard"
+	model.look = look
+	var pose := WrestlerActing.Sample.new()
+	pose.face = Vector3(0.92, 0.67, 0.85)
+	model.show_acting(pose)
+	for mesh: MeshInstance3D in [model.body, model._facial.beard]:
+		var shape := mesh.find_blend_shape_by_name("shout")
+		assert_gte(shape, 0)
+		assert_almost_eq(mesh.get_blend_shape_value(shape), 0.85, 0.001)
+	assert_eq(model._eyes_mat.get_shader_parameter("blink"), pose.face.x)
+	assert_eq(model._body_mat.get_shader_parameter("expression"), pose.face)
+
+
+func test_free_ends_follow_head_motion_without_moving_the_beard() -> void:
+	var look := WrestlerLook.new()
+	look.hair_style = "long"
+	look.facial_hair = "goatee"
+	model.look = look
+	var pose := WrestlerActing.Sample.new()
+	pose.swing = Vector3(0.04, 0.01, -0.03)
+	pose.strands = pose.swing
+	model.show_acting(pose)
+	assert_gt(model._hair_mat.get_shader_parameter("swing").length(), 0.03)
+	assert_ne(model._beard_mat, model._hair_mat)
+	look.hair_style = "tempest"
+	model.look = look
+	model.show_acting(pose)
+	assert_eq(model._headliner_mat.get_shader_parameter("swing"), pose.swing)
+	assert_eq(model._hair_mat.get_shader_parameter("swing"), Vector3.ZERO)
+
+
+func test_head_spring_lags_then_settles_and_resets_at_a_cut() -> void:
+	var acting := model.acting
+	const STEP := 1.0 / 60.0
+	acting.advance(STEP, null, &"", 0.0)
+	model.position.x += 0.2
+	acting.advance(STEP, null, &"", 0.0)
+	assert_gt(acting.sample.swing.length(), 0.01)
+	for tick in 90:
+		acting.advance(STEP, null, &"", 0.0)
+	assert_lt(acting.sample.swing.length(), 0.002)
+	model.position.x += 5.0
+	acting.advance(STEP, null, &"", 0.0)
+	assert_eq(acting.sample.swing, Vector3.ZERO)

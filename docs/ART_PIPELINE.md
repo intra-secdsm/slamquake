@@ -178,10 +178,27 @@ The hands have four fingers and a thumb, slightly curled at rest; they are skinn
 single `fingers` and `thumb` bones, so a fist is the whole row of fingers folding at the
 knuckles. The feet are boots with a welted sole; `barefoot` reshapes them.
 
-Hair styles are separate SDF meshes (`hair_<style>`), skinned 100% to `head`; most have strands
-combed into them (`_strands`). Eyes are
-spheres whose vertex color holds the angle from the gaze axis. The eye shader draws
-the iris and pupil from that angle.
+### Faces, fatigue and secondary motion
+
+[Watch the in-ring close-ups](img/expressions.webm) or compare the neutral, wince and
+shout poses for [Thunder Mack](img/expressions.png) and [Nova](img/expressions-nova.png).
+The stills use selected expression weights. The clip uses a scripted camera, blink and damage cues.
+
+The body and facial hair share the `shout` blend shape so the chin and beard move together.
+The eye spheres store gaze angle in red and lid height in green. Keep mouth shading above
+lip paint and below face coverings. Rebuild with `tools/build_assets.sh wrestler headliners`
+after changing the meshes.
+
+Hair styles are separate SDF meshes (`hair_<style>`) skinned to the head. Most have strands
+combed into them (`_strands`). Long styles use red for the weight of the loose ends.
+A damped spring follows a point behind the crown. Skinned hair takes its displacement in
+skeleton space while head attachments such as ribbon tails take it in head space.
+Keep roots and rigid accessories fixed when adding a style.
+
+`WrestlerActing` samples health and exertion to drive breathing, heavy eyelids and an
+upper-body stagger. Sweat builds during the match and carries into the victory shot.
+These effects leave movement and combat rules unchanged. Hitstop freezes the sample and
+replays interpolate recorded samples so the blink and hair motion stay in sync with each hit.
 
 ## Animation
 

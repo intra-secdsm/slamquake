@@ -2,6 +2,12 @@ shader_type spatial;
 
 uniform vec3 dye : source_color;
 
+uniform vec3 swing;
+
+void vertex() {
+	VERTEX += swing * COLOR.r * COLOR.r * 0.28;
+}
+
 void fragment() {
 	float strand = COLOR.g * 110.0;
 	float detail = 1.0 - smoothstep(1.0, 3.0, fwidth(strand));

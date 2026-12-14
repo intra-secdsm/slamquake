@@ -4,6 +4,13 @@ shader_type spatial;
 uniform vec3 dye : source_color;
 uniform vec3 gold : source_color;
 
+uniform vec3 swing;
+
+void vertex() {
+	float t = 1.0 - UV.y;
+	VERTEX += swing * t*t * 0.48;
+}
+
 void fragment() {
 	vec3 ruby = vec3(0.85, 0.008, 0.055);
 	vec3 ink = vec3(0.003, 0.009, 0.021);

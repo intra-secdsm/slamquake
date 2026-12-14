@@ -481,6 +481,7 @@ func test_replay_skip_restores_the_exact_live_state() -> void:
 		w.controller = null
 	await wait_physics_frames(45)
 	var here := a.global_transform
+	var live_expression := a.model.acting.sample
 	a.set_physics_process(false)
 	var camera := get_viewport().get_camera_3d()
 	var position_before := m.camera.global_transform
@@ -499,6 +500,7 @@ func test_replay_skip_restores_the_exact_live_state() -> void:
 	assert_same(get_viewport().get_camera_3d(), camera)
 	assert_false(a.is_physics_processing())
 	assert_true(a.global_transform.is_equal_approx(here))
+	assert_same(a.model.acting.sample, live_expression)
 	assert_eq(restored, [position_before])
 	assert_true(m.camera.is_processing())
 	key.pressed = false
@@ -731,3 +733,48 @@ func test_show_lights_follow_the_count_and_respect_reduce_flashes() -> void:
 	m.arena._process(0.5)
 	assert_eq(m.arena._t, angle)
 	Settings.reduce_flashes = false
+
+
+func test_damage_and_fatigue_follow_health_without_moving_the_actor() -> void:
+	await _start_match()
+	for w in m.wrestlers:
+		w.controller = null
+	var a := m.wrestlers[0]
+	var acting := a.model.acting
+	var start := a.position
+	a._damage(8.0)
+	await wait_physics_frames(5)
+	assert_gt(acting.sample.face.x, 0.7)
+	assert_gt(acting.sample.face.y, 0.5)
+	a.health = 5.0
+	await wait_physics_frames(100)
+	assert_gt(acting.sample.effort.z, 0.9)
+	assert_gt(acting.sample.effort.y, 0.8)
+	assert_gt(acting.sample.lean.length(), 0.03)
+	assert_lt(a.position.distance_to(start), 0.01)
+	assert_eq(a.health, 5.0)
+	var wet := acting.sample.effort.y
+	a.restore_health()
+	await wait_physics_frames(100)
+	assert_lt(acting.sample.effort.z, 0.05)
+	assert_gte(acting.sample.effort.y, wet)
+
+
+func test_performance_freezes_during_hitstop_and_replays_interpolate_it() -> void:
+	Settings.replays = true
+	await _start_match()
+	var a := m.wrestlers[0]
+	a.controller = null
+	a.freeze(0.35)
+	var still := a.model.acting.sample
+	await wait_physics_frames(6)
+	assert_same(a.model.acting.sample, still)
+	var first := m.replay._buf.size() - 1
+	var second := WrestlerActing.Sample.new()
+	second.face = Vector3.ONE
+	second.swing = Vector3(0.04, 0.0, 0.0)
+	a.model.show_acting(second)
+	await wait_physics_frames(2)
+	m.replay._apply(first + 0.5)
+	assert_eq(a.model.acting.sample.face, still.face.lerp(second.face, 0.5))
+	assert_eq(a.model.acting.sample.swing, still.swing.lerp(second.swing, 0.5))

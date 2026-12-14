@@ -26,6 +26,8 @@ shot with a victory pose for every winner.
 
 Watch the [apron dives](docs/img/apron-moves.webm), the [apron counters](docs/img/apron-combat.webm),
 the [closing shot](docs/img/closing-shot.webm) and [ragdoll falls](docs/img/ragdoll-ringside.webm).
+See [Thunder Mack and Nova in motion](docs/img/expressions.webm) as they wince, shout
+and catch their breath.
 Everything else that changed is in the [changelog](CHANGELOG.md).
 
 ### Before and after the 1.04 overhaul
