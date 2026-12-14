@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.06.1 (2026-12-14)
+
+Sculpted championship belts, and the title screen now shows the version. Controls are unchanged,
+and 1.06 career, Create-a-Wrestler and settings files carry over as they are.
+
+### Championships
+- **The World and tag titles are now sculpted 3D belts** instead of a design painted on the
+  waist. The World title has a gold shield with a star over an enamel globe and ruby accents; the
+  tag titles have silver octagonal plates with paired stars and blue stones.
+- Both have bevelled, engraved plates, side medallions, stitching and snap fasteners on a leather
+  strap. They fit every body type, build and gut, and stay rigid as the champion bends and twists.
+- Champions still hand the belt to the referee at the bell and get it back in the victory reveal.
+
+### Title screen
+- **The footer shows the build version** in place of the old "playtest build" note.
+
+### For developers
+- `tools/build_assets.sh belts` builds the belts. They are a new target in the default build.
+- 2 new tests cover the belts, and 1 covers the title footer.
+
 ## 1.06 (2026-12-13)
 
 Five arenas with lighting that follows the match, a fight on the apron and a new end to every
