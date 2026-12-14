@@ -28,23 +28,26 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.06, 0.92)
+	shade.color = Color("09051bba")
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
+	var panel := MenuPlate.mount(self, Rect2(), MatchBoard.BLUE, "SLAMQUAKE   /   PRODUCTION")
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 74
+	panel.offset_right = -74
+	panel.offset_top = 40
+	panel.offset_bottom = -40
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 120
 	box.offset_right = -120
-	box.offset_top = 60
-	box.offset_bottom = -50
+	box.offset_top = 90
+	box.offset_bottom = -72
 	box.add_theme_constant_override("separation", 16)
 	add_child(box)
 	var title := Label.new()
 	title.text = "CREDITS & LICENSES"
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", Color("ff2bd6"))
-	title.add_theme_color_override("font_outline_color", Color("00e5ff"))
-	title.add_theme_constant_override("outline_size", 8)
+	MenuPlate.heading(title, 1500, 54)
 	box.add_child(title)
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
@@ -56,7 +59,8 @@ func _init() -> void:
 	box.add_child(_text)
 	var hint := Label.new()
 	hint.text = "↑↓ / mouse wheel: scroll    Esc / B: back"
-	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_color_override("font_color", MatchBoard.GOLD)
+	hint.add_theme_font_size_override("font_size", 22)
 	box.add_child(hint)
 
 
