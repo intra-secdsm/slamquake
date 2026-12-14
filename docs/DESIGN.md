@@ -199,7 +199,7 @@ M3 is the key gate: the core grapple and animation approach must feel good there
     - Each template has start, build, PPV, win and loss scenes.
     - One-off moments: debut, new partner, tag titles won or lost, Hall of Fame.
     - Played as promo scenes: the cast in the ring (`MenuStage.promo`) with comic captions.
-  - **Belts:** a shader-painted championship belt (gold for the World title, silver for the tag titles). It's worn to the ring, handed over at the bell, and put on the winners of a title match.
+  - **Belts:** champions wear [sculpted belts](ART_PIPELINE.md#championship-belts) with gold World plates or silver tag plates. They hand them over at the bell. The winners receive them during the title reveal.
   - **Unlocks** (`game/data/unlocks.gd`, `user://unlocks.json`):
     - Champion pyro: win a PPV match.
     - Roxy Ravage: win the tag titles.

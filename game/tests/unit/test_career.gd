@@ -265,12 +265,13 @@ func test_champions_wear_belts_to_the_ring_and_titles_change_hands() -> void:
 	Settings.entrances = entrances
 	await wait_physics_frames(2)
 	var me := m.wrestlers[0]
-	var belt := func(w: Wrestler) -> int: return w.model._body_mat.get_shader_parameter("belt")
-	assert_eq(belt.call(me), 1, "the champion's belt, before the bell")
+	assert_eq(me.model.belt_kind(), 1, "the champion's belt, before the bell")
+	assert_true(me.model._world_title.is_visible_in_tree())
 	m._begin_fight()
-	assert_eq(belt.call(me), 0, "handed over at the bell")
+	assert_false(me.model._world_title.visible)
+	assert_eq(me.model.belt_kind(), 0, "handed over at the bell")
 	assert_eq(m._title_result(m.wrestlers[1]), "AND NEW WORLD CHAMPION")
-	assert_eq(belt.call(m.wrestlers[1]), 1)
+	assert_eq(m.wrestlers[1].model.belt_kind(), 1)
 
 
 func test_a_tag_match_with_your_partner() -> void:

@@ -651,6 +651,7 @@ func test_closing_shot_reveals_the_world_title_and_returns_to_the_menu() -> void
 	assert_eq(AudioDirector.music_playing(), "victory_title")
 	await wait_seconds(0.9)
 	assert_eq(hero.belt_kind(), 1)
+	assert_true(hero._world_title.is_visible_in_tree())
 	assert_eq(m.hud._card._subtitle, "AND STILL WORLD CHAMPION")
 	await wait_seconds(2.3)
 	assert_true(m._end_menu.visible)
@@ -673,6 +674,7 @@ func test_tag_title_portrait_includes_both_winners_in_finish_order() -> void:
 	assert_same(portraits[1].look, winner.teammate.model.look)
 	for hero in portraits:
 		assert_eq(hero.belt_kind(), 2)
+		assert_true(hero._tag_title.is_visible_in_tree())
 	assert_eq(m.hud._card._title, m.team_name(winner))
 	assert_eq(m.hud._card._subtitle, "AND NEW TAG TEAM CHAMPIONS")
 

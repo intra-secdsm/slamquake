@@ -14,6 +14,8 @@ const OVERCLOCK_SCENE := preload("res://assets/generated/overclock.glb")
 const OPTIC_SHADER := preload("res://fx/overclock_optic.gdshader")
 const SURGE_SHADER := preload("res://fx/overclock_hair.gdshader")
 
+const BELTS := preload("res://assets/generated/belts.glb")
+const BELT_SHADER := preload("res://fx/title_belt.gdshader")
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
 const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot"]
@@ -35,6 +37,9 @@ var _hair: Dictionary = {}   # style -> MeshInstance3D
 var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
 var _body_mat := ShaderMaterial.new()
 var _belt := 0                 # championship belt worn (see set_belt)
+var _belt_mount: BoneAttachment3D
+var _world_title: MeshInstance3D
+var _tag_title: MeshInstance3D
 var _hair_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
 var _head_mount: BoneAttachment3D
@@ -94,14 +99,35 @@ func belt_kind() -> int:
 ## Wear a championship belt: 0 none, 1 world title (gold), 2 tag titles (silver).
 func set_belt(kind: int) -> void:
 	_belt = kind
-	_body_mat.set_shader_parameter("belt", kind)
-	_fill_navel()
+	if is_node_ready():
+		_fit_belt()
 
 
-## The title plate is painted over the navel: fill the navel in so it doesn't show through
-## the plate. A gut has already filled it, to the extent of the gut.
-func _fill_navel() -> void:
+## The spine pivot is just above the navel. Keep the plates rigid as the
+## champion bends and twists. Only champions need the attachment or material.
+func _fit_belt() -> void:
 	_set_blend("belted", (1.0 - clampf(look.gut, 0.0, 1.0)) if _belt > 0 and look else 0.0)
+	if not _belt_mount:
+		if _belt == 0:
+			return
+		_belt_mount = BoneAttachment3D.new()
+		_belt_mount.bone_name = "spine"
+		skeleton.add_child(_belt_mount)
+		var titles := BELTS.instantiate()
+		_belt_mount.add_child(titles)
+		_world_title = titles.find_child("world_title", true, false)
+		_tag_title = titles.find_child("tag_title", true, false)
+		var material := ShaderMaterial.new()
+		material.shader = BELT_SHADER
+		for title in [_world_title, _tag_title]:
+			title.material_override = material
+			title.extra_cull_margin = 0.22
+	_world_title.visible = _belt == 1
+	_tag_title.visible = _belt == 2
+	if _belt != 0:
+		var mat := _world_title.material_override as ShaderMaterial
+		mat.set_shader_parameter("tag", _belt == 2)
+		mat.set_shader_parameter("build", Vector3(look.mass, look.gut, look.feminine))
 
 
 func apply_look() -> void:
@@ -112,7 +138,7 @@ func apply_look() -> void:
 	_set_blend("slim", maxf(-l.mass, 0.0))
 	_set_blend("muscle", l.muscle)
 	_set_blend("gut", l.gut)
-	_fill_navel()
+	_fit_belt()
 	_set_blend("kneepads", 1.0 if l.kneepads else 0.0)
 	_set_blend("fem", l.feminine)
 	_set_blend("barefoot", 0.0 if l.boots else 1.0)
