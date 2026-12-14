@@ -120,3 +120,12 @@ func test_apron_jab_reaches_the_lowered_head() -> void:
 		_seek(a, "jab", 0.1)
 		await wait_process_frames(2)
 		assert_lt(poses[0]["hand.L"].distance_to(poses[1].head), 0.34, "jab at %.2f" % h)
+
+
+func test_apron_suplex_supports_the_waist_during_the_vertical_hold() -> void:
+	for height in [0.88, 1.0, 1.12]:
+		for t in [0.7, 0.85, 1.0]:
+			await _start("apron_suplex", height, t)
+			for hand in ["hand.L", "hand.R"]:
+				var gap: float = poses[0][hand].distance_to(poses[1].hips)
+				assert_lt(gap, 0.26, "%s to hips at height %.2f and time %.2f" % [hand, height, t])

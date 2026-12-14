@@ -46,6 +46,16 @@ func _fit(sk: Skeleton3D, clip: String, t: float) -> void:
 				var weight := _hold(t, 0.0, 0.09, 0.15, 0.32)
 				_turn(sk, "spine", Vector3.RIGHT, clampf(0.27 + delta * 0.8, 0.12, 0.5) * weight)
 				_reach(sk, "L", contact.entry.origin, weight)
+		"apron_suplex_d":
+			# Stack the hips above the lifter's hands, then release into the fall.
+			var lift := _hold(t, 0.32, 0.7, 1.0, 1.32)
+			offset = Vector3(0, 1.93 * delta, 0.25 * contact.ratio - 0.42) * lift
+		"apron_suplex_a":
+			var lift := _hold(t, 0.48, 0.7, 1.0, 1.18)
+			_turn(sk, "spine", Vector3.RIGHT, 0.22 * lift)
+			for side in ["L", "R"]:
+				var grip := Vector3(0.12 if side == "L" else -0.12, 1.86, 0.25)
+				_reach(sk, side, grip, lift)
 		"apron_pull_a":
 			# Follow the waist over the rope, then let the roll carry it away.
 			var lift := smoothstep(0.22, 0.41, t)
