@@ -92,6 +92,22 @@ func _ready() -> void:
 	apply_look()
 
 
+# Follow the rendered hips, including paired root motion and replay seeks.
+# Only shift the mesh. The wrestler's body and collision stay on the plane.
+func _process(_delta: float) -> void:
+	var w := get_parent() as Wrestler
+	if not w or not w.ring:
+		return
+	var pose := w.ring.canvas_pose
+	if pose[0].w == 0.0 and pose[1].w == 0.0:
+		if position.y != 0.0:
+			position.y = 0.0
+		return
+	var hips := skeleton.to_global(PairPose._point(skeleton, "hips"))
+	var above := hips.y - position.y - Ring.canvas_height()
+	position.y = w.ring.surface_offset(hips) * (1.0 - smoothstep(0.48, 1.35, above))
+
+
 func _physics_process(delta: float) -> void:
 	var wrestler := get_parent() as Wrestler
 	if anim_player.speed_scale == 0.0 or (wrestler and not wrestler.is_physics_processing()):

@@ -77,6 +77,19 @@ func setup(spec: Dictionary) -> void:
 			_build_mesh(r)
 
 
+## Use the actual cable endpoints and sag for a springboard foot plant.
+func top_point(at: Vector3) -> Vector3:
+	var best := Vector3.ZERO
+	var distance := INF
+	for r in ropes:
+		if r.level == 2:
+			var c := r.closest(at)
+			if c.y < distance:
+				distance = c.y
+				best = r.rest_point(c.x)
+	return best
+
+
 ## Deflect ropes near `point` by `impulse` (m/s), falling off over `radius` metres.
 func push(point: Vector3, impulse: Vector3, radius: float = 0.6) -> void:
 	for r in ropes:

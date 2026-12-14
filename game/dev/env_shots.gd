@@ -1,6 +1,7 @@
 extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
+##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   [--roster=A,B] picks the two wrestlers (Roster indices), e.g. for --setup=entrance
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 900 --setup=move --move=<id> [--at=SECONDS] [--cam=side|front|match]
 ##     performs any moveset move, finisher or taunt (see Movesets); --at pauses that long after the
@@ -134,6 +135,25 @@ func _ready() -> void:
 			ca.press = "taunt"
 			await get_tree().create_timer(2.6).timeout
 			ca.press = "block"
+		"springboard":
+			var move := DevTools.get_arg("move", "elbow")
+			a.global_position = Vector3(-lim, y, 0)
+			a.rotation.y = -PI / 2
+			b.global_position = Vector3(0.38, y, 0)
+			b.rotation.y = -PI / 2
+			if move != "crossbody":
+				b._go_down(5.0)
+			m.hud.visible = false
+			ca.hold_move = Vector3.LEFT
+			ca.press = "grapple"
+			for tick in 65:
+				await get_tree().physics_frame
+				if a.state == Wrestler.State.LEDGE:
+					ca.hold_move = Vector3.RIGHT
+					ca.press = "punch" if move == "elbow" else "kick"
+					break
+			await get_tree().physics_frame
+			ca.hold_move = Vector3.ZERO
 		"finisher", "reversal":
 			a.global_position = Vector3(-0.4, y, 0.3)
 			b.global_position = Vector3(0.4, y, 0.3)

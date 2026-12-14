@@ -468,6 +468,7 @@ func _on_corner_hit(w: Wrestler) -> void:
 func _on_landed(w: Wrestler, at: Vector3, strength: float, finisher: bool) -> void:
 	AudioDirector.duck_crowd()
 	if is_equal_approx(at.y, Ring.canvas_height()):
+		ring.land(at, strength)
 		ring.ropes.canvas_impact(at, strength)
 	var accent := Color("00e5ff")
 	if finisher and w.partner:
@@ -679,6 +680,7 @@ func _refresh_move_list() -> void:
 		"Run: hold · Downed opponent: grapple = pick up · kick = stomp · block = PIN",
 		"Grapple at a corner = climb · at a chair = pick it up · into the ropes = roll out",
 		"Outward + grapple at ropes = apron · punch = elbow · kick = splash · block = return",
+		"On apron, inward + punch/kick = springboard into ring",
 		"On apron, inward + grapple = pull over · From ring, strike = knock off · grapple = suplex"]
 	if tag_mode:
 		lines.append("Grapple at your corner = TAG · hit a pinner = SAVE")

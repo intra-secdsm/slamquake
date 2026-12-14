@@ -205,3 +205,19 @@ apron_pull = Paired("apron_pull", [
 ], events={"impact": 1.0})
 
 ALL += [apron_fall] + apron_suplex.anims() + apron_pull.anims()
+
+# Springboards. The game moves the feet from the apron onto the top cable,
+# loads the rope at .42 and releases at .56, then supplies the flight arc.
+LOAD_ROPE = merge(PERCH, sym({"thigh.L": {"raise": 82, "spread": 9}, "shin.L": {"bend": 120},
+                              "foot.L": {"flex": 38}, "upper_arm.L": {"swing": -48}}))
+PUSH_OFF = merge(STANCE, sym({"thigh.L": {"raise": 5}, "shin.L": {"bend": 9},
+                              "upper_arm.L": {"raise": 96, "swing": 62}, "forearm.L": {"bend": 9}}),
+                 {"spine": {"bend": 18}, "head": {"bend": -15}})
+SPRING = [
+    (0.0, root(BRACE, 0, turn=180)), (0.12, root(CROUCH, 0, turn=90)),
+    (0.27, CLIMB), (0.42, PERCH), (0.5, LOAD_ROPE), (0.6, PUSH_OFF),
+]
+for name, flight, contact in [("elbow", TUCK, ELBOW), ("splash", REACH, SPLASH)]:
+    ALL.append(Anim("dive_spring_" + name, SPRING + [
+        (0.78, flight), (1.02, contact), (1.45, contact),
+    ], events={"launch": 0.56}))
