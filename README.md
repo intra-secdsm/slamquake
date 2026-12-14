@@ -113,7 +113,7 @@ Grapple as you reach the ropes. Facing a downed opponent on the floor, press Pun
 drop or Kick for a splash. Either button launches a crossbody against a standing opponent.
 Press Block or Grapple to step back inside, or wait 2.5 seconds. A missed dive hurts the attacker.
 
-**Springboards** — From the apron, hold toward the ring and tap Punch or Kick to jump
+**[Springboards](docs/img/springboards.webm)** — From the apron, hold toward the ring and tap Punch or Kick to jump
 onto the top rope and launch back inside. Punch drops an elbow and Kick lands a splash on
 a downed opponent. Either hits a standing opponent with a crossbody. The landing is fixed
 once you commit, so opponents can dodge. Release the direction to dive to the floor.
