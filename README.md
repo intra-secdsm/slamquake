@@ -6,7 +6,7 @@
 
 An original 90s-style arcade pro wrestling game: grapples, top-rope dives, rope rebounds,
 turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 tag team
-(1–4 local players) and a career mode.
+(1–4 local players) and a career mode, across five arenas.
 
 - **Engine:** Godot 4.7 (GDScript, Forward+, Jolt physics), project in [`game/`](game/)
 - **Assets:** generated procedurally by Blender 5.2 Python scripts in [`blender/`](blender/)
@@ -15,6 +15,18 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 ![Thunder Mack lifts Bruno Kessler into a vertical suplex](docs/img/match.png)
 ![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
 ![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
+
+### New in 1.06
+
+Five arenas with lighting that follows the match, dives and counters on the apron, and a closing
+shot with a victory pose for every winner.
+
+![Thunder Mack and Bruno Kessler square off at the Beachfront Stadium](docs/img/arena-beach.png)
+![Zip Volta and Quetzal Neón pose at centre ring as tag team champions](docs/img/tag-victory.png)
+
+Watch the [apron dives](docs/img/apron-moves.webm), the [apron counters](docs/img/apron-combat.webm),
+the [closing shot](docs/img/closing-shot.webm) and [ragdoll falls](docs/img/ragdoll-ringside.webm).
+Everything else that changed is in the [changelog](CHANGELOG.md).
 
 ### Before and after the 1.04 overhaul
 
@@ -185,9 +197,11 @@ record, points gained or lost, title changes and new unlocks. The career saves a
 
 **Presentation:** matches open with entrances (theme music, pyro, the titantron, a walk down the ramp);
 press any button to skip. Every wrestler walks, runs and stands in their own way. The crowd chants
-as a match heats up, gasps at two and roars at a late kick-out, and the winner leaves to a short
+as a match heats up, [leans in at two and leaps up at a late kick-out](docs/img/crowd-reactions.webm), and the winner leaves to a short
 reprise of their own theme (a fanfare on title nights). After a pinfall, the [instant replay](docs/img/replays.webm)
 slows down at the winning team's finisher or the referee's third slap. Press **Enter** or **A** to skip.
+Then the camera frames the winner at centre ring for a [signature victory pose](docs/img/closing-shot.webm).
+On title nights the belts and confetti arrive with the fanfare.
 
 **Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances, replays and ragdoll falls,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.

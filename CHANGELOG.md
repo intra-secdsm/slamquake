@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.06 (2026-12-13)
+
+Five arenas with lighting that follows the match, a fight on the apron and a new end to every
+match: a closing shot with victory poses. Also a new match HUD, crowd reactions to near falls and
+optional ragdoll falls. Existing controls are unchanged, and 1.05 career, Create-a-Wrestler and
+settings files carry over as they are.
+
+### Arenas and lighting
+- **Five venues:** the Local Gymnasium, the Underground, the Beachfront Stadium, the Television
+  Arena and the Championship Spectacular. Each has its own set, crowd size and colours.
+- **Pick an arena in match setup.** Highlighting *Arena* pulls the camera back to show the venue
+  with your wrestlers in the ring, and left and right tour all five. The choice lasts until the
+  game closes.
+- **Career books its own venues.** Weekly shows start in the gym and move to the TV arena after the
+  first month. Grudge matches alternate between the Underground and the beach by month, and title
+  matches go to the Championship Spectacular. Existing careers pick this up without any save
+  changes.
+- **The lighting follows the match.** Crowd heat drives the house lights and walkouts wash the
+  stage. Finishers and two-counts dim the lights around the ring, a late kick-out brings them back
+  up, and the winner gets a gold rim light. *Reduce flashes* keeps all of it steady.
+
+### On the apron
+- **Apron dives.** At the middle of any side, hold outward and tap Grapple to step out onto the
+  apron. Punch drops an elbow and Kick a splash onto a downed opponent on the floor; either one
+  launches a crossbody at a standing opponent. A missed dive hurts, and landing on the table can
+  break it.
+- **Apron counters.** From inside, strike a wrestler braced on the apron to knock them to the floor,
+  or grapple to suplex them back into the ring. From the apron, hold toward the ring and grapple to
+  pull an opponent over the ropes, then follow up with a dive.
+- In tag matches only the legal wrestler can step out, and partners waiting at their corner can't
+  be attacked there.
+
+### End of the match
+- **A closing shot after the replay** frames the winner, or both tag partners, at centre ring in a
+  signature victory pose. On title nights the title card, belts and confetti arrive on the
+  fanfare's held chord. Draws keep the wide shot.
+- **The crowd reacts to near falls.** At two they lean in and lower their signs, a late kick-out
+  brings them to their feet, and a title win sends a wave up the stands.
+
+### Match HUD and camera
+- **A new HUD** with segmented health bars that show recent damage, player and CPU badges, and a
+  momentum meter that counts down during a SPECIAL. In tag matches the legal wrestler is on top,
+  with a smaller panel showing the partner's apron status.
+- **The pin count is on screen:** the defender's name, their kick-out progress and the referee's
+  count.
+- **The live camera frames dives from the climb to the landing,** widens for tag saves and tilts
+  down for action at ringside.
+- **New in Options: *Reduce camera shake* and *Reduce flashes*.** Both start off and save
+  separately.
+
+### Wrestlers
+- **Ragdoll falls** (in Options, on by default): arms and legs react to knockdowns, dropkicks,
+  tackles, falls over the ropes and table landings. Turn it off for the original animations.
+- **Finishers, the double suplex and pins now fit wrestlers of every height,** from the shortest
+  to the tallest created wrestler.
+
+### Menus
+- **The versus lineup** shows team colours, player assignments and championship belts. A wrestler
+  picked twice in a tag match previews the alternate gear they will wear.
+- **Career results** highlight rank, record, points, title changes, title defences and unlocks.
+
+### Fixes
+- Dust no longer appears as a visible cloud while its particles warm up.
+- The game no longer leaves a loading resource behind at exit after opening the main menu.
+
+### For developers
+- `tools/build_assets.sh arena` builds the four new venues along with the TV arena.
+- `--tour` makes the CPU soak test cycle through the arenas between matches.
+- A smoke test starts the game in a separate process and fails if anything is leaked at exit.
+- 56 new tests cover the changes above.
+
 ## 1.05 (2026-12-13)
 
 Bigger entrances, harder-hitting impacts and a new instant replay, plus fixes for a stalled no-DQ
