@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wrestle_gen import anims, arena, body, headliners, overclock, poses, props, quetzal, rig, ring  # noqa: E402
+from wrestle_gen import anims, arena, body, headliners, overclock, poses, props, quetzal, rig, ring, venues  # noqa: E402
 from wrestle_gen.util import GENERATED, export_glb, reset_scene, write_json  # noqa: E402
 
 
@@ -66,6 +66,9 @@ def build_props(quick):
 def build_arena(quick):
     reset_scene()
     export_glb(GENERATED / "arena.glb", arena.build_arena())
+    for venue in ring.load_spec()["arena"]["venue_rows"]:
+        reset_scene()
+        export_glb(GENERATED / f"arena_{venue}.glb", venues.build(venue))
 
 
 TARGETS = {"wrestler": build_wrestler, "crest": build_crest,

@@ -3,6 +3,7 @@ extends Node
 ## possible and fails if a wrestler gets stuck, leaves the ring, or nothing happens.
 ##   godot --headless --fixed-fps 60 --path game res://dev/soak.tscn -- --seconds=300
 ##     [--mode=singles|tag|mixed] [--moves=slot:id,slot:id]  (--moves forces those moves on everyone)
+##     [--tour]  cycle through the exhibition arenas between matches
 ##     [--balance]  singles between equal CPUs only, printing every wrestler's win-loss record
 
 const S := Wrestler.State
@@ -62,6 +63,9 @@ func _new_match() -> void:
 		GameState.match_entrants.append({"roster": randi_range(0, Roster.builtin().size() - 1), "control": "cpu", "slot": 3,
 			"difficulty": randi_range(1, 4), "team": 1})
 	GameState.rules = "nodq" if randf() < 0.4 else "normal"
+	if DevTools.has_arg("tour"):
+		GameState.exhibition_venue = Venues.NAMES.keys()[int(_stats["matches"]) % Venues.NAMES.size()]
+		print("Tour stop: ", GameState.exhibition_venue)
 	_match = load("res://match/match.tscn").instantiate()
 	add_child(_match)
 	_match_time = 0.0

@@ -152,6 +152,21 @@ boots, pads, tattoos), every move slot including the finisher, and stats. The wr
 live, moves play as you pick them, and names can be entered with a pad. Created wrestlers are saved
 to `user://created_wrestlers.json` and can be picked anywhere a roster wrestler can.
 
+**Arenas** — Highlight [Arena](docs/img/arena-setup.png) in match setup to see a wide view.
+Use left and right to preview all five venues in singles or tag. The selection lasts for this session.
+Career books its own venues based on the upcoming match and week, including in existing saves.
+
+| Venue | Career booking |
+| --- | --- |
+| [Local Gymnasium](docs/img/arena-gym.png) | First month's weekly shows |
+| [Television Arena](docs/img/arena-tv.png) | Later weekly shows and the default for exhibition |
+| [Underground](docs/img/arena-underground.png) | Grudge matches in odd-numbered months |
+| [Beachfront Stadium](docs/img/arena-beach.png) | Grudge matches in even-numbered months |
+| [Championship Spectacular](docs/img/arena-spectacular.png) | World and tag title matches take priority over the usual booking |
+
+The lights follow the crowd, shift toward the stage during walkouts and dim around the ring for
+finishers and two-counts. A late kickout brings the house lights back up. Winners get a gold rim light.
+
 **Career** (main menu): take a roster or created wrestler from the bottom of the rankings on
 *Saturday Slamtime* to the World title. Each month is three weekly shows and then a pay-per-view.
 Wins earn ranking points, and whoever is number one when a month starts challenges the champion at
@@ -178,7 +193,8 @@ The next match and its replays use the same setting.
 The camera pulls back for [top-rope dives](docs/img/live-dive.png) and tag saves, then tilts down
 for [ringside action](docs/img/ringside-camera.png). In **Options**, turn on **Reduce camera shake**
 to stop impact jolts or **Reduce flashes** to tone down entrances, crowd flashes and big hits.
-Both start off and save independently. Moving spotlights and some bright effects remain.
+Both start off and save independently. Reduce flashes also stops the moving house lights and
+holds the stage and ring lighting steady. Some bright effects remain.
 
 ## Testing
 
@@ -186,7 +202,7 @@ Both start off and save independently. Moving spotlights and some bright effects
 tools/test.sh                                                          # unit tests (GUT)
 tools/test_test_sh.sh                                                  # checks test.sh itself (fails on a failed import)
 tools/test_move_sheet.sh                                               # checks move_sheet.sh labels (no display needed)
-godot --headless --fixed-fps 60 --path game res://dev/soak.tscn -- --seconds=300  # CPU-vs-CPU soak
+godot --headless --fixed-fps 60 --path game res://dev/soak.tscn -- --seconds=600 --tour  # CPU matches across venues
 tools/screenshot.sh res://dev/pose_lineup.tscn out.png 20 --poses=run@0,knockdown@0.4
 ```
 

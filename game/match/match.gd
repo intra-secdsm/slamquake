@@ -13,6 +13,7 @@ var count_period := 1.0         ## seconds per count-out number
 
 var ring: Ring
 var arena: Arena
+var lighting: ArenaLighting
 var camera: BroadcastCamera
 var hud: MatchHud
 var referee: Referee
@@ -44,8 +45,10 @@ var _end_menu: Control
 
 
 func _ready() -> void:
-	add_child(ArenaLighting.new())
-	arena = Arena.new()
+	var venue := Venues.current()
+	lighting = ArenaLighting.new(venue)
+	add_child(lighting)
+	arena = Arena.new(venue)
 	add_child(arena)
 	ring = Ring.new()
 	add_child(ring)
@@ -171,7 +174,8 @@ func _ready() -> void:
 func _begin_fight() -> void:
 	intro = false
 	AudioDirector.play_music("", 1.5)
-	arena.titantron.show_text(team_name(wrestlers[0]), "VS  " + team_name(wrestlers[1]))
+	var colors: Array = Venues.COLORS[arena.venue]
+	arena.titantron.show_text(team_name(wrestlers[0]), "VS  " + team_name(wrestlers[1]), colors[0], colors[1])
 	AudioDirector.play("bell", camera.global_position + Vector3.FORWARD * 3.0, -4.0)
 	for w in wrestlers:
 		w.model.set_belt(0)       # handed to the referee at the bell
@@ -187,6 +191,9 @@ func excite(amount: float, flash: float = 0.0) -> void:
 
 
 func _process(delta: float) -> void:
+	if not get_tree().paused:
+		var suspense := (not _pin.is_empty() and referee.count == 2) or camera.in_cinematic()
+		lighting.direct(arena, delta, intro, suspense, closing_shot != null)
 	arena.heat = move_toward(arena.heat, 0.3, delta * 0.04)
 	AudioDirector.set_crowd(arena.heat)
 
@@ -262,6 +269,7 @@ func _on_kicked_out(defender: Wrestler) -> void:
 	if referee.count == 2 and not _saved:
 		hud.banner("KICK OUT AT 2!", 1.2)
 		arena.crowd.react(Crowd.Reaction.ROAR)
+		lighting.near_fall()
 		AudioDirector.play_crowd("crowd_nearfall", -4.0)
 		excite(0.3, 0.6)
 	elif referee.count == 2:

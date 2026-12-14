@@ -21,6 +21,7 @@ var excitement := 0.3:
 			_sign_mat.set_shader_parameter("excitement", excitement)
 			_update_flashes()
 var fan_count := 0
+var rows := int(Ring.spec()["arena"]["rows"])
 
 var _fans: MultiMeshInstance3D
 var _fan_mat := ShaderMaterial.new()
@@ -177,7 +178,7 @@ func _seat_positions() -> Array[Transform3D]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var out: Array[Transform3D] = []
-	for r in int(a["rows"]):
+	for r in rows:
 		var d := inner + r * depth + depth * 0.5
 		var y := (r + 1) * rise
 		var half := d + depth * 0.5
@@ -251,8 +252,8 @@ func _build_flashes() -> void:
 	add_child(_cameras)
 	var a: Dictionary = Ring.spec()["arena"]
 	var inner: float = a["stands_inner"]
-	var span := float(a["rows"]) * float(a["row_depth"])
-	var hgt := float(a["rows"]) * float(a["row_rise"])
+	var span := rows * float(a["row_depth"])
+	var hgt := rows * float(a["row_rise"])
 	for side in 4:
 		var p := GPUParticles3D.new()
 		p.amount = 60

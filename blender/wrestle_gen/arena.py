@@ -122,7 +122,7 @@ def _ribbon(b, a):
             b.box("banner_art", Vector((x, y, z - 0.95)) + facing * 0.02, (1.4, 0.16, 0.01), basis=basis)
 
 
-def _stage(b, a, s):
+def _stage(b, a, s, *, outdoor=False):
     front, back, hw, sh = a["stage_front"], a["stage_back"], a["stage_half_width"], a["stage_height"]
     sw, sb, st = a["screen_half_width"], a["screen_bottom"], a["screen_top"]
     mid = (front + back) / 2
@@ -180,7 +180,11 @@ def _stage(b, a, s):
     # speaker arrays flown either side of the set, curving down towards the floor seats
     for sx in (-1, 1):
         x = sx * (hw - 0.35)
-        b.tube("rail", (x, y - 0.25, st + 1.6), (x, y - 0.25, st + 6.0), 0.012, segments=4)
+        if outdoor:
+            b.box("truss", (x, y + 0.1, st + 0.5), (0.24, 0.25, 2.0))
+            b.box("truss", (x, y - 0.15, st + 1.5), (0.24, 0.75, 0.14))
+        else:
+            b.tube("rail", (x, y - 0.25, st + 1.6), (x, y - 0.25, st + 6.0), 0.012, segments=4)
         tilt = 0.0
         p = Vector((x, y - 0.25, st + 1.3))
         for i in range(7):

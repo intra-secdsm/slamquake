@@ -852,3 +852,25 @@ func test_dual_champion_wears_the_belt_for_the_match() -> void:
 	assert_eq(c.belts()[c.you], 1)
 	assert_eq(c.belts(true)[c.you], 2)
 	assert_eq(c.belts(true)[c.partner], 2)
+
+
+func test_arena_follows_card_without_a_new_save_field() -> void:
+	assert_eq(Venues.for_card(c.week, c.card()), "gym")
+	assert_eq(Venues.for_card(3, {"kind": "grudge"}), "underground")
+	assert_eq(Venues.for_card(7, {"kind": "grudge"}), "beach")
+	assert_eq(Venues.for_card(4, {"kind": "singles"}), "tv")
+	for title in ["world", "tag"]:
+		assert_eq(Venues.for_card(5, {"title": title}), "spectacular")
+	assert_true(c.save())
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Career.path))
+	assert_false(saved.has("venue"))
+	var restored := Career.load_saved()
+	var previous := GameState.career
+	var card := GameState.career_card
+	GameState.career = restored
+	GameState.career_card = restored.card()
+	assert_eq(Venues.current(), "gym")
+	GameState.career_card = {}
+	assert_eq(Venues.current(), GameState.exhibition_venue)
+	GameState.career = previous
+	GameState.career_card = card

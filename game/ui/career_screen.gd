@@ -212,7 +212,8 @@ func _show_hub() -> void:
 		_play_story(beats, _show_hub)
 		return
 	var card := career.card()
-	_layout(career.event_name(), career.date_text())
+	_stage.set_venue(Venues.for_card(career.week, card))
+	_layout(career.event_name(), career.date_text() + "  ·  " + Venues.NAMES[_stage.arena.venue])
 	_titantron()
 	var us: Array = [career.you] + ([card["partner"]] if card["partner"] != "" else [])
 	var lines := "[color=#ffd400]TONIGHT: %s[/color]\n[b]%s[/b]\n[i]vs[/i]\n[b]%s[/b]\n\n%s" % [card["label"],
@@ -333,6 +334,7 @@ func _record_result(result: String) -> Dictionary:
 	var previous_tags := career.tag_champs.duplicate()
 	var points := int(career.points[career.you])
 	var event := career.event_name()
+	_stage.set_venue(Venues.for_card(career.week, card))
 	var report := career.record(result)
 	report["event"] = event
 	report["points_change"] = int(career.points[career.you]) - points
