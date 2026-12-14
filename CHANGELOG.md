@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.06.3 (2026-12-14)
+
+Springboard attacks from the apron, a mat that gives under heavy landings, and the broadcast look
+carried through every menu. Controls are unchanged apart from the new springboard input, and
+1.06.2 career, Create-a-Wrestler and settings files carry over as they are.
+
+### Springboards
+- **From the apron, hold toward the ring and press Punch or Kick** to spring off the top rope
+  and back inside. Punch drops an elbow and Kick a splash on a downed opponent. Either one hits a
+  standing opponent with a crossbody. Release the direction to dive to the floor as before.
+- The landing spot is fixed once you jump, so an opponent who gets up or moves can make you miss.
+- The pause move list shows the new input.
+
+### The ring
+- **The canvas and its centre print compress and rebound under heavy landings,** and wrestlers
+  lying on the mat move with it. Two landings can overlap, and instant replays show the same flex.
+- In-ring crossbodies shake the mat when the diver touches down, not at the moment of contact.
+
+### Menus
+- **Angled broadcast panels on every menu:** the title screen, match setup, options, credits,
+  Create-a-Wrestler, name entry, career pages, pause, move list and post-match choices.
+- **Press Start can be clicked.** Each option explains what it does, and the volume settings
+  show a level meter.
+- Create-a-Wrestler shows a live preview as you browse saved wrestlers and roster copies. Click
+  the editor tabs, or switch them with Q/E or LB/RB.
+- Career records show your rank, wins and losses, and points. Long records and rankings scroll,
+  and Back stays on screen.
+
+### For developers
+- `tools/screenshot.sh res://dev/env_shots.tscn` takes `--setup=springboard`
+  `[--move=elbow|splash|crossbody]`.
+- 8 new tests cover the changes above.
+
 ## 1.06.2 (2026-12-14)
 
 Wrestlers that blink, wince, shout and tire as a match goes on, new finishers for Roxy Ravage and
