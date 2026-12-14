@@ -309,8 +309,8 @@ func _row_text(id: String, rank: int) -> String:
 func _show_record() -> void:
 	_page = "record"
 	_layout("RECORD", career.name_of(career.you))
-	var t := "%d wins, %d losses\n" % [career.wins[career.you], career.losses[career.you]]
-	t += "World title reigns: %d  ·  Tag title reigns: %d\n\n" % [career.reigns["world"], career.reigns["tag"]]
+	_show_stats()
+	var t := "World title reigns: %d  ·  Tag title reigns: %d\n\n" % [career.reigns["world"], career.reigns["tag"]]
 	t += "[color=#ffd400]LATELY[/color]\n"
 	var recent := career.history.slice(maxi(0, career.history.size() - 5))
 	recent.reverse()
@@ -352,13 +352,15 @@ func _record_result(result: String) -> Dictionary:
 	return report
 
 
-func _show_stats(change: int) -> void:
+func _show_stats(change: int = 0) -> void:
 	for child in _stats.get_children():
 		child.free()
 	var rank := career.rank_of(career.you)
 	var values := ["CHAMPION" if rank == 0 else "#%d" % rank,
 		"%d – %d" % [career.wins[career.you], career.losses[career.you]],
 		"%d (%+d)" % [career.points[career.you], change]]
+	if _page == "record":
+		values[2] = str(career.points[career.you])
 	for i in 3:
 		var tile := PanelContainer.new()
 		var style := StyleBoxFlat.new()
@@ -533,6 +535,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			return
 		get_viewport().set_input_as_handled()
+	elif _page in ["rankings", "record"] and (event.is_action_pressed("ui_down", true) or event.is_action_pressed("ui_up", true)):
+		var bar := _body.get_v_scroll_bar()
+		bar.value += 90 if event.is_action_pressed("ui_down", true) else -90
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
 		match _page:
 			"rankings", "record": _show_hub()
@@ -550,17 +556,14 @@ func _build_panel(layer: CanvasLayer) -> void:
 	layer.add_child(_panel)
 	_board = MatchBoard.new()
 	_panel.add_child(_board)
-	var shade := ColorRect.new()
-	shade.color = Color("100d24ed")
-	shade.position = Vector2(40, 40)
-	shade.size = Vector2(840, 1000)
-	_panel.add_child(shade)
+	MenuPlate.mount(_panel, Rect2(40, 40, 840, 1000), MatchBoard.PINK, "SLAMQUAKE   /   CAREER")
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 60)
+	box.position = Vector2(80, 88)
 	box.custom_minimum_size = Vector2(760, 0)
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
-	_title = _label(64, PINK, CYAN, 10)
+	_title = Label.new()
+	MenuPlate.heading(_title, 760, 60)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.custom_minimum_size = Vector2(760, 0)
 	box.add_child(_title)
@@ -576,10 +579,10 @@ func _build_panel(layer: CanvasLayer) -> void:
 	_body.fit_content = true
 	_body.scroll_active = false
 	_body.custom_minimum_size = Vector2(760, 0)
-	_body.add_theme_font_size_override("normal_font_size", 24)
+	_body.add_theme_font_size_override("normal_font_size", 23)
 	_body.add_theme_font_size_override("bold_font_size", 30)
 	_body.add_theme_font_size_override("italics_font_size", 22)
-	_body.add_theme_constant_override("outline_size", 4)
+	_body.add_theme_constant_override("outline_size", 1)
 	_body.add_theme_color_override("font_outline_color", Color.BLACK)
 	box.add_child(_body)
 	_list = VBoxContainer.new()
@@ -636,11 +639,17 @@ func _layout(title: String, sub: String) -> void:
 	_hint.text = "Enter / A to continue" if _page == "results" else "↑↓ select   ←→ change   A: press   B: back"
 	_board.hide()
 	_stats.hide()
-	_title.add_theme_color_override("font_outline_color", CYAN)
-	_title.add_theme_color_override("font_color", PINK)
+	_title.add_theme_color_override("font_color", Color.WHITE)
 	_title.text = title
+	MenuPlate.fit(_title, 760, 60)
 	_sub.text = sub
 	_sub.visible = sub != ""
+	_body.fit_content = _page not in ["rankings", "record"]
+	_body.scroll_active = not _body.fit_content
+	_body.custom_minimum_size.y = 0 if _body.fit_content else (665 if _page == "rankings" else 520)
+	if _body.scroll_active:
+		_hint.text = "↑↓  scroll     Enter / A / B  back"
+		_body.scroll_to_line(0)
 	_body.text = ""
 
 

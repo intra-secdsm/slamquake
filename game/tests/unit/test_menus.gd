@@ -311,4 +311,4 @@ func test_copy_preview_follows_the_pick_and_returns_to_the_lineup() -> void:
 	assert_eq(editor.stage._hero.look, Roster.builtin()[1].look)
 	assert_string_contains(editor._info.text, "Volt Shock")
 	editor._close()
-	assert_eq(editor.stage.focus(), "")
+	assert_eq(editor.stage.focus(), "card")

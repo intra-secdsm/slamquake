@@ -616,25 +616,30 @@ func _build_move_list() -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	_move_list = ColorRect.new()
-	(_move_list as ColorRect).color = Color(0.02, 0.0, 0.06, 0.88)
+	(_move_list as ColorRect).color = Color("09051bad")
 	_move_list.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_move_list.visible = false
 	layer.add_child(_move_list)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-600, -430)
-	box.custom_minimum_size = Vector2(1200, 0)
+	box.position = Vector2(-635, -440)
+	box.custom_minimum_size = Vector2(1270, 0)
 	box.add_theme_constant_override("separation", 18)
 	_move_list.add_child(box)
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 48)
+	columns.add_theme_constant_override("separation", 64)
 	for i in 4:
 		var l := Label.new()
-		l.add_theme_font_size_override("font_size", 40 if i == 0 else (26 if i < 3 else 22))
+		l.add_theme_font_size_override("font_size", 40 if i == 0 else (25 if i < 3 else 21))
 		l.add_theme_color_override("font_color", [Color.WHITE, Color(1, 1, 1, 0.75), Color("ffd400"),
 			Color(1, 1, 1, 0.8)][i])
 		l.add_theme_color_override("font_outline_color", Color("ff2bd6") if i == 0 else Color.BLACK)
-		l.add_theme_constant_override("outline_size", 10 if i == 0 else 6)
+		l.add_theme_constant_override("outline_size", 1)
+		if i == 0:
+			MenuPlate.heading(l, 1260, 42)
+		if i == 1 or i == 2:
+			l.add_theme_constant_override("line_spacing", 5)
+			l.custom_minimum_size.x = 555
 		_move_list_text.append(l)
 		if i == 1 or i == 2:
 			columns.add_child(l)
@@ -642,6 +647,7 @@ func _build_move_list() -> void:
 			box.add_child(l)
 		if i == 0:
 			box.add_child(columns)
+	MenuPlate.frame(box, MatchBoard.BLUE, "MATCH   /   MOVE LIST")
 
 
 ## The pause menu's move list starts on the first human's wrestler; ←→ flips through everyone.
@@ -668,6 +674,7 @@ func _refresh_move_list() -> void:
 	if w.controller is PlayerController:
 		who = "P%d" % ((w.controller as PlayerController).slot + 1)
 	_move_list_text[0].text = "◀  %s · %s  ▶" % [w.display_name.to_upper(), who]
+	MenuPlate.fit(_move_list_text[0], 1260, 42)
 	var inputs: Array[String] = []
 	var names: Array[String] = []
 	for row in Movesets.move_list(w.moves):
@@ -729,28 +736,30 @@ func _menu(title_text: String, items: Array) -> Control:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.6)
+	shade.color = Color("080318a8")
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.visible = false
 	layer.add_child(shade)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-220, -120)
-	box.custom_minimum_size = Vector2(440, 0)
+	box.position = Vector2(-340, -64 - 34 * items.size())
+	box.custom_minimum_size = Vector2(680, 0)
 	box.add_theme_constant_override("separation", 14)
 	shade.add_child(box)
 	var title := Label.new()
 	title.text = title_text
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 52)
-	title.add_theme_color_override("font_color", Color("ff2bd6"))
+	MenuPlate.heading(title, 680, 56)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title)
 	for item in items:
 		var b := Button.new()
 		b.text = item[0]
 		b.add_theme_font_size_override("font_size", 30)
+		MatchBoard.style_button(b, MatchBoard.GOLD if item == items.front() else MatchBoard.BLUE)
 		b.pressed.connect(item[1])
 		box.add_child(b)
+	MenuPlate.frame(box, MatchBoard.GOLD, "SLAMQUAKE   /   " + ("TIMEOUT" if title_text == "PAUSED" else "RESULT"))
 	return shade
 
 
