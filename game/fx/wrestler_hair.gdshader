@@ -3,10 +3,12 @@ shader_type spatial;
 
 uniform vec3 hair_color : source_color = vec3(0.15, 0.1, 0.06);
 
+uniform vec3 swing;
 varying vec3 local_pos;
 
 void vertex() {
 	local_pos = VERTEX;
+	VERTEX += swing * COLOR.r * COLOR.r;
 }
 
 void fragment() {

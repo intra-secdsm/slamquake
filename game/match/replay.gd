@@ -48,7 +48,7 @@ func _physics_process(_delta: float) -> void:
 	for n in _tracked:
 		var ap := _model(n).anim_player
 		snap.poses.append([n.global_transform, ap.current_animation, ap.current_animation_position,
-			_model(n).pair_pose.contact])
+			_model(n).pair_pose.contact, _model(n).acting.sample])
 	snap.ropes = match_node.ring.ropes.capture_pose()
 	snap.props = _stage.capture()
 	snap.cues = _pending
@@ -144,7 +144,7 @@ func play(start_ago: int, length: int, subjects: Array, impact_ago := -1, title 
 	for n in _tracked:
 		var ap := _model(n).anim_player
 		saved.append([n.global_transform, ap.current_animation, ap.current_animation_position,
-			ap.speed_scale, n.is_physics_processing(), _model(n).pair_pose.contact])
+			ap.speed_scale, n.is_physics_processing(), _model(n).pair_pose.contact, _model(n).acting.sample])
 		n.set_physics_process(false)
 		ap.speed_scale = 0.0
 	var ropes := m.ring.ropes
@@ -166,6 +166,7 @@ func play(start_ago: int, length: int, subjects: Array, impact_ago := -1, title 
 	for i in _tracked.size():
 		var n := _tracked[i]
 		_model(n).pair_pose.contact = saved[i][5]
+		_model(n).show_acting(saved[i][6])
 		n.global_transform = saved[i][0]
 		var ap := _model(n).anim_player
 		if saved[i][1] != "":
@@ -241,6 +242,8 @@ func _apply(t: float) -> void:
 		_model(n).pair_pose.contact = a[j][3]
 		# A clip change can rebase a root bone onto the actor in one tick.
 		var blend := k if a[j][1] == b[j][1] else 0.0
+		var pose: WrestlerActing.Sample = a[j][4]
+		_model(n).show_acting(pose.blend(b[j][4], blend))
 		n.global_transform = (a[j][0] as Transform3D).interpolate_with(b[j][0], blend)
 		var ap := _model(n).anim_player
 		var anim: String = a[j][1]

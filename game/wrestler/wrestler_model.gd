@@ -32,6 +32,7 @@ static var _manifest: Dictionary = {}
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var pair_pose: PairPose
+var acting: WrestlerActing
 var body: MeshInstance3D
 var _hair: Dictionary = {}   # style -> MeshInstance3D
 var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
@@ -41,6 +42,7 @@ var _belt_mount: BoneAttachment3D
 var _world_title: MeshInstance3D
 var _tag_title: MeshInstance3D
 var _hair_mat := ShaderMaterial.new()
+var _beard_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
 var _head_mount: BoneAttachment3D
 var _crest: Node3D
@@ -65,8 +67,11 @@ func _ready() -> void:
 	pair_pose = PairPose.new()
 	pair_pose.player = anim_player
 	skeleton.add_child(pair_pose)
+	acting = WrestlerActing.new()
+	skeleton.add_child(acting)
 	_body_mat.shader = BODY_SHADER
 	_hair_mat.shader = HAIR_SHADER
+	_beard_mat.shader = HAIR_SHADER
 	_eyes_mat.shader = EYES_SHADER
 	for mi in skeleton.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
@@ -80,11 +85,39 @@ func _ready() -> void:
 			mi.material_override = _hair_mat
 		elif n.begins_with("facial_"):
 			_facial[n.trim_prefix("facial_")] = mi
-			mi.material_override = _hair_mat
+			mi.material_override = _beard_mat
 	_setup_animations()
 	if look == null:
 		look = WrestlerLook.new()
 	apply_look()
+
+
+func _physics_process(delta: float) -> void:
+	var wrestler := get_parent() as Wrestler
+	if anim_player.speed_scale == 0.0 or (wrestler and not wrestler.is_physics_processing()):
+		return
+	var clip := anim_player.current_animation
+	acting.advance(delta, wrestler, clip, anim_player.current_animation_position if clip != "" else 0.0)
+	show_acting(acting.sample)
+
+
+func show_acting(pose: WrestlerActing.Sample) -> void:
+	acting.sample = pose
+	_body_mat.set_shader_parameter("expression", pose.face)
+	_body_mat.set_shader_parameter("effort", pose.effort)
+	_eyes_mat.set_shader_parameter("blink", pose.face.x)
+	_set_blend("shout", pose.face.z)
+	if look.facial_hair in _facial:
+		var beard: MeshInstance3D = _facial[look.facial_hair]
+		beard.set_blend_shape_value(beard.find_blend_shape_by_name("shout"), pose.face.z)
+	if _headliner_mat:
+		_headliner_mat.set_shader_parameter("swing", pose.swing)
+	if _crest_mat:
+		_crest_mat.set_shader_parameter("swing", pose.swing)
+	if _surge:
+		(_surge.material_override as ShaderMaterial).set_shader_parameter("swing", pose.swing)
+	if look.hair_style in ["mullet", "long", "ponytail"]:
+		_hair_mat.set_shader_parameter("swing", pose.strands)
 
 
 ## Edge glow strength (0 = off), e.g. while a SPECIAL is banked.
@@ -162,6 +195,7 @@ func apply_look() -> void:
 	var face_hidden := l.mask != "none" and l.mask != "half"
 	for style in _facial:
 		_facial[style].visible = style == l.facial_hair and not face_hidden
+	_beard_mat.set_shader_parameter("hair_color", l.hair_color)
 
 	var m := _body_mat
 	m.set_shader_parameter("skin_color", l.skin_color)
@@ -201,6 +235,8 @@ func apply_look() -> void:
 	# The buzz mesh forms a dark undercut underneath the swept locks.
 	var dye := l.hair_color.darkened(0.75) if undercut else l.hair_color
 	_hair_mat.set_shader_parameter("hair_color", dye)
+	_hair_mat.set_shader_parameter("swing", Vector3.ZERO)
+	_eyes_mat.set_shader_parameter("lid_color", l.skin_color)
 	_eyes_mat.set_shader_parameter("iris_color", l.eye_color)
 	var iris := clampf(l.iris_size, 0.24, 0.54)
 	_eyes_mat.set_shader_parameter("iris_size", iris)

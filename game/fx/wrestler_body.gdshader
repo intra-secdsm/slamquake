@@ -43,6 +43,8 @@ uniform int paint_style : hint_range(0, 10) = 0;
 uniform int mask_style : hint_range(0, 5) = 0;
 // tattoo (left side): 0 none, 1 armband, 2 sleeve, 3 chest
 uniform int tattoo_style : hint_range(0, 3) = 0;
+uniform vec3 expression; // lid closure, brow tension, jaw
+uniform vec3 effort; // inhale, sweat, fatigue
 uniform float skin_roughness = 0.42;
 uniform float rim_strength = 0.35;
 uniform vec3 aura_color : source_color = vec3(1.0, 0.78, 0.15);
@@ -163,6 +165,8 @@ void vertex() {
 	rest = vec3((UV.x - 0.5) * 4.0, ((1.0 - UV2.y) - 0.5) * 4.0, (1.0 - UV.y) * 4.0);
 	limb_t = UV2.x;
 	region = COLOR;
+	float lungs = smoothstep(1.16, 1.34, rest.z) * (1.0 - smoothstep(1.46, 1.55, rest.z));
+	VERTEX += NORMAL * region.a * lungs * effort.x * 0.012;
 	if (pattern_style == 7 && rest.x < 0.0 && shirt < 0.5) {
 		// Lift the deltoid shell clear of the biceps and give the forearm
 		// panels thickness. Fade out at the joints so the rig can still bend.
@@ -199,6 +203,8 @@ void fragment() {
 
 	// eyebrows: two arched strokes above the eye sockets
 	float arch = 1.8195 + mix(0.009, 0.012, feminine) * sin(clamp((ax - 0.012) / 0.045, 0.0, 1.0) * 3.14159);
+	arch += expression.y * mix(-0.010, 0.004, smoothstep(0.01, 0.055, ax));
+	arch -= effort.z * 0.003;
 	float brow = head * step(p.y, -0.07) * band(ax, 0.012, 0.056, max(0.002, 0.5 * px))
 		* band(z, arch - mix(0.006, 0.0025, feminine), arch + mix(0.004, 0.003, feminine), max(0.0015, 0.5 * px));
 	col = mix(col, brow_color, brow);
@@ -305,6 +311,24 @@ void fragment() {
 			glow += paint_color2 * (circuit * 1.2 + ring * 2.5);
 			paint = max(circuit, ring);
 		}
+	}
+
+	// The shout morph stretches the lip region. Draw the inside in rest
+	// space so teeth and tongue follow it even while the head turns.
+	if (expression.z > 0.01 && mouth > 0.0) {
+		float open = expression.z;
+		vec2 q = vec2(p.x, z - mz + 0.002 * open);
+		float height = mix(0.0016, 0.0084, open);
+		float inside = fill(ellipse(q, vec2(mix(0.022, 0.019, open), height)), px);
+		float teeth = smoothstep(-0.0015 - px, -0.0015 + px, q.y - 0.003 * open);
+		float tongue = 1.0 - smoothstep(-0.0045 - px, -0.0045 + px, q.y);
+		vec3 oral = mix(vec3(0.025, 0.002, 0.005), vec3(0.44, 0.045, 0.055), tongue);
+		oral = mix(oral, vec3(0.88, 0.80, 0.65), teeth * smoothstep(0.1, 0.27, open));
+		float cavity = mouth * inside * smoothstep(0.01, 0.16, open);
+		col = mix(col, oral, cavity);
+		spec = mix(spec, 0.06, cavity);
+		sss *= 1.0 - cavity;
+		rough = mix(rough, 0.76, cavity);
 	}
 
 	// tattoo (left arm or pec), slightly faded like ink under the skin
@@ -564,6 +588,22 @@ void fragment() {
 		float relief = 0.00055 * foil * (1.0 - smoothstep(0.002, 0.007, px));
 		vec3 slope = dFdx(relief) * a + dFdy(relief) * b;
 		NORMAL = normalize(NORMAL - slope * sign(det) / max(abs(det), 1e-10));
+	}
+
+	// Sweat stays on exposed skin. Fade the beads below pixel size while
+	// retaining the broad wet highlights at broadcast distance.
+	float wet = effort.y * (1.0 - max(mouth, max(cloth, max(plate, paint))));
+	if (wet > 0.0) {
+		vec2 uv = vec2(mix(p.x, hu, head), z) * vec2(48.0, 36.0);
+		vec2 cell = floor(uv);
+		float seed = fract(sin(dot(cell, vec2(27.17, 81.53))) * 43758.54);
+		vec2 bead = fract(uv) - (0.2 + 0.6 * fract(vec2(17.0, 31.0) * seed));
+		float drop = (1.0 - smoothstep(0.018, 0.089, length(bead * vec2(1.13, 0.94))))
+			* smoothstep(seed, seed + 0.15, wet) * (1.0 - smoothstep(0.001, 0.005, px));
+		col *= vec3(1.0, 1.0-0.12*effort.z, 1.0-0.09*effort.z);
+		col += vec3(0.22, 0.25, 0.28) * drop;
+		rough = mix(rough, 0.29, wet);
+		spec += wet * 0.15;
 	}
 
 	ALBEDO = col;

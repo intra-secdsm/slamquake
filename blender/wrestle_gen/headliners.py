@@ -8,7 +8,7 @@ from math import cos, pi, sin, tau
 import bpy
 from mathutils import Vector
 
-HAIR, STREAK, BAND, METAL, RUBBER, LENS, JEWEL = range(7)
+HAIR, STREAK, BAND, METAL, RUBBER, LENS, JEWEL, RIBBON = range(8)
 
 
 class Style:
@@ -22,7 +22,7 @@ class Style:
         start = len(self.vertices)
         for i, (point, u, v) in enumerate(points):
             self.vertices.append(point * .001)
-            self.colors.append((u, v, finish / 6, 1))
+            self.colors.append((u, v, finish / 7, 1))
             if previous is not None:
                 j = (i + 1) % len(points)
                 self.faces.append((previous + i, previous + j, start + j, start + i))
@@ -99,6 +99,11 @@ def tempest():
             peak = 1950 - .009 * x*x + 9 * sin(i * 4 + row)
             hair.lock([(x, y, z), (x - 9, y - 26, peak), (x * 1.35, y + 36, peak + 19),
                        (x * 1.31 + 16, y + 141, peak - 70)], 17, 27, i in (-3, 2))
+    # Bridge the swept crest to the nape when the tips lift on a head turn.
+    for i in range(-5, 6):
+        x = i * 13
+        hair.lock([(x, -12, 1873), (x, 43, 1940), (x*1.25, 99, 1902),
+                   (x*1.4, 133, 1789)], 18, 26)
     # Staggered layers curling outwards at the nape.
     for layer in range(2):
         for i in range(-6, 7):
@@ -108,6 +113,20 @@ def tempest():
                        (x * 1.09, 101 + 37 * layer, end + 27), (x * 1.45, 134 + 36 * layer, end)],
                       20, 31, (i + layer) % 4 == 0)
     hair.band((0, 3, 1843), 94, 102, 31, BAND, 1)
+    # Two narrow headband ends tied above the nape. The knot is fixed.
+    prev = None
+    for z, size in [(1818, .02), (1824, .84), (1840, 1), (1856, .84), (1862, .02)]:
+        ring = [(Vector((28*size*cos(a), 136+24*size*sin(a), z)), 0, (z-1818)/44)
+                for a in (tau*i/16 for i in range(16))]
+        prev = hair.row(ring, BAND, prev)
+    for side in (-1, 1):
+        prev = None
+        for i in range(15):
+            t = i/14
+            centre = Vector((side*(12+74*t), 139+82*t+9*sin(t*pi), 1840-(175+side*30)*t))
+            ring = [(centre + Vector((u, v + .45*u*sin(t*5), side*.35*u)), t, (u+15)/30)
+                    for u, v in [(-15, -2), (-15, 2), (15, 2), (15, -2)]]
+            prev = hair.row(ring, RIBBON, prev)
     return hair.object("tempest")
 
 

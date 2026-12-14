@@ -905,13 +905,41 @@ def build_body(armature, quick=False):
         sk = ob.shape_key_add(name=key, from_mix=False)
         sk.data.foreach_set("co", p.astype(np.float32).ravel())
 
+    _jaw_shape(ob, co)
     _bind(ob, armature)
     return ob
 
 
+def _jaw_shape(ob, co):
+    """Drop the lower lip and chin together. Fade to zero at the ears and throat."""
+    x, y, z = co.T
+    def ramp(t):
+        t = np.clip(t, 0, 1)
+        return t*t*(3-2*t)
+
+    line = 1.7275 - .006 * np.minimum(1, (x/.024)**2)
+    amount = ramp((line + .003 - z)/.013) * ramp((z-1.625)/.054)
+    amount *= ramp((-y-.004)/.073) * ramp((.088-abs(x))/.052)
+    p = co.copy()
+    p[:, 2] -= .016 * amount
+    p[:, 1] += .004 * amount
+    ob.shape_key_add(name="shout", from_mix=False).data.foreach_set("co", p.ravel())
+
+
 def build_hair(armature, style, quick=False):
-    return _hair_mesh(armature, f"hair_{style}", hair_shape(style), (-0.2, -0.15, 1.38), (0.2, 0.24, 2.03),
-                      0.008 if quick else 0.003, 2500 if quick else 8000)
+    ob = _hair_mesh(armature, f"hair_{style}", hair_shape(style), (-0.2, -0.15, 1.38), (0.2, 0.24, 2.03),
+                    0.008 if quick else 0.003, 2500 if quick else 8000)
+    if style in ("long", "mullet", "ponytail"):
+        # Red gives the free length of the lock. Keep the scalp fixed.
+        x, y, z = _get_co(ob.data).T
+        root, tip = {"long": (1.78, 1.43), "mullet": (1.77, 1.51), "ponytail": (1.81, 1.60)}[style]
+        weight = np.clip((root-z)/(root-tip), 0, 1) * np.clip((y+.02)/.07, 0, 1)
+        data = np.ones((len(x), 4), np.float32)
+        data[:, 0] = weight
+        col = ob.data.color_attributes.new("length", "FLOAT_COLOR", "POINT")
+        col.data.foreach_set("color", data.ravel())
+        ob.data.color_attributes.active_color = col
+    return ob
 
 
 def build_facial_hair(armature, style, quick=False):
@@ -923,6 +951,7 @@ def build_facial_hair(armature, style, quick=False):
     for key, face in FACE_SHAPES.items():
         p = facial_hair_shape(style, **face).project(co, iters=6)
         ob.shape_key_add(name=key, from_mix=False).data.foreach_set("co", p.astype(np.float32).ravel())
+    _jaw_shape(ob, co)
     return ob
 
 
@@ -957,6 +986,8 @@ def build_eyes(armature):
     fwd = -local[:, 1] / np.maximum(np.linalg.norm(local, axis=1), 1e-6)
     data = np.zeros((len(co), 4), np.float32)
     data[:, 0] = np.degrees(np.arccos(np.clip(fwd, -1, 1))) / 90.0
+    # Vertical lid coordinate, independent of the animated head orientation.
+    data[:, 1] = .5 + local[:, 2] / (2 * EYE_RADIUS)
     data[:, 3] = 1
     col = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
     col.data.foreach_set("color", data.ravel())

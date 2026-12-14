@@ -4227,7 +4227,8 @@
     "face_brow",
     "face_cheeks",
     "face_eyes",
-    "face_lips"
+    "face_lips",
+    "shout"
   ],
   "facial_hair": [
     "moustache",

@@ -1539,6 +1539,8 @@ func _damage(amount: float, attacker: Wrestler = null, move_id := "") -> void:
 	var before := health
 	if not infinite_health:
 		health = maxf(0.0, health - amount * DAMAGE_SCALE * Stats.damage_taken(stats))
+	if amount > 0.0:
+		model.acting.impact()
 	damaged.emit(self, attacker, move_id, before - health)
 	health_changed.emit(self)
 
