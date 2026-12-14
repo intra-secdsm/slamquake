@@ -7,7 +7,7 @@ extends RefCounted
 const COLLAPSE_TIME := 0.16
 const HZ := 60.0
 const DT := 1.0 / HZ
-const RINGSIDE := ["fall_over_ropes", "rope_toss_d"]
+const RINGSIDE := ["fall_over_ropes", "rope_toss_d", "apron_fall", "apron_pull_d"]
 const CLIPS := ["knockdown", "fall_dropkick", "fall_tackle"]
 
 
@@ -21,6 +21,7 @@ class ApronClearance:
 	func _process_modification() -> void:
 		var clip := player.assigned_animation
 		if not (clip.begins_with("ragdoll_fall_over_ropes") or clip.begins_with("ragdoll_rope_toss_d")
+				or clip.begins_with("ragdoll_apron_")
 				or clip in ["down", "down_hit", "getup", "getup_tired"]):
 			return
 		var sk := get_skeleton()

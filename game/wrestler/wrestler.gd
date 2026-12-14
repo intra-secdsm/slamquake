@@ -66,7 +66,7 @@ const DOWNED := [State.KNOCKDOWN, State.DOWN, State.GETUP, State.DOWN_HIT, State
 const BUSY := [State.TIEUP, State.HELD, State.PAIRED, State.PINNING, State.PINNED, State.CELEBRATE,
 	State.EXIT_RING, State.ENTER_RING, State.CLIMB, State.CLIMB_DOWN, State.DIVE,
 	State.APRON, State.APRON_ENTER, State.APRON_EXIT, State.ENTRANCE,
-	State.APRON_OUT, State.LEDGE, State.APRON_BACK]
+	State.APRON_OUT, State.APRON_BACK]
 ## states whose motion is fully scripted (no gravity, collision response or ring clamping)
 const SCRIPTED := [State.PAIRED, State.HELD, State.TIEUP, State.PINNING, State.PINNED, State.EXIT_RING,
 	State.ENTER_RING, State.FALL_OUT, State.CLIMB, State.PERCH, State.CLIMB_DOWN, State.DIVE,
@@ -243,7 +243,9 @@ func is_running() -> bool:
 	return state in [State.RUN, State.WHIPPED]
 
 
-func can_be_hit() -> bool:
+func can_be_hit(attacker: Wrestler = null) -> bool:
+	if state == State.LEDGE and attacker and attacker.outside:
+		return false
 	return not invulnerable and _grace <= 0.0 and state not in DOWNED and state not in BUSY
 
 
@@ -654,6 +656,14 @@ func _start_strike(id: String) -> void:
 		var to := flat_dir_to(target)
 		if facing().angle_to(to) < deg_to_rad(110):
 			_face(to, 0.0, true)
+	if id == "jab":
+		model.pair_pose.contact = null
+		if target and target.state == State.LEDGE and not outside and facing().dot(flat_dir_to(target)) > 0.7:
+			# Record the lowered target once so replay can fit the same punch.
+			var sk := target.model.skeleton
+			var head := sk.to_global(sk.get_bone_global_pose(sk.find_bone("head")).origin)
+			var aim := Transform3D(Basis.IDENTITY, to_local(head))
+			model.pair_pose.begin("apron_jab", "a", model_scale(), target.model_scale(), aim)
 	if _move.get("running", false):
 		_push = _run_dir * RUN_SPEED * _speed() * 0.7
 	state = State.STRIKE
@@ -689,7 +699,7 @@ func _resolve_hit() -> void:
 	var landed := false
 	for o in opponents:
 		var saving := o.state == State.PINNING and o.partner != null and o.partner.team == team
-		if not o.can_be_hit() and not saving:
+		if not o.can_be_hit(self) and not saving:
 			continue
 		var to := o.global_position - global_position
 		to.y = 0
@@ -827,6 +837,11 @@ func receive_strike(attacker: Wrestler, mv: Dictionary) -> void:
 	if match_over:
 		return  # e.g. that shot was a disqualification
 
+	if state == State.LEDGE:
+		_combo_hits = 0
+		_start_root_anim(State.FALL_OUT, "apron_fall")
+		knocked_down.emit(self)
+		return
 	if state in [State.CORNERED, State.CORNER_HIT]:
 		# pinned against the turnbuckle: soak up a few, then stumble out
 		_corner_hits += 1
@@ -944,6 +959,11 @@ func _st_celebrate(_delta: float) -> void:
 func _try_grapple(target: Wrestler) -> void:
 	if _try_tag():
 		return
+	if target and target.can_reach_inside(self):
+		_face(target.facing(), 0.0, true)
+		global_position = target._apron_anchor()
+		_start_paired("apron_suplex", target)
+		return
 	if target and _try_double_team(target):
 		return
 	if target == null:
@@ -1038,6 +1058,8 @@ func _start_paired(id: String, target: Wrestler) -> void:
 		# keep the defender where they are; move the attacker into position
 		var start := Grapples.root_xform(mv["root_start_d"], target.model_scale())
 		anchor = target._flat_xform() * start.affine_inverse()
+	if id == "apron_pull":
+		anchor.origin = _apron_anchor()
 	anchor.origin = _clamp_to_region(anchor.origin)
 	target._begin_paired(self, mv, anchor, "d")
 	_begin_paired(target, mv, anchor, "a")
@@ -1270,6 +1292,9 @@ func _end_paired(mv: Dictionary, role: String, other: Wrestler) -> void:
 	var end: String = mv["end_" + role]
 	var blend := 0.15 if Grapples.is_identity(end_info) else 0.0
 	match end:
+		"ledge":
+			_set_solid(false)
+			_enter(State.LEDGE, 0.0)
 		"idle": _enter(State.IDLE, blend)
 		"getup": _enter(State.GETUP, 0.0)
 		"down": _go_down(0.4 + float(mv.get("down_extra", 0.0)), -1.0 if Grapples.is_identity(end_info) else 0.0)
@@ -1610,7 +1635,7 @@ func _landing_table_height(clip: String) -> float:
 	var m := get_parent() as Match
 	if m == null:
 		return 0.0
-	var paired := clip == "rope_toss_d"
+	var paired := clip in ["rope_toss_d", "apron_pull_d"]
 	var anchor := _anchor if paired else _root_start
 	var land := anchor * Grapples.root_xform(_root_info(clip, "root_end"), model_scale())
 	var point := land.origin - land.basis.z * 0.35 * (model_scale() if paired else 1.0)
@@ -1889,8 +1914,30 @@ func _try_apron_step() -> bool:
 	return true
 
 
+## Both paired moves share a point just inside the rope directly behind us.
+func _apron_anchor() -> Vector3:
+	return global_position - facing() * _root_dist("apron_out")
+
+
+func can_reach_inside(t: Wrestler) -> bool:
+	return state == State.LEDGE and not t.outside and t.legal and t.can_be_grappled() \
+		and _flat_len(t.global_position - global_position) < GRAB_RANGE
+
+
+func apron_grab_target() -> Wrestler:
+	for t in opponents:
+		if can_reach_inside(t):
+			return t
+	return null
+
+
 func _st_ledge() -> void:
 	var action := _take_buffered()
+	if action == "grapple" and controller and controller.move.dot(facing()) < -0.5:
+		var t := apron_grab_target()
+		if t:
+			_start_paired("apron_pull", t)
+			return
 	if action == "grapple" or action == "block" or state_time >= 2.5:
 		_start_root_anim(State.APRON_BACK, "apron_back")
 	elif action == "punch" or action == "kick":
@@ -2059,7 +2106,7 @@ func _st_chair_swing(_delta: float) -> void:
 	if state_time >= hit and state_time - get_physics_process_delta_time() < hit:
 		var landed := false
 		for o in opponents:
-			if not o.can_be_hit():
+			if not o.can_be_hit(self):
 				continue
 			var to := o.global_position - global_position
 			to.y = 0

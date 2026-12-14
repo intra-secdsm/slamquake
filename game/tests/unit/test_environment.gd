@@ -284,6 +284,101 @@ func test_cpu_follows_to_the_apron_and_rechecks_the_target(p = use_parameters([t
 		assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE, 30))
 
 
+func _contest_apron(out: Vector3) -> void:
+	_place(b, Vector3.UP * Ring.canvas_height(), out)
+	await _step_onto_apron(out)
+	_place(b, out * lim + Vector3.UP * Ring.canvas_height(), out)
+
+
+func test_strike_knocks_a_braced_wrestler_to_the_floor(p = use_parameters([true, false])) -> void:
+	a.ragdoll_falls = p
+	await _contest_apron(Vector3.RIGHT)
+	var hp := a.health
+	var impacts := []
+	a.landed_outside.connect(func(_w, at): impacts.append(at))
+	cb.press = "punch"
+	assert_true(await _wait_until(func() -> bool: return a.state == S.FALL_OUT, 30))
+	assert_eq(a._root_anim, "apron_fall")
+	assert_eq(a.model.anim_player.current_animation.begins_with("ragdoll_"), p)
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DOWN, 90))
+	assert_eq(impacts.size(), 1)
+	assert_false(m.tables[0].intact)
+	assert_lt(a.health, hp)
+	assert_true(a.outside)
+	assert_lt(a.global_position.y, 0.1)
+	assert_eq(a.collision_layer, 2)
+
+
+func test_grapple_suplexes_the_apron_opponent_inside() -> void:
+	await _contest_apron(Vector3.FORWARD)
+	var hp := a.health
+	cb.press = "grapple"
+	await wait_physics_frames(2)
+	assert_eq(b._pair.get("id"), "apron_suplex")
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DOWN, 135))
+	assert_false(a.outside)
+	assert_lt(a.global_position.length(), 2.0)
+	assert_eq(b.state, S.GETUP)
+	assert_lt(a.health, hp)
+	assert_eq(a.collision_layer, 2)
+
+
+func test_pull_over_the_ropes_preserves_the_apron_stance(p = use_parameters([0.88, 1.12])) -> void:
+	_set_height(a, p)
+	_set_height(b, 2.0 - p)
+	await _contest_apron(Vector3.LEFT)
+	var start := a.global_position
+	ca.hold_move = Vector3.RIGHT
+	ca.press = "grapple"
+	await wait_physics_frames(2)
+	ca.hold_move = Vector3.ZERO
+	assert_eq(a._pair.get("id"), "apron_pull")
+	assert_true(await _wait_until(func() -> bool: return b.state == S.DOWN, 110))
+	assert_true(b.outside)
+	assert_lt(b.global_position.y, 0.1)
+	assert_eq(a.state, S.LEDGE)
+	assert_lt(a.global_position.distance_to(start), 0.01)
+	assert_false(a.outside)
+	ca.press = "kick"
+	await wait_physics_frames(2)
+	assert_eq(a._dive_kind, "dive_apron_splash")
+	assert_eq(a._dive_target, b)
+
+
+func test_apron_grabs_cannot_reach_the_floor() -> void:
+	_place(b, Vector3(-3.95, 0, 0), Vector3.RIGHT)
+	b.outside = true
+	await _step_onto_apron(Vector3.LEFT)
+	assert_false(a.can_be_hit(b))
+	assert_null(a.apron_grab_target())
+	var hp := a.health
+	cb.press = "punch"
+	await wait_physics_frames(18)
+	assert_eq(a.state, S.LEDGE)
+	assert_eq(a.health, hp)
+	ca.hold_move = Vector3.RIGHT
+	ca.press = "grapple"
+	await wait_physics_frames(2)
+	assert_eq(a.state, S.APRON_BACK)
+
+
+func test_cpu_can_pull_a_nearby_opponent_through_the_table() -> void:
+	await _contest_apron(Vector3.RIGHT)
+	a.controller = CpuController.new(3, 107)
+	assert_true(await _wait_until(func() -> bool: return a.state == S.PAIRED, 35))
+	assert_eq(a._pair.get("id"), "apron_pull")
+	assert_true(await _wait_until(func() -> bool: return b.state == S.DOWN, 110))
+	assert_false(m.tables[0].intact)
+	assert_true(b.outside)
+	assert_eq(a.state, S.LEDGE)
+
+
+func test_cpu_responds_to_a_vulnerable_apron_opponent() -> void:
+	await _contest_apron(Vector3.BACK)
+	b.controller = CpuController.new(3, 108)
+	assert_true(await _wait_until(func() -> bool: return a.state in [S.PAIRED, S.FALL_OUT], 60))
+
+
 func test_climb_and_elbow_drop_from_the_top() -> void:
 	var corner := Ring.corner(0)
 	_place(a, Vector3(corner.x - 0.6, Ring.canvas_height(), corner.z - 0.6), Vector3(1, 0, 1).normalized())

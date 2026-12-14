@@ -5,7 +5,8 @@ extends GutTest
 
 const S := Wrestler.State
 const HEIGHTS := [0.88, 1.0, 1.12]   # the WrestlerLook.height limits and the default
-const LEVEL_CLIPS := ["exit_ring", "enter_ring", "fall_over_ropes", "rope_toss_d", "climb_corner", "climb_down"]
+const LEVEL_CLIPS := ["exit_ring", "enter_ring", "fall_over_ropes", "rope_toss_d", "apron_fall", "apron_pull_d",
+	"climb_corner", "climb_down"]
 # these lift the root mid-move but end where they started: they keep scaling with the body
 const BODY_CLIPS := ["quetzal_rana_a", "quetzal_rana_d", "supernova_d", "system_crash_d", "idle"]
 const ROOT_TRACK := NodePath("Armature/Skeleton3D:root")

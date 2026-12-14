@@ -86,6 +86,29 @@
         "yaw": 0.0
       }
     },
+    "apron_fall": {
+      "events": {
+        "impact": 0.6
+      },
+      "length": 1.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          -1.15,
+          1.56
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
     "apron_out": {
       "events": {},
       "length": 0.67,
@@ -95,6 +118,52 @@
           0.0,
           0.0,
           0.7
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "apron_pull_a": {
+      "events": {
+        "impact": 1.0
+      },
+      "length": 1.4,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.7
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.7
+        ],
+        "yaw": 0.0
+      }
+    },
+    "apron_pull_d": {
+      "events": {
+        "impact": 1.0
+      },
+      "length": 1.4,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          -1.15,
+          2.26
         ],
         "yaw": 0.0
       },
@@ -124,6 +193,52 @@
           0.0,
           0.0,
           0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "apron_suplex_a": {
+      "events": {
+        "impact": 1.35
+      },
+      "length": 1.8,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "apron_suplex_d": {
+      "events": {
+        "impact": 1.35
+      },
+      "length": 1.8,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          -2.0
+        ],
+        "yaw": 180
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.7
         ],
         "yaw": 0.0
       }

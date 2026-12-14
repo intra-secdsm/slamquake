@@ -28,7 +28,7 @@ nearest 0.5 m/s. Replay can seek that animation without running physics again.
 
 ## Ringside landings
 
-Over-the-top strikes and rope tosses finish their roll in the air. The hips
+Knock-offs, apron pulls, over-the-top strikes and rope tosses use the same floor and table contacts. The hips
 compensate for the root turning after contact so the legs stay above the
 floor. A visual adjustment keeps the head clear of the apron through recovery.
 

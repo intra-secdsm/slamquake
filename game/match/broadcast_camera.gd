@@ -144,7 +144,18 @@ func _update(t: float) -> void:
 		floor_weight = maxf(floor_weight, 1.0 - smoothstep(0.0, Ring.canvas_height(), feet.y))
 		if n is Wrestler:
 			top = feet + Vector3.UP * 2.1 * n.model_scale()
-			if n.state in [Wrestler.State.CLIMB, Wrestler.State.PERCH, Wrestler.State.DIVE]:
+			# Root motion keeps the actor at the ropes through the impact.
+			# Include the animated landing while the floor or mat is still ahead.
+			if (n.state == Wrestler.State.FALL_OUT and n._root_anim == "apron_fall") or \
+					(n.state == Wrestler.State.PAIRED and n._anim in ["apron_pull_d", "apron_suplex_d"]):
+				var end: Dictionary = n._root_info(n._anim, "root_end")
+				var land: Transform3D = n.global_transform * Grapples.root_xform(end, n.model_scale())
+				points.append(land.origin)
+				high_spot = true
+				top.y += 0.9
+				if Ring.is_outside(land.origin):
+					floor_weight = 1.0
+			elif n.state in [Wrestler.State.CLIMB, Wrestler.State.PERCH, Wrestler.State.DIVE]:
 				high_spot = true
 				# Lead the arc early and retain the landing even on a missed dive.
 				if n.state == Wrestler.State.DIVE:

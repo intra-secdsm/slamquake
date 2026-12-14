@@ -59,9 +59,9 @@ func test_rope_landings_clear_both_surfaces(height = use_parameters([0.88, 1.0, 
 		for top in [0.0, FoldingTable.SIZE.y + 0.03]:
 			var variant := m.ragdoll_clip(clip, 0.0, top)
 			var y: float = _sample(m, variant, info.events.impact, "hips").y * height + Ring.canvas_height()
-			assert_almost_eq(y, top + 0.19 * height, 0.02, "hips at contact")
+			assert_almost_eq(y, top + 0.19 * height, 0.02, clip + " hips at contact")
 			var low := INF
-			for f in range(30, 67):
+			for f in range(30, ceili(info.length * 60.0) + 1):
 				var t := f / 60.0
 				m.anim_player.seek(t, true)
 				for bone in ["hand.L", "hand.R", "foot.L", "foot.R", "toe.L", "toe.R", "head"]:
@@ -69,7 +69,7 @@ func test_rope_landings_clear_both_surfaces(height = use_parameters([0.88, 1.0, 
 					var surface: float = top if t <= info.events.impact else 0.0
 					low = minf(low, pos.y * height + Ring.canvas_height() - surface)
 			assert_gt(low, 0.0, clip + " clearance")
-			assert_almost_eq(_sample(m, variant, info.length, "foot.L"), end, Vector3.ONE * 0.001)
+			assert_almost_eq(_sample(m, variant, info.length, "foot.L"), end, Vector3.ONE * 0.001, clip + " end pose")
 
 
 func test_short_wrestler_clears_the_apron_during_the_handoff_to_down() -> void:

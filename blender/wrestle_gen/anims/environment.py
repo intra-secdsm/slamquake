@@ -7,9 +7,9 @@ CANVAS is the canvas height above the floor (game/data/ring_spec.json).
 """
 from ..poses import Anim, Paired, add, at, merge, sym
 from .basic import STANCE, walk
-from .grapples import D_TIEUP, STIFF, TIEUP, TIEUP_DIST
+from .grapples import D_TIEUP, HOOK_A, HOOK_D, STIFF, TIEUP, TIEUP_DIST, suplex
 from .reactions import CROUCH, DOWN_BACK, RECOIL
-from .tag import BRACE
+from .tag import BRACE, LEDGE
 
 CANVAS = 1.15
 EXIT_DIST = 1.25      # rope line to the floor outside the apron
@@ -167,3 +167,41 @@ apron_splash = Anim("dive_apron_splash", [
     (0.0, BRACE), (0.2, REACH, {"air": 0.14}), (0.43, SPLASH), (0.8, SPLASH),
 ])
 ALL += [apron_elbow, apron_splash]
+
+# A hit from behind pitches the braced wrestler forward off the edge.
+# Tuck for the roll, then open out into the ordinary face-up floor pose.
+ROLL = merge(TOPPLE, {"hips": {"bend": 135}, "spine": {"bend": 20}},
+             sym({"thigh.L": {"raise": 50}, "shin.L": {"bend": 75}}))
+apron_fall = Anim("apron_fall", [
+    (0.0, BRACE),
+    (0.12, root(merge(TOPPLE, {"hips": {"bend": 40}}), 0.23), {"air": 0.08}),
+    (0.33, root(ROLL, 0.91, -0.28), {"air": -0.28}),
+    (0.49, root(merge(ROLL, {"hips": {"bend": 215}}), 1.35, -0.65), {"air": -0.65}),
+    (0.6, root(DOWN_BACK, 1.56, -CANVAS), {"air": -CANVAS + 0.03}),
+    (1.0, root(DOWN_BACK, 1.56, -CANVAS), {"air": -CANVAS}),
+], events={"impact": 0.6})
+
+# Both grabs use the in-ring end of the apron step as the shared origin.
+# Lift over the rope before settling into the familiar vertical suplex.
+apron_suplex = Paired("apron_suplex", [
+    (0.0, STANCE, root(BRACE, LEDGE)),
+    (0.16, TIEUP, root(STANCE, LEDGE, turn=130)),
+    (0.3, HOOK_A, root(HOOK_D, LEDGE, turn=180), {"air_d": 0.24}),
+    (0.53, HOOK_A, root(merge(STIFF, {"hips": {"bend": 110}}), 0.62, turn=180), {"air_d": 1.32}),
+] + suplex.keys[2:], events=suplex.events)
+
+# Turn, catch the opponent and sidestep along the apron as they tumble past.
+apron_pull = Paired("apron_pull", [
+    (0.0, root(BRACE, LEDGE), STANCE),
+    (0.2, root(TIEUP, LEDGE, turn=180), HOOK_D),
+    (0.39, root(HOOK_A, LEDGE, left=0.22, turn=145),
+     root(merge(TOPPLE, {"hips": {"bend": 70}}), 0.34), {"air_d": 1.3}),
+    (0.58, root(SHOVE_A, LEDGE, left=0.48, turn=65), root(ROLL, 0.98), {"air_d": 1.14}),
+    (0.8, root(STANCE, LEDGE, left=0.42), root(merge(ROLL, {"hips": {"bend": 210}}), 1.87, -0.51),
+     {"air_d": -0.51}),
+    (1.0, root(BRACE, LEDGE, left=0.22), root(DOWN_BACK, 2.26, -CANVAS),
+     {"air_d": -CANVAS + 0.03}),
+    (1.4, root(BRACE, LEDGE), root(DOWN_BACK, 2.26, -CANVAS), {"air_d": -CANVAS}),
+], events={"impact": 1.0})
+
+ALL += [apron_fall] + apron_suplex.anims() + apron_pull.anims()
