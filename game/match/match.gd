@@ -468,6 +468,7 @@ func _on_corner_hit(w: Wrestler) -> void:
 func _on_landed(w: Wrestler, at: Vector3, strength: float, finisher: bool) -> void:
 	AudioDirector.duck_crowd()
 	if is_equal_approx(at.y, Ring.canvas_height()):
+		ring.land(at, strength)
 		ring.ropes.canvas_impact(at, strength)
 	var accent := Color("00e5ff")
 	if finisher and w.partner:

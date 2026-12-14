@@ -353,6 +353,12 @@ The ring loader gives the Blender surfaces `canvas`, `canvas_logo` and
 material names when rebuilding the ring. The trim follows `canvas_half`
 from the ring spec. The centre print follows the radii in `_canvas_logo`.
 
+The canvas and both ink layers are subdivided for local deformation. Keep mesh LOD
+generation disabled for `ring.glb` so import preserves the grid even where it is flat.
+`Ring.land` drives up to two damped pulses. The shader and `Ring.surface_offset`
+share the same falloff so the print, cloth and wrestlers follow the same depression.
+Replay stores the two pulse vectors per frame. Collision stays at the nominal mat height.
+
 The crowd uses one MultiMesh for fans and another for signs. A sign and its
 holder use the same seat transform and motion seed. The integer part of the
 seed marks a sign holder. The fractional part controls movement and appearance.

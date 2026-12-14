@@ -116,3 +116,37 @@ func test_mat_pulse_falls_off_up_the_ropes_and_leaves_pressed_ropes_alone() -> v
 		ring.ropes._physics_process(DT)
 	assert_false(low.awake)
 	assert_eq(low.offset, Vector3.ZERO)
+
+
+func test_canvas_compresses_under_contact_rebounds_and_sleeps() -> void:
+	var centre := Vector3.UP * Ring.canvas_height()
+	ring.land(centre, 2.0)
+	for i in 3:
+		ring._physics_process(DT)
+	var bottom := ring.surface_offset(centre)
+	assert_between(bottom, -0.121, -0.10)
+	assert_lt(absf(ring.surface_offset(centre + Vector3.RIGHT * 2.0)), 0.002)
+	var compressed := ring.canvas_pose
+	for i in 7:
+		ring._physics_process(DT)
+	assert_gt(ring.surface_offset(centre), 0.02)
+	for i in 30:
+		ring._physics_process(DT)
+	assert_eq(ring.surface_offset(centre), 0.0)
+	assert_false(ring.is_physics_processing())
+	ring.show_canvas(compressed)
+	assert_almost_eq(ring.surface_offset(centre), bottom, 0.001)
+
+
+func test_only_in_ring_landings_flex_the_mat_and_the_edge_is_fixed() -> void:
+	var at := Vector3.UP * Ring.canvas_height()
+	ring.land(at, 0.8)
+	ring.land(Vector3.ZERO, 2.0)
+	ring.land(at + Vector3.RIGHT * 3.2, 2.0)
+	assert_false(ring.is_physics_processing())
+	ring.land(at + Vector3.RIGHT * 2.95, 2.0)
+	ring.land(at + Vector3.LEFT, 1.25)
+	ring._physics_process(0.05)
+	assert_lt(ring.surface_offset(at + Vector3.RIGHT * 2.95), -0.05)
+	assert_lt(ring.surface_offset(at + Vector3.LEFT), -0.05)
+	assert_eq(ring.surface_offset(at + Vector3.RIGHT * Ring.canvas_half()), 0.0)

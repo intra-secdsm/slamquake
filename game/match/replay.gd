@@ -12,6 +12,7 @@ class Frame:
 	var cues: Array[Callable]
 	var props: Array
 	var ropes: PackedVector4Array
+	var canvas: PackedVector4Array
 
 var match_node: Match
 var recording := true
@@ -49,6 +50,7 @@ func _physics_process(_delta: float) -> void:
 		var ap := _model(n).anim_player
 		snap.poses.append([n.global_transform, ap.current_animation, ap.current_animation_position,
 			_model(n).pair_pose.contact, _model(n).acting.sample])
+	snap.canvas = match_node.ring.canvas_pose
 	snap.ropes = match_node.ring.ropes.capture_pose()
 	snap.props = _stage.capture()
 	snap.cues = _pending
@@ -148,6 +150,9 @@ func play(start_ago: int, length: int, subjects: Array, impact_ago := -1, title 
 		n.set_physics_process(false)
 		ap.speed_scale = 0.0
 	var ropes := m.ring.ropes
+	var live_canvas := m.ring.canvas_pose
+	var flexing := m.ring.is_physics_processing()
+	m.ring.set_physics_process(false)
 	var live_ropes := ropes.capture_pose()
 	var moving := ropes.is_physics_processing()
 	ropes.set_physics_process(false)
@@ -161,6 +166,8 @@ func play(start_ago: int, length: int, subjects: Array, impact_ago := -1, title 
 	await _run_clip(first, last, impact, subjects, title, pin)
 
 	_stage.restore()
+	m.ring.show_canvas(live_canvas)
+	m.ring.set_physics_process(flexing)
 	ropes.show_pose(live_ropes)
 	ropes.set_physics_process(moving)
 	for i in _tracked.size():
@@ -235,6 +242,7 @@ func _apply(t: float) -> void:
 	var k := t - i
 	var a := _buf[i].poses
 	var b := _buf[mini(i + 1, _buf.size() - 1)].poses
+	match_node.ring.show_canvas(_buf[i].canvas)
 	match_node.ring.ropes.show_pose(_buf[i].ropes)
 	_stage.show_frame(_buf[i].props)
 	for j in _tracked.size():

@@ -11,6 +11,58 @@ static var _spec: Dictionary = {}
 var ropes: RingRopes
 
 
+# Two simultaneous landings (e.g. tag matches). Keep collision and gameplay
+# roots flat. Only the displayed mat and the bodies resting on it move.
+const SETTLE := 0.56
+var _inks: Array[ShaderMaterial] = []
+var _pulses: Array[Vector4] = []  # x, z, peak, age
+var canvas_pose := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])
+
+
+func land(at: Vector3, strength: float) -> void:
+	if strength < 1.0 or not is_equal_approx(at.y, canvas_height()) or not is_inside(at):
+		return
+	var peak := clampf(strength * 0.06, 0.05, 0.12)
+	if _pulses.size() == 2:
+		_pulses.pop_front()
+	_pulses.append(Vector4(at.x, at.z, peak, 0.0))
+	set_physics_process(true)
+
+
+func _physics_process(delta: float) -> void:
+	var pose := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])
+	for i in range(_pulses.size() - 1, -1, -1):
+		var pulse := _pulses[i]
+		pulse.w += delta
+		if pulse.w >= SETTLE:
+			_pulses.remove_at(i)
+			continue
+		_pulses[i] = pulse
+		# Fast compression, smaller overshoot and a damped return to rest.
+		var depth := -pulse.z * 1.55 * sin(25.0 * pulse.w) * exp(-8.0 * pulse.w)
+		pose[i] = Vector4(pulse.x, pulse.y, depth, 0.77 + pulse.w * 1.65)
+	show_canvas(pose)
+	if _pulses.is_empty():
+		set_physics_process(false)
+
+
+func show_canvas(pose: PackedVector4Array) -> void:
+	canvas_pose = pose
+	for mat in _inks:
+		mat.set_shader_parameter("pulses", pose)
+
+
+## Match canvas.gdshader at the point supporting a wrestler.
+func surface_offset(point: Vector3) -> float:
+	var y := 0.0
+	for pulse in canvas_pose:
+		if pulse.w > 0.0:
+			var r := Vector2(point.x - pulse.x, point.z - pulse.y).length_squared()
+			y += pulse.z * exp(-r / (pulse.w * pulse.w))
+	var edge := canvas_half() - maxf(absf(point.x), absf(point.z))
+	return clampf(y, -0.12, 0.06) * smoothstep(0.08, 0.65, edge)
+
+
 static func spec() -> Dictionary:
 	if _spec.is_empty():
 		_spec = JSON.parse_string(FileAccess.get_file_as_string(SPEC_PATH))
@@ -55,7 +107,10 @@ func _ready() -> void:
 			mat.shader = preload("res://ring/canvas.gdshader")
 			mat.set_shader_parameter("half_width", canvas_half())
 			mat.set_shader_parameter("print_layer", layer)
+			_inks.append(mat)
 			surface.set_surface_override_material(i, mat)
+	show_canvas(canvas_pose)
+	set_physics_process(false)
 	ropes = RingRopes.new()
 	ropes.name = "Ropes"
 	add_child(ropes)

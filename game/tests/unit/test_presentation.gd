@@ -588,9 +588,16 @@ func test_replay_shows_intact_table_before_break_and_restores_live_ropes() -> vo
 	table.smash()
 	ropes.ropes[0].offset = Vector3.UP * 0.25
 	var bent := ropes.capture_pose()
+	m.ring.land(Vector3.UP * Ring.canvas_height(), 2.0)
 	await wait_physics_frames(12)
+	var live_mat := m.ring.canvas_pose
+	assert_ne(live_mat[0], Vector4.ZERO)
+	# Capture at handoff. The wait helper resumes after live physics has advanced.
+	var restored := []
+	m.replay.done.connect(func(): restored.append(m.ring.canvas_pose), CONNECT_ONE_SHOT)
 	m.replay.play(22, 21, m.wrestlers)
 	assert_eq(ropes.capture_pose(), still)
+	assert_eq(m.ring.canvas_pose[0], Vector4.ZERO)
 	var copies := m.replay._stage._copies
 	assert_eq(copies.size(), 2 + FoldingTable.PIECES)
 	assert_true(copies[1].visible, "intact tabletop")
@@ -602,6 +609,8 @@ func test_replay_shows_intact_table_before_break_and_restores_live_ropes() -> vo
 	assert_false(table.intact)
 	assert_false(table._intact_mesh.visible)
 	assert_eq(ropes.capture_pose(), bent)
+	assert_eq(restored, [live_mat])
+	assert_true(m.ring.is_physics_processing())
 	assert_false(ropes.is_physics_processing())
 
 

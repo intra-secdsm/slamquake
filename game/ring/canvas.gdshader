@@ -3,10 +3,31 @@ shader_type spatial;
 // Ring space keeps the cloth grain continuous across the printed shapes.
 uniform float half_width = 3.45;
 uniform int print_layer = 0;
+uniform vec4 pulses[2]; // centre x/z, signed depth, spread
 varying vec2 mat_pos;
+varying float depression;
 
 void vertex() {
 	mat_pos = VERTEX.xz;
+	float edge = half_width - max(abs(mat_pos.x), abs(mat_pos.y));
+	float weight = smoothstep(0.08, 0.65, edge);
+	float height = 0.0;
+	vec2 slope = vec2(0.0);
+	for (int i = 0; i < 2; i++) {
+		vec4 pulse = pulses[i];
+		if (pulse.w > 0.0) {
+			vec2 d = mat_pos - pulse.xy;
+			float k = 1.0 / (pulse.w * pulse.w);
+			float h = pulse.z * exp(-dot(d, d) * k);
+			height += h;
+			slope -= 2.0 * k * h * d;
+		}
+	}
+	depression = clamp(height, -0.12, 0.06) * weight;
+	if (weight > 0.0 && NORMAL.y > 0.9) {
+		VERTEX.y += depression;
+		NORMAL = normalize(vec3(-slope.x * weight, 1.0, -slope.y * weight));
+	}
 }
 
 float line(float d, float width, float px) {
@@ -52,6 +73,8 @@ void fragment() {
 	float grain = sin(1080.0 * p.x) * sin(1080.0 * p.y);
 	float ripple = sin(23.0 * min(a.x, a.y) + 2.0 * sin(6.1 * edge)) * exp(-3.0 * abs(edge));
 	ALBEDO = col * (1.0 + 0.11 * grain * (1.0 - smoothstep(0.001, 0.003, px)) + 0.05 * ripple);
+	// The fold catches less arena fill on the way down.
+	ALBEDO *= 1.0 + 2.4 * depression;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.17;
 }

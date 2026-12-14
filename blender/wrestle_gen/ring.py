@@ -397,7 +397,16 @@ def build_ring():
 
     ring = _Builder("ring")
     ring.box("canvas", (0, 0, mh - ct / 2), (2 * ch, 2 * ch, ct), bevel=0.035)
+    # Keep the bevel and underside rigid. The cloth and both layers of ink
+    # need similar vertex spacing so they flex together on a landing.
+    top = max(ring.bm.faces, key=lambda f: f.calc_center_median().z)
+    bmesh.ops.subdivide_edges(ring.bm, edges=list(top.edges), cuts=95, use_grid_fill=True)
     _canvas_logo(ring, mh + 0.002)
+    ink = [e for e in ring.bm.edges if e.link_faces[0].material_index != ring.mats.index("canvas")]
+    stars = [e for e in ink if len(e.link_faces[0].verts) == 3]
+    arcs = [e for e in ink if len(e.link_faces[0].verts) == 4]
+    bmesh.ops.subdivide_edges(ring.bm, edges=stars, cuts=15, use_grid_fill=True)
+    bmesh.ops.subdivide_edges(ring.bm, edges=arcs, cuts=2, use_grid_fill=True)
     _apron(ring, s)
     for sx in (-1, 1):
         for sy in (-1, 1):
