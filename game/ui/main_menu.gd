@@ -56,12 +56,7 @@ func _ready() -> void:
 	layer.add_child(_setup)
 	_board = MatchBoard.new()
 	_setup.add_child(_board)
-	var shade := ColorRect.new()
-	shade.color = Color("100d24ed")
-	shade.position = Vector2(40, 40)
-	shade.size = Vector2(760, 1000)
-	_setup.add_child(shade)
-
+	MenuPlate.mount(_setup, Rect2(40, 40, 760, 1000), MatchBoard.PINK)
 	var box := VBoxContainer.new()
 	box.position = Vector2(80, 60)
 	box.custom_minimum_size = Vector2(680, 0)
@@ -158,10 +153,14 @@ func _ready() -> void:
 				_caw._on_row_pressed(0)
 
 
+func _enter_setup() -> void:
+	AudioDirector.play("bell", Vector3.ZERO, -10.0)
+	_show_setup()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _title_screen.visible and (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed():
-		AudioDirector.play("bell", Vector3.ZERO, -10.0)
-		_show_setup()
+		_enter_setup()
 		get_viewport().set_input_as_handled()
 	elif _options.visible and event.is_action_pressed("ui_cancel"):
 		_close_options()
@@ -253,6 +252,13 @@ func _build_title() -> Control:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dim := ColorRect.new()
+	dim.color = Color("09051b82")
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var ribbon := MenuPlate.mount(root, Rect2(-665, 548, 1330, 96), MatchBoard.BLUE)
+	ribbon.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	var logo := _logo(220, 84)
 	logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	logo.position = Vector2(-800, 150)
@@ -267,30 +273,32 @@ func _build_title() -> Control:
 	tag.add_theme_font_size_override("font_size", 40)
 	tag.add_theme_color_override("font_color", Color("ffd400"))
 	tag.add_theme_color_override("font_outline_color", Color.BLACK)
-	tag.add_theme_constant_override("outline_size", 8)
+	tag.add_theme_constant_override("outline_size", 2)
 	root.add_child(tag)
-	var press := Label.new()
-	press.text = "PRESS START"
+	var press := Button.new()
+	press.text = "▶   PRESS START"
+	press.focus_mode = Control.FOCUS_NONE
 	press.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	press.position = Vector2(-500, -260)
-	press.size = Vector2(1000, 80)
-	press.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	press.add_theme_font_size_override("font_size", 64)
-	press.add_theme_color_override("font_color", Color.WHITE)
-	press.add_theme_color_override("font_outline_color", Color("ff2bd6"))
-	press.add_theme_constant_override("outline_size", 12)
+	press.position = Vector2(-272, -260)
+	press.size = Vector2(544, 100)
+	press.add_theme_font_size_override("font_size", 52)
+	press.add_theme_color_override("font_color", MatchBoard.GOLD)
+	MatchBoard.style_button(press, MatchBoard.GOLD)
+	press.pressed.connect(_enter_setup)
 	root.add_child(press)
 	var tw := press.create_tween().set_loops()
-	tw.tween_property(press, "modulate:a", 0.15, 0.55)
-	tw.tween_property(press, "modulate:a", 1.0, 0.55)
+	tw.tween_property(press, "modulate:a", 0.77, 0.85)
+	tw.tween_property(press, "modulate:a", 1.0, 0.85)
 	var foot := Label.new()
 	foot.text = "build %s" % ProjectSettings.get_setting("application/config/version")
 	foot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	foot.position = Vector2(-500, -90)
 	foot.size = Vector2(1000, 40)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	foot.add_theme_font_size_override("font_size", 20)
-	foot.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	foot.add_theme_font_size_override("font_size", 24)
+	foot.add_theme_color_override("font_outline_color", Color.BLACK)
+	foot.add_theme_constant_override("outline_size", 5)
+	foot.add_theme_color_override("font_color", Color.WHITE)
 	root.add_child(foot)
 	return root
 
@@ -305,32 +313,66 @@ const OPTION_NAMES := {"music_volume": "Music", "sfx_volume": "Sound effects", "
 	"reduce_shake": "Reduce camera shake", "reduce_flashes": "Reduce flashes"}
 
 
+const OPTION_HELP := {
+	"music_volume": "Adjust the menu, entrance and victory music.",
+	"sfx_volume": "Adjust strikes, slams, rope sounds and the bell.",
+	"crowd_volume": "Adjust arena ambience, chants and crowd reactions.",
+	"fullscreen": "Switch between fullscreen and windowed play.",
+	"high_quality": "Try Low for faster rendering on slower hardware.",
+	"crt": "Add a retro scanline effect to menus.",
+	"entrances": "Show the walkouts before the opening bell.",
+	"replays": "Show a slow-motion highlight after the match.",
+	"ragdoll_falls": "Let arms and legs react to knockdowns and floor contact.",
+	"reduce_shake": "Keep the camera steady during impacts.",
+	"reduce_flashes": "Tone down bright impact and arena effects.",
+}
+var _option_title: Label
+var _option_help: Label
+var _meter: HBoxContainer
+
+
 func _build_options() -> Control:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.visible = false
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.06, 0.82)
-	shade.position = Vector2(40, 40)
-	shade.size = Vector2(760, 1000)
-	root.add_child(shade)
+	MenuPlate.mount(root, Rect2(40, 40, 760, 1000), MatchBoard.BLUE, "SLAMQUAKE   /   SETTINGS")
+	var card := MenuPlate.mount(root, Rect2(-440, 222, 880, 268), MatchBoard.GOLD, "AUDIO")
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.position += Vector2(MenuStage.BOARD_CENTER, 0)
+	_option_title = Label.new()
+	_option_title.position = Vector2(36, 42)
+	MenuPlate.heading(_option_title, 810, 43)
+	card.add_child(_option_title)
+	_option_help = Label.new()
+	_option_help.position = Vector2(36, 118)
+	_option_help.size = Vector2(810, 82)
+	_option_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_option_help.add_theme_font_size_override("font_size", 28)
+	card.add_child(_option_help)
+	_meter = HBoxContainer.new()
+	_meter.position = Vector2(36, 215)
+	_meter.add_theme_constant_override("separation", 7)
+	for i in 10:
+		var segment := ColorRect.new()
+		segment.custom_minimum_size = Vector2(74, 18)
+		_meter.add_child(segment)
+	card.add_child(_meter)
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 62)
+	box.position = Vector2(80, 91)
 	box.custom_minimum_size = Vector2(680, 0)
 	box.add_theme_constant_override("separation", 9)
 	root.add_child(box)
 	var title := Label.new()
 	title.text = "OPTIONS"
-	title.add_theme_font_size_override("font_size", 80)
-	title.add_theme_color_override("font_color", Color("ff2bd6"))
-	title.add_theme_color_override("font_outline_color", Color("00e5ff"))
-	title.add_theme_constant_override("outline_size", 10)
+	MenuPlate.heading(title, 680, 64)
 	box.add_child(title)
 	for i in OPTIONS.size():
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 30)
 		ArrowClick.track(b)
+		MatchBoard.style_button(b, _option_color(i))
+		b.focus_entered.connect(_describe_option.bind(i))
 		b.gui_input.connect(_on_option_input.bind(i))
 		b.pressed.connect(func() -> void: _change_option(i, ArrowClick.step()))
 		box.add_child(b)
@@ -338,12 +380,16 @@ func _build_options() -> Control:
 	var credits := Button.new()
 	credits.text = "Credits & licenses"
 	credits.add_theme_font_size_override("font_size", 30)
+	MatchBoard.style_button(credits, MatchBoard.GOLD)
+	credits.focus_entered.connect(card.hide)
 	credits.pressed.connect(_show_credits)
 	box.add_child(credits)
 	_credits_button = credits
 	var back := Button.new()
 	back.text = "Back"
 	back.add_theme_font_size_override("font_size", 30)
+	MatchBoard.style_button(back, MatchBoard.GOLD)
+	back.focus_entered.connect(card.hide)
 	back.pressed.connect(_close_options)
 	box.add_child(back)
 	var hint := Label.new()
@@ -352,6 +398,27 @@ func _build_options() -> Control:
 	box.add_child(hint)
 	_refresh_options()
 	return root
+
+
+func _option_color(i: int) -> Color:
+	return MatchBoard.GOLD if i < 3 else (MatchBoard.BLUE if i < 6 else MatchBoard.PINK)
+
+
+func _describe_option(i: int) -> void:
+	var card := _option_title.get_parent() as MenuPlate
+	card.show()
+	card.accent = _option_color(i)
+	card.strap = "AUDIO" if i < 3 else ("DISPLAY" if i < 6 else "MATCH PRESENTATION")
+	card.queue_redraw()
+	var key: String = OPTIONS[i]
+	_option_title.text = _opt_rows[i].text.trim_prefix("◀").trim_suffix("▶").strip_edges().to_upper()
+	MenuPlate.fit(_option_title, 810, 43)
+	_option_help.text = OPTION_HELP[key]
+	_meter.visible = i < 3
+	if _meter.visible:
+		var level := roundi(float(Settings.get(key)) * 10)
+		for j in 10:
+			(_meter.get_child(j) as ColorRect).color = MatchBoard.GOLD if j < level else Color("403654")
 
 
 func _refresh_options() -> void:
@@ -386,6 +453,7 @@ func _change_option(i: int, step: int) -> void:
 			c.visible = Settings.crt
 	AudioDirector.play("hit_light", Vector3.ZERO, -12.0)
 	_refresh_options()
+	_describe_option(i)
 
 
 func _show_options() -> void:

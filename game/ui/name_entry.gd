@@ -22,7 +22,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.06, 0.92)
+	shade.color = Color("09051bd1")
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
@@ -35,7 +35,7 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 44)
-	_title.add_theme_color_override("font_color", Color("ff2bd6"))
+	MenuPlate.heading(_title, 1240, 46)
 	box.add_child(_title)
 	_field = RichTextLabel.new()
 	_field.bbcode_enabled = true
@@ -47,7 +47,9 @@ func _ready() -> void:
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_help.add_theme_font_size_override("font_size", 22)
 	_help.text = "↑↓ letter   ←→ move   A / Enter: done   B / Esc: cancel   (or just type)"
+	_help.add_theme_color_override("font_color", MatchBoard.GOLD)
 	box.add_child(_help)
+	MenuPlate.frame(box, MatchBoard.PINK, "CREATE-A-WRESTLER")
 	visible = false
 
 
@@ -140,3 +142,8 @@ func _redraw() -> void:
 		c = "[lb]" if c == "[" else c
 		out += "[color=#ffd400][u]%s[/u][/color]" % c if i == _cursor else c
 	_field.text = out + "[/center]"
+	var px := 64
+	var font := _field.get_theme_font("normal_font")
+	while px > 24 and font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 1220:
+		px -= 1
+	_field.add_theme_font_size_override("normal_font_size", px)

@@ -94,7 +94,7 @@ Pinned tool versions live in [`tools/versions.env`](tools/versions.env).
 | Pause | Start | Esc | Num Enter |
 | Menus: move / change · confirm · back · change tab | D-pad or stick · A · B · LB/RB | Arrows · Enter · Esc · Q/E | |
 
-**Every wrestler has their own moveset** (pause → *Move List* shows it, and the on-screen help names
+**Every wrestler has their own moveset** (pause → [Move List](docs/img/menu-moves.png) shows it, and the on-screen help names
 your moves). **In a tie-up:** punch, punch + direction, kick and kick + direction are four moves of
 the wrestler's own (e.g. Thunder Mack: headbutt, body slam, vertical suplex, piledriver); run
 (+ direction) = Irish whip into the ropes or a corner, grapple = shove away.
@@ -175,12 +175,16 @@ same 12-point budget for everyone); the CPU fights each one in character.
 | Roxy Ravage (career unlock) | brawler | Riot Spiral (spinning lariat) | heavy metal |
 | Mister Midnight (career unlock) | technician | Last Chime (delayed vertical suplex) | organ and chimes |
 
-**Create-a-Wrestler** (main menu): start fresh or copy a roster wrestler, then edit the profile
+**[Create-a-Wrestler](docs/img/menu-attire.png)** (main menu): start fresh or copy a roster wrestler, then edit the profile
 (name, nickname, colour, entrance theme, pyro, titantron), body (type, height, build, muscle, gut,
 skin), head (hair, facial hair, face paint, masks), attire (trunks, tights, singlet, top, patterns,
 boots, pads, tattoos), every move slot including the finisher, and stats. The wrestler is previewed
-live, moves play as you pick them, and names can be entered with a pad. Created wrestlers are saved
+live, moves play as you pick them, and names can be entered with a pad. Click a tab or use
+Q/E or LB/RB to switch categories. Created wrestlers are saved
 to `user://created_wrestlers.json` and can be picked anywhere a roster wrestler can.
+
+In Career, open [Record & unlocks](docs/img/menu-record.png) for your rank, wins, losses and title reigns.
+Use Up and Down to scroll long records.
 
 **Arenas** — Highlight [Arena](docs/img/arena-setup.png) in match setup to see a wide view.
 Use left and right to preview all five venues in singles or tag. The selection lasts for this session.
@@ -217,8 +221,8 @@ On title nights the belts and confetti arrive with the fanfare. The [gold World 
 features a star over an enamel globe. The [silver tag titles](docs/img/belt-tag.png) carry twin stars.
 Both have engraved metal plates and stitched leather straps.
 
-**Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances, replays and ragdoll falls,
-saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
+**[Options](docs/img/menu-options.png)** shows a description of each setting and live meters for music, sound effects and crowd volume. It also controls fullscreen, graphics quality, the CRT filter, entrances,
+replays and ragdoll falls. Settings are saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.
 
 **Ragdoll falls** starts on. It adds [limb movement and rebound](docs/RAGDOLL.md) to knockdowns,
 falls over the ropes and table impacts. Turn it off in **Options** for the original animations.

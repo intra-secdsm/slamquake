@@ -875,3 +875,30 @@ func test_arena_follows_card_without_a_new_save_field() -> void:
 	assert_eq(Venues.current(), GameState.exhibition_venue)
 	GameState.career = previous
 	GameState.career_card = card
+
+
+func test_record_keeps_back_visible_and_scrolls_long_histories() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	add_child_autofree(viewport)
+	var screen: Node = load("res://ui/career.tscn").instantiate()
+	viewport.add_child(screen)
+	screen.career = c
+	for i in 5:
+		c.history.append(["win", "Long team name ".repeat(10)])
+	screen._show_record()
+	await wait_process_frames(4)
+	assert_true(screen._stats.visible)
+	assert_lte(screen._hint.get_global_rect().end.y, 1040.0)
+	assert_true(screen._rows[0].has_focus())
+	var key := InputEventKey.new()
+	key.keycode = KEY_DOWN
+	key.pressed = true
+	viewport.push_input(key, true)
+	await wait_process_frames(2)
+	assert_gt(screen._body.get_v_scroll_bar().value, 0.0)
+	screen._show_rankings()
+	await wait_process_frames(3)
+	assert_false(screen._stats.visible)
+	assert_eq(screen._body.get_v_scroll_bar().value, 0.0)
+	assert_lte(screen._hint.get_global_rect().end.y, 1040.0)
