@@ -37,6 +37,7 @@ var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _title: Label
 var _tabs: Label
+var _strip: HBoxContainer
 var _info: Label
 var _hint: Label
 var _names: NameEntry
@@ -45,22 +46,30 @@ var _names: NameEntry
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.06, 0.8)
-	shade.position = Vector2(40, 40)
-	shade.size = Vector2(760, 1000)
-	add_child(shade)
+	MenuPlate.mount(self, Rect2(40, 40, 760, 1000), MatchBoard.PINK, "CREATE-A-WRESTLER")
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 60)
+	box.position = Vector2(80, 88)
 	box.custom_minimum_size = Vector2(680, 0)
 	box.add_theme_constant_override("separation", 10)
 	add_child(box)
-	_title = _label(64, Color("ff2bd6"), Color("00e5ff"), 10)
+	_title = Label.new()
+	MenuPlate.heading(_title, 680, 54)
 	box.add_child(_title)
 	_tabs = _label(24, Color("ffd400"), Color.BLACK, 6)
 	box.add_child(_tabs)
+	_strip = HBoxContainer.new()
+	_strip.add_theme_constant_override("separation", 4)
+	for i in TABS.size():
+		var tab := Button.new()
+		tab.text = TABS[i]
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 20)
+		tab.pressed.connect(_set_tab.bind(i))
+		_strip.add_child(tab)
+	box.add_child(_strip)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(680, 690)
+	_scroll.custom_minimum_size = Vector2(680, 656)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	box.add_child(_scroll)
@@ -118,7 +127,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _show_hub() -> void:
 	_page = "hub"
 	_confirm = ""
-	_title.text = "CREATE-A-WRESTLER"
+	_title.text = "MY ROSTER"
+	MenuPlate.fit(_title, 680, 54)
+	_strip.hide()
+	_tabs.show()
 	var made := CawStore.entries()
 	_tabs.text = "%d / %d created" % [made.size(), CawStore.MAX_WRESTLERS]
 	_info.text = "Make your own wrestler, or start from one of the roster."
@@ -128,17 +140,44 @@ func _show_hub() -> void:
 	var defs: Array[Dictionary] = []
 	if made.size() < CawStore.MAX_WRESTLERS:
 		defs.append({"text": func() -> String: return "★  NEW WRESTLER  ★", "press": func() -> void:
-			_edit(CawStore.blank(), false)})
+			_edit(CawStore.blank(), false), "focus": _preview_blank})
 		defs.append({"text": func() -> String:
 				return "◀  Copy: %s  ▶" % Roster.builtin()[_copy_pick]["name"],
-			"change": func(step: int) -> void: _copy_pick = wrapi(_copy_pick + step, 0, Roster.builtin().size()),
+			"change": _step_copy, "focus": _preview_copy,
 			"press": _copy_roster})
 	for e in made:
 		defs.append({"text": func() -> String: return "Edit: %s" % e["name"], "press": func() -> void:
-			_edit(e, true)})
-	defs.append({"text": func() -> String: return "Back", "press": _close})
+			_edit(e, true), "focus": _preview_entry.bind(e)})
+	defs.append({"text": func() -> String: return "Back", "press": _close, "focus": _preview_back})
 	_build(defs)
 	_focus_row(0)
+
+
+func _preview_blank() -> void:
+	stage.preview(WrestlerLook.new())
+	stage.preview_move("")
+	_info.text = "Start with a blank wrestler. Choose a look, moves and an entrance."
+
+
+func _preview_entry(entry: Dictionary) -> void:
+	stage.preview(entry.look)
+	stage.preview_move("")
+	var moves := Movesets.resolve(entry.moves)
+	_info.text = "%s   /   %s" % [Movesets.move_name(moves.finisher), Roster.THEME_NAMES.get(entry.theme, "")]
+
+
+func _preview_copy() -> void:
+	_preview_entry(Roster.builtin()[_copy_pick])
+
+
+func _step_copy(step: int) -> void:
+	_copy_pick = wrapi(_copy_pick + step, 0, Roster.builtin().size())
+	_preview_copy()
+
+
+func _preview_back() -> void:
+	stage.end_preview()
+	_info.text = "Return to match setup."
 
 
 func _copy_roster() -> void:
@@ -154,6 +193,7 @@ func _copy_roster() -> void:
 
 
 func _close() -> void:
+	stage.end_preview()
 	visible = false
 	AudioDirector.play_music("theme_menu", 0.6, true, AudioDirector.MENU_DB)
 	closed.emit()
@@ -177,10 +217,17 @@ func _set_tab(t: int) -> void:
 	_tab = t
 	_confirm = ""
 	_title.text = String(_entry["name"]).to_upper()
-	var parts: Array[String] = []
+	MenuPlate.fit(_title, 680, 54)
+	_tabs.hide()
+	_strip.show()
 	for i in TABS.size():
-		parts.append("[%s]" % TABS[i] if i == _tab else TABS[i])
-	_tabs.text = "LB ◀  " + "  ".join(parts) + "  ▶ RB"
+		var tab := _strip.get_child(i) as Button
+		var style := StyleBoxFlat.new()
+		style.bg_color = MatchBoard.GOLD if i == t else Color("302653")
+		style.content_margin_top = 7
+		style.content_margin_bottom = 7
+		tab.add_theme_stylebox_override("normal", style)
+		tab.add_theme_color_override("font_color", MatchBoard.INK if i == t else Color.WHITE)
 	_hint.text = "↑↓ select   ←→ change   A: press   LB/RB (Q/E): tab   B: exit"
 	_info.text = ""
 	stage.preview(_look, "head" if TABS[_tab] in ["HEAD", "FACE"] else "full")
@@ -248,6 +295,7 @@ func _changed() -> void:
 	_dirty = true
 	_confirm = ""
 	_title.text = String(_entry["name"]).to_upper()
+	MenuPlate.fit(_title, 680, 54)
 	# a feminine body always has its chest covered: a top, unless a singlet does it
 	if _look.feminine > 0.5 and not _look.singlet:
 		_look.top = true
@@ -515,6 +563,8 @@ func _build(defs: Array[Dictionary]) -> void:
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 28)
+		MatchBoard.style_button(b, MatchBoard.BLUE if defs[i].has("change") else MatchBoard.GOLD)
+		b.clip_text = true
 		ArrowClick.track(b)
 		b.gui_input.connect(_on_row_input.bind(i))
 		b.pressed.connect(_on_row_pressed.bind(i))
@@ -547,6 +597,10 @@ func _refresh() -> void:
 			sw.position = Vector2(b.get_theme_font("font").get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 18, 9)
 		else:
 			b.text = text
+		var px := 28
+		while px > 16 and b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 630:
+			px -= 1
+		b.add_theme_font_size_override("font_size", px)
 		b.focus_mode = Control.FOCUS_ALL if d.has("change") or d.has("press") else Control.FOCUS_NONE
 
 

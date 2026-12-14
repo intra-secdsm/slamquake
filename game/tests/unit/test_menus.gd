@@ -263,3 +263,52 @@ func test_arena_wraps_and_previews_in_singles_and_tag() -> void:
 	menu._start_button.grab_focus()
 	assert_false(menu._stage.preview_venue)
 	GameState.exhibition_venue = previous
+
+
+func test_title_accepts_a_click_and_audio_meter_tracks_changes() -> void:
+	var start := menu._title_screen.find_children("*", "Button", true, false)[0] as Button
+	await _click(start, start.size.x * 0.5)
+	assert_true(menu._setup.visible)
+	menu._show_options()
+	await wait_process_frames(2)
+	assert_true(menu._meter.is_visible_in_tree())
+	assert_eq(menu._meter.get_child(4).color, MatchBoard.GOLD)
+	assert_ne(menu._meter.get_child(5).color, MatchBoard.GOLD)
+	await _click(menu._opt_rows[0], 650)
+	assert_eq(menu._meter.get_child(5).color, MatchBoard.GOLD)
+	for i in menu.OPTIONS.size():
+		menu._opt_rows[i].grab_focus()
+		assert_ne(menu._option_help.text, "")
+		assert_eq(menu._meter.visible, i < 3)
+	menu._credits_button.grab_focus()
+	assert_false(menu._option_help.is_visible_in_tree())
+
+
+func test_creator_tabs_are_clickable_and_preserve_a_long_name() -> void:
+	menu._show_caw()
+	var editor: CawEditor = menu._caw
+	var entry := CawStore.blank()
+	entry.name = "W".repeat(CawStore.NAME_MAX)
+	editor._edit(entry, false)
+	await wait_process_frames(3)
+	var tab := editor._strip.get_child(4) as Button
+	assert_lte(editor._title.size.x, 680.0)
+	assert_lte(editor._strip.size.x, 680.0)
+	await _click(tab, tab.size.x / 2)
+	await wait_process_frames(2)
+	assert_eq(editor._tab, 4)
+	assert_eq(editor._title.text, entry.name)
+	assert_true(editor._rows[0].has_focus())
+
+
+func test_copy_preview_follows_the_pick_and_returns_to_the_lineup() -> void:
+	menu._show_caw()
+	await wait_process_frames(3)
+	var editor: CawEditor = menu._caw
+	editor._rows[1].grab_focus()
+	assert_eq(editor.stage._hero.look, Roster.builtin()[0].look)
+	editor._step_copy(1)
+	assert_eq(editor.stage._hero.look, Roster.builtin()[1].look)
+	assert_string_contains(editor._info.text, "Volt Shock")
+	editor._close()
+	assert_eq(editor.stage.focus(), "")
