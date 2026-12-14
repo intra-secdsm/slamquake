@@ -110,7 +110,12 @@ func update(w: Wrestler, delta: float) -> void:
 					move = -w.facing()
 					grapple = true
 				elif not w.apron_target():
-					grapple = true
+					if w.spring_target():
+						move = -w.facing()
+						punch = _rng.randf() < 0.5
+						kick = not punch
+					else:
+						grapple = true
 				elif _rng.randf() < 0.5:
 					punch = true
 				else:
@@ -305,6 +310,12 @@ func _environment(w: Wrestler, target: Wrestler, dist: float, dir: Vector3, delt
 		if _climb_corner < 0 and _climb_think <= 0.0:
 			_climb_think = 1.0
 			if _rng.randf() < 0.12 * (1.0 + difficulty * 0.3) * float(_mods.get("climb", 1.0)) and target.health > 35.0:
+				# From the middle of a side, take the shorter route via the apron.
+				var out := w.apron_direction(-dir)
+				if out != Vector3.ZERO and dist > 1.5 and dist < 3.8 and target.down_time_left() > 2.0 + profile["reaction"]:
+					move = out
+					grapple = true
+					return true
 				# only if they'll still be down by the time we're up top (and not ready to pin)
 				var c := _corner_near(target.body_center(), 3.6)
 				if c >= 0:

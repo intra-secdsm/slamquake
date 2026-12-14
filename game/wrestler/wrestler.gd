@@ -171,6 +171,8 @@ var _root_anim := ""
 var _root_start := Transform3D.IDENTITY
 var _root_impact_done := false
 var _item_target: Chair
+var _spring_rope := Vector3.ZERO
+var _spring_launch := 0.0
 var _dive_from := Vector3.ZERO
 var _dive_to := Vector3.ZERO
 var _dive_time := 0.6
@@ -1943,7 +1945,10 @@ func _st_ledge() -> void:
 	if action == "grapple" or action == "block" or state_time >= 2.5:
 		_start_root_anim(State.APRON_BACK, "apron_back")
 	elif action == "punch" or action == "kick":
-		_start_apron_dive(action)
+		if controller and controller.move.dot(facing()) < -0.5:
+			_start_springboard(action)
+		else:
+			_start_apron_dive(action)
 
 
 ## Pick a landing once. A wrestler who gets up, moves or rolls back inside
@@ -1961,6 +1966,71 @@ func apron_target() -> Wrestler:
 			best = t
 			reach = d
 	return best
+
+
+## Lock the landing on takeoff. A sidestep, recovery or exit can still beat it.
+func spring_target() -> Wrestler:
+	var best: Wrestler
+	var reach := 4.8
+	for t in opponents:
+		if t.outside or not t.legal or not Ring.is_inside(t.global_position):
+			continue
+		if not t.is_down() and not t.can_be_hit(self):
+			continue
+		var line := t.global_position - global_position
+		line.y = 0
+		if line.dot(-facing()) < 1.15 or line.normalized().dot(-facing()) < 0.55:
+			continue
+		if line.length() < reach:
+			reach = line.length()
+			best = t
+	return best
+
+
+func _start_springboard(button: String) -> void:
+	var out := facing()
+	_dive_from = global_position
+	_spring_rope = ring.ropes.top_point(global_position)
+	_dive_target = spring_target()
+	var clip := "dive_spring_elbow" if button == "punch" else "dive_spring_splash"
+	_dive_to = _spring_rope - out * 2.6
+	_dive_kind = "whiff"
+	if _dive_target:
+		if _dive_target.is_down():
+			_dive_to = _dive_target.body_center()
+			_dive_kind = clip
+		else:
+			_dive_to = _dive_target.global_position
+			_dive_kind = "crossbody"
+			clip = "dive_spring_splash"
+		var aim := _dive_to - _spring_rope
+		aim.y = 0
+		_dive_to -= aim.normalized() * 0.4 * model_scale()
+	var limit := _rope_limit() - 0.12
+	_dive_to.x = clampf(_dive_to.x, -limit, limit)
+	_dive_to.z = clampf(_dive_to.z, -limit, limit)
+	_dive_to.y = Ring.canvas_height() + (0.86 if _dive_kind == "crossbody" else 0.12)
+	_spring_launch = _event(clip, "launch", 0.56)
+	_dive_time = 0.46 + 0.055 * _flat_len(_dive_to - _spring_rope)
+	_face(-out, 0.0, true)
+	state = State.DIVE
+	state_time = 0.0
+	_play(clip, 0.04, true)
+	var id := "dive_spring_crossbody" if _dive_kind == "crossbody" else clip
+	move_performed.emit(self, id if _dive_target else "dive_whiff")
+
+
+func _load_springboard(delta: float) -> void:
+	# Turn on the apron, hop onto the cable and drive it down with both feet.
+	var hop := clampf((state_time - 0.12) / 0.3, 0.0, 1.0)
+	var load := smoothstep(0.42, 0.51, state_time)
+	var depth := 0.18 * load
+	global_position = _dive_from.lerp(_spring_rope, hop) + Vector3.UP * (1.7 * hop * (1.0 - hop) - depth)
+	if hop >= 1.0:
+		ring.ropes.press(_spring_rope, Vector3.DOWN * depth, 0.28)
+		if state_time - delta < 0.42:
+			AudioDirector.play("rope", _spring_rope)
+		_face(_dive_to - _spring_rope, delta * 18.0)
 
 
 func _start_apron_dive(button: String) -> void:
@@ -2029,9 +2099,19 @@ func _start_dive(button: String) -> void:
 	move_performed.emit(self, _dive_kind if _dive_kind.begins_with("dive_") else "dive_" + _dive_kind)
 
 
-func _st_dive(_delta: float) -> void:
-	var s := clampf(state_time / _dive_time, 0.0, 1.0)
-	global_position = _dive_from.lerp(_dive_to, s) + Vector3.UP * 0.8 * 4.0 * s * (1.0 - s)
+func _st_dive(delta: float) -> void:
+	var flight := state_time
+	var start := _dive_from
+	var lift := 0.8
+	if _anim.begins_with("dive_spring_"):
+		flight -= _spring_launch
+		if flight < 0.0:
+			_load_springboard(delta)
+			return
+		start = _spring_rope + Vector3.DOWN * 0.18
+		lift = 1.08
+	var s := clampf(flight / _dive_time, 0.0, 1.0)
+	global_position = start.lerp(_dive_to, s) + Vector3.UP * lift * 4.0 * s * (1.0 - s)
 	if s < 1.0:
 		return
 	var t := _dive_target

@@ -833,3 +833,53 @@ func test_another_landing_breaks_the_table_mid_flight() -> void:
 	assert_false(player.current_animation.contains("_table_"))
 	assert_almost_eq(player.current_animation_position, time, 0.001)
 	assert_true(await _wait_until(func() -> bool: return b.state == S.DOWN, 65))
+
+
+func test_springboards_load_the_top_rope_and_land_inside(p = use_parameters([
+		[Vector3.RIGHT, "punch", "dive_spring_elbow", 0.88],
+		[Vector3.FORWARD, "kick", "dive_spring_splash", 1.12],
+		[Vector3.LEFT, "kick", "crossbody", 1.0],
+		[Vector3.BACK, "punch", "crossbody", 1.0]])) -> void:
+	_set_height(a, p[3])
+	_place(b, Vector3.UP * Ring.canvas_height(), p[0])
+	await _step_onto_apron(p[0])
+	if p[2] != "crossbody":
+		b._go_down(4.0)
+	var hp := b.health
+	ca.hold_move = -p[0]
+	ca.press = p[1]
+	await wait_physics_frames(2)
+	assert_eq(a.state, S.DIVE)
+	assert_eq(a._dive_kind, p[2])
+	assert_true(await _wait_until(func() -> bool: return a.state_time >= 0.52, 40))
+	assert_almost_eq(a.global_position.y, a._spring_rope.y - 0.18, 0.02)
+	assert_true(m.ring.ropes.ropes.any(func(r): return r.level == 2 and r.offset.y < -0.14))
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 60))
+	assert_lt(b.health, hp)
+	assert_true(Ring.is_inside(a.global_position))
+	assert_false(a.outside)
+	assert_eq(a.collision_layer, 2)
+	assert_eq(m.outside_count(), 0)
+
+
+func test_springboard_cannot_retarget_a_dodge_or_hit_the_floor(p = use_parameters([true, false])) -> void:
+	_place(b, Vector3.UP * Ring.canvas_height(), Vector3.LEFT)
+	await _step_onto_apron(Vector3.LEFT)
+	if p:
+		_place(b, Vector3(-5, 0, 0), Vector3.RIGHT)
+		b.outside = true
+	ca.hold_move = Vector3.RIGHT
+	ca.press = "kick"
+	await wait_physics_frames(2)
+	var landing := a._dive_to
+	if p:
+		assert_null(a._dive_target)
+	else:
+		_place(b, Vector3(0, Ring.canvas_height(), 2.0), Vector3.LEFT)
+	var hp := a.health
+	var other := b.health
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 90))
+	assert_eq(a._dive_to, landing)
+	assert_lt(a.health, hp)
+	assert_eq(b.health, other)
+	assert_false(a.outside)

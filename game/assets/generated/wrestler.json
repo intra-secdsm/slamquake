@@ -1125,6 +1125,52 @@
         "yaw": 0.0
       }
     },
+    "dive_spring_elbow": {
+      "events": {
+        "launch": 0.56
+      },
+      "length": 1.45,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0
+        ],
+        "yaw": 180
+      }
+    },
+    "dive_spring_splash": {
+      "events": {
+        "launch": 0.56
+      },
+      "length": 1.45,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0
+        ],
+        "yaw": 180
+      }
+    },
     "down": {
       "events": {},
       "length": 2.0,
