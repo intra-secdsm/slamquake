@@ -156,6 +156,15 @@ func test_loading_title_waits_then_fades_away() -> void:
 	assert_false(is_instance_valid(cover), "then fades out and goes")
 
 
+func test_title_footer_shows_the_build_version() -> void:
+	var version: String = ProjectSettings.get_setting("application/config/version")
+	assert_ne(version, "")
+	var labels: Array = menu._title_screen.find_children("*", "Label", true, false)
+	var footers := labels.filter(func(l: Label) -> bool: return l.text == "build " + version)
+	assert_eq(footers.size(), 1)
+	assert_false(labels.any(func(l: Label) -> bool: return "playtest" in l.text.to_lower()))
+
+
 func test_menu_music_plays_at_the_menu_level() -> void:
 	await wait_seconds(1.0)
 	assert_eq(AudioDirector.music_playing(), "theme_menu")

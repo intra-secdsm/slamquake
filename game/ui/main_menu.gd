@@ -284,7 +284,7 @@ func _build_title() -> Control:
 	tw.tween_property(press, "modulate:a", 0.15, 0.55)
 	tw.tween_property(press, "modulate:a", 1.0, 0.55)
 	var foot := Label.new()
-	foot.text = "playtest build · all wrestlers are fictional"
+	foot.text = "build %s" % ProjectSettings.get_setting("application/config/version")
 	foot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	foot.position = Vector2(-500, -90)
 	foot.size = Vector2(1000, 40)
