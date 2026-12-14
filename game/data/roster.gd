@@ -48,14 +48,14 @@ static func hidden() -> Array[Dictionary]:
 				"moves": {"kick": "big_boot", "running": "clothesline", "tieup_punch": "headbutt",
 					"tieup_punch_dir": "neckbreaker", "tieup_kick": "suplex", "tieup_kick_dir": "piledriver",
 					"back_grapple": "german", "ground_punch": "elbow_drop", "dive_punch": "dive_elbow",
-					"dive_kick": "dive_splash", "taunt": "taunt_roar", "finisher": "wipeout"}},
+					"dive_kick": "dive_splash", "taunt": "taunt_roar", "finisher": "riot_spiral"}},
 			{"id": "mister_midnight", "style": "technician", "name": "Mister Midnight", "look": _midnight(),
 				"theme": "theme_midnight", "color": Color("6a5cff"), "tagline": "THE LAST THING YOU SEE", "pyro": "none",
 				"motif": "midnight", "stats": {"power": 4, "speed": 2, "toughness": 4, "charisma": 2},
 				"moves": {"kick": "superkick", "running": "shoulder_tackle", "tieup_punch": "chop",
 					"tieup_punch_dir": "body_slam", "tieup_kick": "gutwrench", "tieup_kick_dir": "powerslam",
 					"back_grapple": "back_suplex", "ground_punch": "knee_drop", "dive_punch": "dive_headbutt",
-					"dive_kick": "dive_elbow", "taunt": "taunt_think", "finisher": "checkmate"}},
+					"dive_kick": "dive_elbow", "taunt": "taunt_think", "finisher": "last_chime"}},
 		]
 	return _hidden
 

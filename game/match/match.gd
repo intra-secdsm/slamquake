@@ -518,7 +518,7 @@ func _finisher_cinematic(w: Wrestler, id: String) -> void:
 	var mv := Grapples.get_move(id)
 	var impact := float(mv["events"].get("impact", 1.0))
 	hud.banner(w.finisher_name() + "!", impact + 0.6)
-	camera.cinematic([w, w.partner], w.facing(), float(mv["length"]) + 0.3)
+	camera.cinematic([w, w.partner], w.facing(), mv)
 	AudioDirector.play_crowd("crowd_ooh", -6.0)
 	await get_tree().create_timer(maxf(0.0, impact - 0.12), false, true).timeout
 	if not is_inside_tree() or not w.performing(id):

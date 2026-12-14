@@ -213,3 +213,18 @@ func test_every_wrestler_has_a_face_of_their_own() -> void:
 		assert_false(seen.has(face), "%s shares a face with %s" % [e["id"], seen.get(face, "")])
 		assert_true(face.any(func(v: float) -> bool: return v != 0.0), "%s has a face of its own" % e["id"])
 		seen[face] = e["id"]
+
+
+func test_career_unlocks_complete_ten_unique_playable_finishers() -> void:
+	var used := {}
+	for entry in Roster.builtin() + Roster.hidden():
+		var id: String = entry.moves.finisher
+		assert_false(used.has(id), entry.name)
+		used[id] = true
+		assert_eq(Movesets.resolve(entry.moves).finisher, id)
+		var move := Grapples.get_move(id)
+		assert_true(move.finisher)
+		assert_eq(move.anim_a, id + "_a")
+		assert_eq(move.anim_d, id + "_d")
+		assert_between(float(move.events.impact), float(move.reversal), float(move.length))
+	assert_eq(used.size(), 10)

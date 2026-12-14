@@ -133,6 +133,9 @@ appears there, mash any button to fill the bar before the third slap.
 momentum meter under your health bar (you also gain a little from taking punishment). A full meter
 banks a **SPECIAL** for 20 seconds: you glow gold and hit a little harder. Press taunt in a tie-up, or
 next to a dazed opponent, to hit your finisher. Kicking out right after a finisher is much harder.
+Each finisher has its own impact sound and camera movement. [Watch Riot Spiral and Last Chime](docs/img/finishers.webm),
+performed by Roxy Ravage and Mister Midnight. Both moves are available in Create-a-Wrestler.
+
 **Reversals:** tap block just before a strike lands to parry it and leave the striker open; tap block
 just as a tie-up move (or finisher, or Irish whip) starts on you to reverse it into a hip toss (or a
 reversed whip). Mashing block never works: a press right after another one doesn't count.
@@ -164,6 +167,8 @@ same 12-point budget for everyone); the CPU fights each one in character.
 | Kai Breakwater — "Hang Ten. Hit Hard." | showman | Wipeout (spear) | surf rock |
 | Overclock — "The Cybernetic Superstar" | powerhouse | System Crash (spinebuster) | industrial techno |
 | Nova Reyes — "Brighter Than a Thousand Suns" | high-flyer | Supernova (fireman's-carry driver) | eurodance |
+| Roxy Ravage (career unlock) | brawler | Riot Spiral (spinning lariat) | heavy metal |
+| Mister Midnight (career unlock) | technician | Last Chime (delayed vertical suplex) | organ and chimes |
 
 **Create-a-Wrestler** (main menu): start fresh or copy a roster wrestler, then edit the profile
 (name, nickname, colour, entrance theme, pyro, titantron), body (type, height, build, muscle, gut,

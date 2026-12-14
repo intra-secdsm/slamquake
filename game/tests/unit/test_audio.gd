@@ -157,3 +157,12 @@ func test_heavy_hit_dips_the_bed_then_restores_it_without_touching_the_slider() 
 	assert_almost_eq(AudioDirector._cheer.volume_db, level, 0.1)
 	assert_eq(AudioServer.get_bus_volume_db(index), before)
 	AudioDirector.crowd_ambience(false)
+
+
+func test_finisher_cues_are_unique_and_available() -> void:
+	var cues := {}
+	for id in Movesets.slot("finisher").options:
+		var cue: String = Grapples.ALL[id].sfx
+		assert_true(AudioDirector.has_sfx(cue), id)
+		assert_false(cues.has(cue), id)
+		cues[cue] = true

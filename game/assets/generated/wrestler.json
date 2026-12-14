@@ -2399,6 +2399,52 @@
         "yaw": 0.0
       }
     },
+    "last_chime_a": {
+      "events": {
+        "impact": 1.76
+      },
+      "length": 2.32,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "last_chime_d": {
+      "events": {
+        "impact": 1.76
+      },
+      "length": 2.32,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.29,
+          0.0,
+          -2.07
+        ],
+        "yaw": 180
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.8
+        ],
+        "yaw": 180
+      }
+    },
     "leg_drop_a": {
       "events": {
         "impact": 0.5
@@ -2778,6 +2824,52 @@
           0.0
         ],
         "yaw": 0.0
+      }
+    },
+    "riot_spiral_a": {
+      "events": {
+        "impact": 0.8
+      },
+      "length": 1.69,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.62
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "riot_spiral_d": {
+      "events": {
+        "impact": 0.8
+      },
+      "length": 1.69,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          1.75
+        ],
+        "yaw": 180
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.8
+        ],
+        "yaw": 180
       }
     },
     "rope_rebound": {

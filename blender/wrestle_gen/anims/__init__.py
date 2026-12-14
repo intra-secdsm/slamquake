@@ -1,12 +1,12 @@
 """Animation library. Each module exposes ALL: list[Anim]."""
-from . import (basic, environment, fin_checkmate, fin_quetzal_rana, fin_supernova, fin_system_crash, fin_wipeout,
+from . import (basic, environment, fin_checkmate, fin_quetzal_rana, fin_supernova, fin_unlocks, fin_system_crash, fin_wipeout,
                finishers, footwork, grapples, ground_air, power_moves, reactions, referee, strike_moves, strikes, suplexes, tag,
                taunts, tieup_strikes, victory)
 
 MODULES = [basic, strikes, reactions, grapples, environment, finishers, tag, referee,
            # M8 movesets and finishers
            strike_moves, tieup_strikes, suplexes, power_moves, ground_air, taunts,
-           fin_quetzal_rana, fin_checkmate, fin_wipeout, fin_system_crash, fin_supernova, footwork, victory]
+           fin_quetzal_rana, fin_checkmate, fin_wipeout, fin_system_crash, fin_supernova, fin_unlocks, footwork, victory]
 
 
 def all_anims():

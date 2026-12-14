@@ -2,7 +2,7 @@ class_name BroadcastCamera
 extends Camera3D
 ## Hard-cam style camera: looks across the ring from the +Z side, keeps every
 ## tracked wrestler framed, eases smoothly, and can shake on big impacts. For
-## finishers it cuts to a low, slowly orbiting close-up of the pair.
+## finishers it cuts to a move-specific shot of the pair.
 
 const LIVE_FOV := 42.0
 const RING_PITCH := 0.36
@@ -16,6 +16,25 @@ var _pitch := RING_PITCH
 var _fill := SpotLight3D.new()
 var _shake := 0.0
 var _rng := RandomNumberGenerator.new()
+
+# Side angle, elevation (degrees) and distance at the setup, windup and
+# contact. The middle key is a fraction of the move's own impact time.
+const SHOTS := {
+	"thunder_bomb": [0.68, Vector3(-20, 14, 3.9), Vector3(-5, -4, 4.2), Vector3(14, 18, 3.2)],
+	"volt_shock": [0.48, Vector3(29, 21, 3.7), Vector3(22, 14, 3.4), Vector3(4, 6, 2.9)],
+	"iron_drop": [0.75, Vector3(32, 9, 3.9), Vector3(17, -8, 4.1), Vector3(10, 7, 3.3)],
+	"quetzal_rana": [0.53, Vector3(-24, 7, 3.5), Vector3(0, 22, 4.4), Vector3(25, 37, 3.8)],
+	"checkmate": [0.6, Vector3(24, 28, 3.5), Vector3(8, 16, 3.7), Vector3(-8, 8, 4.1)],
+	"wipeout": [0.64, Vector3(-34, 10, 4.3), Vector3(-21, 5, 4.0), Vector3(6, 4, 3.1)],
+	"system_crash": [0.52, Vector3(33, 12, 3.7), Vector3(0, 27, 4.2), Vector3(-34, 36, 3.4)],
+	"supernova": [0.72, Vector3(-38, 15, 4.2), Vector3(-12, 6, 3.8), Vector3(8, 30, 3.2)],
+	"riot_spiral": [0.56, Vector3(-36, 23, 3.8), Vector3(-15, 16, 3.6), Vector3(24, 8, 3.1)],
+	"last_chime": [0.68, Vector3(22, 8, 3.7), Vector3(5, -5, 4.6), Vector3(-6, 31, 4.2)],
+}
+var _shot: Array
+var _impact := 0.0
+var _elapsed := 0.0
+var _centre := Vector3.ZERO
 var _cine: Array = []
 var _cine_left := 0.0
 var _cine_angle := 0.0
@@ -37,16 +56,20 @@ func _ready() -> void:
 	_snap()
 
 
-## Close-up on `subjects` for `seconds`, viewed side-on to `facing` (from the hard-cam side).
-func cinematic(subjects: Array, facing: Vector3, seconds: float) -> void:
+## Close-up on `subjects` viewed side-on to `facing` (from the hard-cam side).
+func cinematic(subjects: Array, facing: Vector3, move: Dictionary) -> void:
 	_cine = subjects.filter(func(n: Variant) -> bool: return n is Node3D)
 	if _cine.is_empty():
 		return
 	var side := facing.cross(Vector3.UP)
 	if side.z < 0.0:
 		side = -side
-	_cine_angle = atan2(side.x, side.z) + 0.35
-	_cine_left = seconds
+	_cine_angle = atan2(side.x, side.z)
+	_shot = SHOTS[move.id]
+	_impact = move.events.impact
+	_elapsed = 0.0
+	_centre = _cine[0].global_position + Vector3.UP
+	_cine_left = float(move.length) + 0.3
 	_cine_blend = 0.0
 
 
@@ -112,11 +135,11 @@ func _process(delta: float) -> void:
 	if _cine_left > 0.0:
 		_cine_left -= delta
 		_cine_blend = minf(1.0, _cine_blend + delta * 6.0)
-		_cine_angle += delta * 0.35
+		_elapsed += delta
 	else:
 		_cine_blend = maxf(0.0, _cine_blend - delta * 2.5)
 	if _cine_blend > 0.0:
-		_apply_cinematic()
+		_apply_cinematic(delta)
 	if Settings.reduce_shake:
 		_shake = 0.0
 	if _shake > 0.0:
@@ -203,30 +226,52 @@ func _update(t: float) -> void:
 	fov = LIVE_FOV
 
 
-func _apply_cinematic() -> void:
-	var c := Vector3.ZERO
-	var n := 0
+func _apply_cinematic(delta: float) -> void:
+	# Paired root motion lives on the skeleton until release. Follow both
+	# silhouettes, including the boots of an inverted opponent.
+	var points := PackedVector3Array()
 	for s in _cine:
-		if is_instance_valid(s):
-			c += (s as Node3D).global_position
-			n += 1
-	if n == 0:
-		_cine_left = 0.0
+		if not is_instance_valid(s):
+			continue
+		if s is Wrestler:
+			var sk: Skeleton3D = s.model.skeleton
+			for bone in ["hips", "head", "foot.L", "foot.R", "hand.L", "hand.R"]:
+				points.append(sk.to_global(PairPose._point(sk, bone)))
+		else:
+			points.append(s.global_position)
+	if points.is_empty():
+		end_cinematic()
 		return
-	c = c / n + Vector3.UP * 1.35
-	var dir := Vector3(sin(_cine_angle), 0.0, cos(_cine_angle))
-	var dist := 3.8
-	# stay inside the ropes when the action is in the ring, so they don't block the shot
-	var lim := float(Ring.spec()["post_half"]) - 0.3
-	if absf(c.x) < lim and absf(c.z) < lim:
-		for axis: int in [0, 2]:
-			if absf(dir[axis]) > 0.001:
-				dist = minf(dist, (signf(dir[axis]) * lim - c[axis]) / dir[axis])
-	dist = maxf(dist, 1.6)
-	var close := c + dir * dist + Vector3.UP * (-0.3 + (3.8 - dist) * 0.25)
-	var k := _cine_blend * _cine_blend * (3.0 - 2.0 * _cine_blend)
-	var from := global_transform
-	var to := Transform3D.IDENTITY.looking_at(c - close, Vector3.UP)
-	to.origin = close
-	global_transform = from.interpolate_with(to, k)
-	fov = lerpf(42.0, 50.0 + (3.8 - dist) * 9.0, k)
+	var box := AABB(points[0], Vector3.ZERO)
+	for point in points:
+		box = box.expand(point)
+	_centre = _centre.lerp(box.get_center(), 1.0 - exp(-delta * 13.0))
+	var t := _elapsed / _impact
+	var key: float = _shot[0]
+	var setup: Vector3 = _shot[1]
+	var windup: Vector3 = _shot[2]
+	var pose := setup.lerp(windup, smoothstep(0.0, key, t)) if t < key else \
+			windup.lerp(_shot[3], smoothstep(key, 1.0, t))
+	var yaw := _cine_angle + deg_to_rad(pose.x)
+	var dir := Vector3(sin(yaw), 0, cos(yaw))
+	var pitch := deg_to_rad(pose.y)
+	# Rise above the ropes when there isn't room for the dolly inside.
+	var lim := float(Ring.spec()["post_half"]) - 0.25
+	var room := pose.z
+	for axis: int in [0, 2]:
+		if absf(dir[axis]) > 0.001:
+			room = minf(room, (signf(dir[axis]) * lim - _centre[axis]) / dir[axis])
+	var edge := 1.0 - smoothstep(1.65, 3.1, room)
+	pitch = lerpf(pitch, 0.82, edge)
+	var back := dir * cos(pitch) + Vector3.UP * sin(pitch)
+	var to := Transform3D.IDENTITY.looking_at(-back, Vector3.UP)
+	var dist := pose.z
+	var aspect := get_viewport().get_visible_rect().size.aspect()
+	for point in points:
+		var rel := (point - _centre) * to.basis
+		var extent := maxf(absf(rel.y), absf(rel.x) / aspect)
+		dist = maxf(dist, rel.z + (extent + 0.29) / tan(deg_to_rad(23.0)))
+	to.origin = _centre + back * dist
+	var k := smoothstep(0.0, 1.0, _cine_blend)
+	global_transform = global_transform.interpolate_with(to, k)
+	fov = lerpf(LIVE_FOV, 52.0, k)

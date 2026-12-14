@@ -197,3 +197,31 @@ func test_a_reversed_finisher_gets_no_finisher_treatment() -> void:
 	assert_eq(m.replay.frames_since("finisher"), -1, "a countered move cannot win the replay")
 	assert_eq(slowest, 1.0, "no slow motion")
 	assert_lt(hottest, 0.8, "no finisher crowd pop")
+
+
+func test_each_finisher_frames_both_wrestlers_through_impact() -> void:
+	var camera := BroadcastCamera.new()
+	add_child_autofree(camera)
+	camera.targets = [a, b]
+	camera.set_process(false)
+	var shots := []
+	for id in Movesets.slot("finisher").options:
+		var move := Grapples.get_move(id)
+		assert_false(shots.has(BroadcastCamera.SHOTS[id]), id)
+		shots.append(BroadcastCamera.SHOTS[id])
+		a._start_paired(id, b)
+		camera.cinematic([a, b], a.facing(), move)
+		var previous := 0.0
+		for fraction in [0.5, 0.75, 1.0]:
+			var time: float = float(move.events.impact) * fraction
+			for w in [a, b]:
+				w.model.anim_player.seek(time, true)
+			camera._process(time - previous)
+			previous = time
+			for w in [a, b]:
+				var sk: Skeleton3D = w.model.skeleton
+				for bone in ["head", "hips", "foot.L", "foot.R"]:
+					var point := sk.to_global(PairPose._point(sk, bone))
+					assert_true(camera.is_position_in_frustum(point), "%s %s at %.2f" % [id, bone, time])
+		camera.end_cinematic()
+		assert_false(camera.in_cinematic())
