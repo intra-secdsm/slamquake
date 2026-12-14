@@ -6,6 +6,7 @@ extends Node
 const MENU := "res://ui/main_menu.tscn"
 
 var _cover: LoadingCover
+var _requested := false
 
 
 func _ready() -> void:
@@ -16,6 +17,7 @@ func _ready() -> void:
 	add_child(_cover)
 	AudioDirector.play_music("theme_menu", 0.0, true, AudioDirector.MENU_DB)
 	ResourceLoader.load_threaded_request(MENU)
+	_requested = true
 
 
 func _process(_delta: float) -> void:
@@ -23,6 +25,7 @@ func _process(_delta: float) -> void:
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
 	set_process(false)
+	_requested = false
 	# the cover outlives this scene: it stays over the menu while that builds
 	_cover.reparent(get_tree().root)
 	_cover.start()
@@ -30,3 +33,11 @@ func _process(_delta: float) -> void:
 		get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(MENU))
 	else:
 		get_tree().change_scene_to_file(MENU)
+
+
+## Torn down before the handoff (quitting on the loading screen, or a test): wait for
+## and collect the request, so the loader's token is released and not left at exit.
+func _exit_tree() -> void:
+	if _requested:
+		_requested = false
+		ResourceLoader.load_threaded_get(MENU)

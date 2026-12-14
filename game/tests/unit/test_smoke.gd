@@ -13,6 +13,19 @@ func test_main_scene_loads() -> void:
 	assert_gt(main.get_child_count(), 0, "main scene builds its content in _ready")
 
 
+## Godot 4.7 leaks a RefCounted load token at exit when a script compiled on a loader
+## thread preloads something not yet cached, or when a threaded request is never
+## collected. Both happen on the way to the main menu if boot code regresses.
+func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters(["menu", "boot"])) -> void:
+	var out := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"-s", "res://tests/exit_probe.gd", "--", how], out, true)
+	var log := "\n".join(out)
+	assert_eq(code, 0, log)
+	assert_false(log.contains("exit_probe:"), log)
+	assert_false(log.contains("leaked at exit"), log)
+
+
 func test_gamepad_can_drive_menus() -> void:
 	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
 		var ok := false
