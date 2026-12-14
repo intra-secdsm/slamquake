@@ -126,7 +126,8 @@ func _ready() -> void:
 			b.rotation.y = -PI / 2
 			b.health = 1.0
 			b.infinite_health = false
-			a.gain_momentum(Wrestler.MOMENTUM_MAX)
+			# Charisma scales positive gains. Fill even the lowest stat for the staged shot.
+			a.gain_momentum(Wrestler.MOMENTUM_MAX * 2.0)
 			await get_tree().physics_frame
 			ca.press = "grapple"
 			await get_tree().create_timer(0.3).timeout
@@ -139,7 +140,8 @@ func _ready() -> void:
 			a.rotation.y = PI / 2
 			b.rotation.y = -PI / 2
 			a.finisher = DevTools.get_arg("move", "thunder_bomb")
-			a.gain_momentum(Wrestler.MOMENTUM_MAX)
+			# Charisma scales positive gains. Fill even the lowest stat for the staged shot.
+			a.gain_momentum(Wrestler.MOMENTUM_MAX * 2.0)
 			await get_tree().physics_frame
 			ca.press = "grapple"
 			await get_tree().create_timer(0.3).timeout
