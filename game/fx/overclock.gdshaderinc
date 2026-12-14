@@ -155,7 +155,7 @@ void optic_paint(vec2 q, float px, inout vec3 col, out float plate, out vec3 glo
 	glow += paint_color2 * stroke(slash, 0.001, px);
 }
 
-// Resolve gear in rest space before the title belt, mask and aura are composited.
+// Resolve gear in rest space before the mask and aura are composited.
 float apply_circuit(vec3 p, float px, float arm, float lower, float shirt_m, float boot_m,
 		float knee_m, inout vec3 col, out float foil, out vec3 diodes) {
 	float ax = abs(p.x);

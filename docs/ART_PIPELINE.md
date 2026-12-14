@@ -9,6 +9,7 @@ tools/build_assets.sh wrestler --quick  # coarse mesh for fast iteration (~25 s)
 tools/build_assets.sh crest           # Quetzal Neón’s mask crest, independent of the rig
 tools/build_assets.sh overclock       # Overclock’s hair and optic
 tools/build_assets.sh headliners      # roster hairstyles, headguard, crown and visor
+tools/build_assets.sh belts           # World and tag championship belts
 tools/build_assets.sh arena           # seating, stage, titantron, ramp, truss (crowd is instanced in Godot)
 blender -b --factory-startup -P blender/preview.py -- /tmp/clay front face hand   # clay renders of the body
 blender -b --factory-startup -P blender/preview.py -- /tmp/clay face --region=head --h=0.0015 fem=1
@@ -50,13 +51,14 @@ count and impacts. **Music** controls the entrances and victory cues.
 
 | File | What it does |
 |---|---|
-| `blender/build.py` | Entry point; targets `wrestler`, `crest`, `overclock`, `headliners`, `ring`, `props`, `arena` |
+| `blender/build.py` | Entry point; targets `wrestler`, `crest`, `overclock`, `headliners`, `belts`, `ring`, `props`, `arena` |
 | `blender/preview.py` | Clay renders of the body (Cycles, no display needed) for judging its shape |
 | `wrestle_gen/rig.py` | The shared 26-bone humanoid rig (A-pose, metres, feet at z=0) |
 | `wrestle_gen/sdf.py` | numpy signed-distance primitives, smooth blends, sparse surface-nets meshing |
 | `wrestle_gen/body.py` | Body, hair styles and eyes; skin weights; blend shapes; shader data |
 | `wrestle_gen/quetzal.py` | Quetzal Neón’s feather crest, beak and jewels |
 | `wrestle_gen/overclock.py` | Overclock’s swept hair and eyepiece |
+| `wrestle_gen/belts.py` | Leather straps, plate relief, inscriptions, stones and fastenings |
 | `wrestle_gen/headliners.py` | Hair, ear studs, headband, visor, headguard and crescent crown |
 | `wrestle_gen/poses.py` | Readable pose authoring and baking poses into Blender actions |
 | `wrestle_gen/anims/*.py` | The animation library (each module exports `ALL`) |
@@ -117,6 +119,23 @@ To compare the second group, including locked looks, run
 
 For the first group, run
 `tools/screenshot.sh res://dev/look_lineup.tscn /tmp/trio.png 20 --looks='thunder_mack|zip_volta|nova_reyes' --ring=0`.
+
+### Championship belts
+
+[World title](img/belt-world.png) · [Tag title](img/belt-tag.png) · [Side plates](img/belt-side.png) · [Fastening](img/belt-back.png)
+
+[Champion entrance](img/belt-entrance.png) · [Title defence](img/belt-victory.png)
+
+Build each belt as a flat pattern in millimetres. `Belt.point` wraps it around the waist
+ellipse. Keep the seam at the back under the fastening. Each title exports as one surface.
+Red and green store strap coordinates. Blue selects the finish in `game/fx/title_belt.gdshader`.
+Keep the finish values in sync with `belts.py`.
+
+`WrestlerModel.set_belt` creates the spine attachment on first use. Both titles share one
+material per wrestler. The shader adjusts the fit for mass, gut and body type. Height comes
+from the rig. Check the fit with `look_lineup.tscn` using `--cam=torso --belt=1` for the
+World belt or `--belt=2` for tag. Use `--turn=55` to check the hip plates and
+`--turn=180` for the fastening.
 
 ### Shared body
 

@@ -201,7 +201,9 @@ as a match heats up, [leans in at two and leaps up at a late kick-out](docs/img/
 reprise of their own theme (a fanfare on title nights). After a pinfall, the [instant replay](docs/img/replays.webm)
 slows down at the winning team's finisher or the referee's third slap. Press **Enter** or **A** to skip.
 Then the camera frames the winner at centre ring for a [signature victory pose](docs/img/closing-shot.webm).
-On title nights the belts and confetti arrive with the fanfare.
+On title nights the belts and confetti arrive with the fanfare. The [gold World title](docs/img/belt-world.png)
+features a star over an enamel globe. The [silver tag titles](docs/img/belt-tag.png) carry twin stars.
+Both have engraved metal plates and stitched leather straps.
 
 **Options** (main menu): music, sound effects and crowd volume, fullscreen, graphics (High, or Low for slower PCs), the CRT filter, entrances, replays and ragdoll falls,
 saved to `user://settings.cfg`. `user://` is `~/.local/share/slamquake/` on Linux and `%APPDATA%\slamquake\` on Windows.

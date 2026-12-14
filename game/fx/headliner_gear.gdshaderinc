@@ -204,7 +204,7 @@ float ring_wraps(vec3 p, float px, inout vec3 base, out float foil) {
 }
 
 // Work with the existing garment masks so bare feet, singlets and tops
-// still follow the editor's switches. The title belt is composited last.
+// still follow the editor's switches.
 float apply_headliner_gear(vec3 p, float px, float arm, float lower, float shirt_m,
 		float upper_m, float singlet_m, float tank_d, float top_m, float boot_m,
 		float knee_m, inout vec3 col, out float foil) {

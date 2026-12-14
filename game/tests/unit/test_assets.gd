@@ -326,3 +326,44 @@ func test_each_roster_motion_has_a_dedicated_victory_pose() -> void:
 			assert_true(model.has_animation(victory), victory)
 			count += 1
 	assert_eq(count, 10)
+
+
+func test_title_meshes_share_one_spine_mount_and_follow_the_look() -> void:
+	assert_null(model._belt_mount)
+	model.set_belt(1)
+	var mount := model._belt_mount
+	assert_eq(mount.bone_name, "spine")
+	assert_same(mount.get_parent(), model.skeleton)
+	assert_true(model._world_title.visible)
+	assert_false(model._tag_title.visible)
+	assert_ne(model._world_title.mesh, model._tag_title.mesh)
+	for title in [model._world_title, model._tag_title]:
+		assert_eq(title.mesh.get_surface_count(), 1)
+		var bounds: AABB = title.mesh.get_aabb()
+		assert_gt(bounds.size.z, 0.25, "strap wraps from centre plate to back")
+		assert_gt(bounds.size.y, 0.17, "full height centre plate")
+	model.set_belt(2)
+	assert_same(model._belt_mount, mount)
+	assert_false(model._world_title.visible)
+	assert_true(model._tag_title.visible)
+	var fit := model._tag_title.material_override as ShaderMaterial
+	assert_true(fit.get_shader_parameter("tag"))
+	var look := WrestlerLook.new()
+	look.mass = -0.5
+	look.gut = 0.25
+	look.feminine = 1.0
+	model.look = look
+	assert_eq(fit.get_shader_parameter("build"), Vector3(-0.5, 0.25, 1.0))
+	model.set_belt(0)
+	assert_false(model._world_title.visible)
+	assert_false(model._tag_title.visible)
+
+
+func test_title_finishes_are_independent_between_champions() -> void:
+	var partner := WrestlerModel.new()
+	partner.set_belt(2)
+	add_child_autofree(partner)
+	model.set_belt(1)
+	assert_true(partner._tag_title.visible)
+	assert_ne(partner._tag_title.material_override, model._world_title.material_override)
+	assert_false(model._world_title.material_override.get_shader_parameter("tag"))
