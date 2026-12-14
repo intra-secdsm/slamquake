@@ -296,7 +296,41 @@ def nearfall():
     return out
 
 
+# Thunder Bomb keeps the long sub-bass boom. Other finishers layer a canvas
+# transient with a short motif, timed from the authored contact frame.
+def finish(seed, pitch, *layers):
+    out = [0.0] * int(1.35 * RATE)
+    mix_at(out, normalize(contact(seed, pitch, .096, .96, .72, canvas=1.3)), 0, 1)
+    mix_at(out, normalize(thump(pitch * 1.6, pitch * .56, .7, 630, .42, seed + 1)), .008, .8)
+    for delay, gain, sound in layers:
+        mix_at(out, normalize(sound), delay, gain)
+    return fade_tail(out, .11)
+
+
+def ring_out(freq, decay, ratios):
+    """Resonant chord or metallic overtone series."""
+    return [sum(math.sin(math.tau * freq * ratio * i / RATE) / (j + 1)
+                for j, ratio in enumerate(ratios)) * env(i / RATE, .002, decay)
+            for i in range(int(RATE * min(1.35, decay * 6)))]
+
+
+FINISHERS = {
+    "volt_shock": lambda: finish(101, 104, (0, .61, zap(.21, 102)), (.39, .72, boom(.65, 103))),
+    "iron_drop": lambda: finish(104, 51, (.012, .54, clang(.54, 105)), (.04, .62, ring_out(87, .24, [1, 2.71, 5.2]))),
+    "quetzal_rana": lambda: finish(106, 88, (0, .62, whoosh(.32, 107)), (.06, .53, rope(.42, 108))),
+    "checkmate": lambda: finish(109, 72, (0, .83, parry(.13, 110)), (.094, .71, thump(265, 116, .24, 3200, .78, 111))),
+    "wipeout": lambda: finish(112, 61, (0, .81, crash(.78, 113)), (.02, .54, whoosh(.89, 114))),
+    "system_crash": lambda: finish(115, 57, *[(i * .075, .7 - .1 * i, ring_out(220 / (1 + i), .04, [1, 2, 4]))
+                                             for i in range(4)]),
+    "supernova": lambda: finish(116, 66, (0, .72, boom(.86, 117)), (.02, .48, ring_out(523, .21, [1, 1.5, 2, 3]))),
+    "riot_spiral": lambda: finish(118, 84, (0, .74, clang(.32, 119)), (.015, .63, ring_out(73.42, .16, [1, 1.5, 2])),
+                                  (.32, .86, contact(120, 59, .09, .52, .78, canvas=1.2))),
+    "last_chime": lambda: finish(121, 54, (.015, .84, ring_out(174.61, .36, [1, 2.01, 2.77, 4.13, 5.43]))),
+}
+
+
 SOUNDS = {
+    **FINISHERS,
     "jab": lambda: contact(21, 137, .031, .86, .34),
     "cross": lambda: contact(22, 91, .058, 1.08, .64),
     "big_boot": lambda: contact(23, 77, .076, .62, 1.08),

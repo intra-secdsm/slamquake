@@ -252,6 +252,13 @@
     "notes": "procedurally synthesized placeholder"
   },
   {
+    "file": "sfx/checkmate.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
     "file": "sfx/chop.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
@@ -364,6 +371,13 @@
     "notes": "procedurally synthesized placeholder"
   },
   {
+    "file": "sfx/iron_drop.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
     "file": "sfx/jab.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
@@ -376,6 +390,13 @@
     "author": "generated (this project)",
     "license": "CC0-1.0",
     "notes": "procedurally synthesized impact"
+  },
+  {
+    "file": "sfx/last_chime.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
   },
   {
     "file": "sfx/mat_slap.wav",
@@ -393,6 +414,20 @@
   },
   {
     "file": "sfx/pyro.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
+    "file": "sfx/quetzal_rana.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
+    "file": "sfx/riot_spiral.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
     "license": "CC0-1.0",
@@ -434,11 +469,25 @@
     "notes": "procedurally synthesized impact"
   },
   {
+    "file": "sfx/supernova.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
     "file": "sfx/suplex.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
     "license": "CC0-1.0",
     "notes": "procedurally synthesized impact"
+  },
+  {
+    "file": "sfx/system_crash.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
   },
   {
     "file": "sfx/table_crash.wav",
@@ -455,10 +504,24 @@
     "notes": "procedurally synthesized impact"
   },
   {
+    "file": "sfx/volt_shock.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
     "file": "sfx/whoosh.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
     "license": "CC0-1.0",
     "notes": "procedurally synthesized placeholder"
+  },
+  {
+    "file": "sfx/wipeout.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
   }
 ]
