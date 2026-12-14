@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.06.2 (2026-12-14)
+
+Wrestlers that blink, wince, shout and tire as a match goes on, new finishers for Roxy Ravage and
+Mister Midnight, and a sound and camera move of its own for every finisher. Controls are unchanged,
+and 1.06.1 career, Create-a-Wrestler and settings files carry over as they are.
+
+### Faces and fatigue
+- **Wrestlers blink, wince when they're hit and shout** on strikes, dives, taunts and in the
+  victory pose. Beards and moustaches move with the jaw.
+- **Fatigue shows.** Breathing gets faster and deeper as a wrestler wears down, eyelids grow heavy,
+  and an exhausted wrestler sways and staggers on the spot. Sweat builds up over the match.
+- The closing shot keeps each winner's sweat and fatigue from the match.
+
+### Hair and loose gear
+- **Long hair, mullets and ponytails swing and settle** as wrestlers move and turn their heads,
+  along with Quetzal Neón's crest, Overclock's hair and headband tails.
+- Instant replays show the same expressions, breathing and hair movement as the live match.
+
+### Finishers
+- **Roxy Ravage has a new finisher, Riot Spiral,** a spinning lariat, in place of Wipeout.
+- **Mister Midnight has a new finisher, Last Chime,** a delayed vertical suplex held with a one-arm
+  salute, in place of Checkmate.
+- Both fit wrestlers of every height and can be picked in Create-a-Wrestler. Created wrestlers keep
+  the finisher they already have.
+- **Every finisher has its own impact sound and live camera move,** timed to the moment of contact.
+  The Thunder Bomb keeps its bass boom.
+
+### For developers
+- `tools/synth_sfx.py` generates the nine new finisher sounds.
+- 8 new tests cover the changes above.
+
 ## 1.06.1 (2026-12-14)
 
 Sculpted championship belts, and the title screen now shows the version. Controls are unchanged,
