@@ -860,6 +860,11 @@ func test_springboards_load_the_top_rope_and_land_inside(p = use_parameters([
 	assert_false(a.outside)
 	assert_eq(a.collision_layer, 2)
 	assert_eq(m.outside_count(), 0)
+	if p[2] == "crossbody":
+		assert_true(a._awaiting_mat)
+		assert_false(m.ring.is_physics_processing(), "the airborne collision leaves the mat still")
+		assert_true(await _wait_until(func() -> bool: return not a._awaiting_mat, 40))
+		assert_true(m.ring.is_physics_processing())
 
 
 func test_springboard_cannot_retarget_a_dodge_or_hit_the_floor(p = use_parameters([true, false])) -> void:

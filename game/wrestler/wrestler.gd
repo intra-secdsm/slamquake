@@ -178,6 +178,7 @@ var _dive_to := Vector3.ZERO
 var _dive_time := 0.6
 var _dive_kind := ""
 var _dive_target: Wrestler
+var _awaiting_mat := false
 
 
 func _ready() -> void:
@@ -2132,13 +2133,20 @@ func _st_dive(delta: float) -> void:
 	var contact := Vector3(position.x, 0.0 if outside else Ring.canvas_height(), position.z)
 	if outside:
 		landed_outside.emit(self, contact)
-	landed_on_canvas.emit(self, contact, 1.25, false)
+	# A crossbody connects in mid-air. Wait for the diver to touch down
+	# before shaking the mat, even if the defender dodged.
+	_awaiting_mat = not outside and _dive_kind == "crossbody"
+	if not _awaiting_mat:
+		landed_on_canvas.emit(self, contact, 1.25, false)
 	_set_solid(true)
 	_enter(State.DIVE_LAND, 0.05)
 
 
 func _st_dive_land(_delta: float) -> void:
 	_hold_still()
+	if _awaiting_mat and global_position.y <= Ring.canvas_height() + 0.08:
+		_awaiting_mat = false
+		landed_on_canvas.emit(self, Vector3(global_position.x, Ring.canvas_height(), global_position.z), 1.25, false)
 	if state_time >= _anim_length("dive_land"):
 		_go_down()
 		_down_left = 0.7
