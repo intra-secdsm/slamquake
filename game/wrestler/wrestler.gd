@@ -285,11 +285,14 @@ func _shares_region(t: Wrestler) -> bool:
 	return t.outside == outside and absf(t.global_position.y - global_position.y) < GROUND_REACH_Y
 
 
+## The opponent that moves and the CPU go for. An illegal partner the referee is sending back
+## is left alone: their controls are locked, so they couldn't fight back, and being grabbed
+## over and over kept them from ever reaching the apron. A wide strike can still catch them.
 func nearest_opponent() -> Wrestler:
 	var best: Wrestler = null
 	var best_d := INF
 	for o in opponents:
-		if o.on_apron():
+		if o.on_apron() or o.forced_return:
 			continue
 		var d := global_position.distance_squared_to(o.global_position)
 		if d < best_d:
