@@ -34,6 +34,7 @@ var _was_rebound := {}
 var _over := false
 var _over_time := 0.0
 var _last_move := ""
+var _dives := {}          # "corner" / "spring" / "apron" -> [hits, misses]
 var _record := {}         # roster id -> [wins, losses, draws]
 var _dealt := {}          # --balance: roster id -> {move id: damage dealt with it}
 
@@ -96,6 +97,12 @@ func _new_match() -> void:
 			_last_move = id)
 		w.reversed.connect(func(_b: Wrestler, _v: Wrestler, kind: String) -> void:
 			_stats["parries" if kind == "parry" else "reversals"] += 1)
+		w.struck.connect(func(a: Wrestler, _v: Wrestler, _m: Dictionary, _blocked: bool) -> void:
+			if a and a.state == S.DIVE:
+				_count_dive(a, 0))
+		w.damaged.connect(func(v: Wrestler, by: Wrestler, move_id: String, _lost: float) -> void:
+			if by == null and move_id.begins_with("missed_") and v.state == S.DIVE:
+				_count_dive(v, 1))
 		w.special_ready.connect(func(_w: Wrestler) -> void: _stats["specials"] += 1)
 		w.tagged.connect(func(_o: Wrestler, _i: Wrestler, _h: bool) -> void: _stats["tags"] += 1)
 		w.pin_saved.connect(func(_b: Wrestler, _p: Wrestler) -> void: _stats["saves"] += 1)
@@ -128,6 +135,17 @@ func _track_damage() -> void:
 				return
 			var d: Dictionary = _dealt.get_or_add(_roster_id(by), {})
 			d[move_id] = d.get(move_id, 0.0) + lost)
+
+
+## Tally a dive by where it started: the top rope in a corner, a springboard, or off the apron.
+func _count_dive(w: Wrestler, missed: int) -> void:
+	var from := "corner"
+	if String(w._anim).begins_with("dive_spring_"):
+		from = "spring " + w._dive_kind.trim_prefix("dive_spring_")
+	elif String(w._anim).begins_with("dive_apron_"):
+		from = "apron"
+	var tally: Array = _dives.get_or_add(from, [0, 0])
+	tally[missed] += 1
 
 
 func _roster_id(w: Wrestler) -> String:
@@ -191,6 +209,8 @@ func _finish() -> void:
 		avg += d / maxf(1, _durations.size())
 	print("SOAK %.0fs: %s avg match %.0fs" % [_elapsed, _stats, avg])
 	print("MOVES ", _moves)
+	for from: String in _dives:
+		print("DIVES %-16s %d hit, %d missed" % [from, _dives[from][0], _dives[from][1]])
 	var ids := _record.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool: return _record[a][0] > _record[b][0])
 	for id: String in ids:

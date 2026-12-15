@@ -379,6 +379,69 @@ func test_cpu_responds_to_a_vulnerable_apron_opponent() -> void:
 	assert_true(await _wait_until(func() -> bool: return a.state in [S.PAIRED, S.FALL_OUT], 60))
 
 
+func _cpu_on_the_apron(out: Vector3, patient: bool, error: float = 0.0) -> CpuController:
+	await _step_onto_apron(out)
+	var cpu := CpuController.new(3, 5)
+	cpu._ledge_rolled = true
+	cpu._ledge_patient = patient
+	cpu._ledge_error = error
+	a.controller = cpu
+	return cpu
+
+
+func test_cpu_goes_out_to_the_apron_to_springboard_at_a_downed_opponent(p = use_parameters([
+		Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK])) -> void:
+	_place(a, p * (lim - 0.6) + Vector3.UP * Ring.canvas_height(), -p)
+	_place(b, -p * 0.4 + Vector3.UP * Ring.canvas_height(), p)
+	b._go_down(6.0)
+	await wait_physics_frames(2)
+	var cpu := CpuController.new(3, 5)
+	assert_eq(cpu._spring_side(a, b), p, "the side behind it, the shortest walk")
+	cpu._ledge_side = p
+	cpu._climb_think = 99.0
+	a.controller = cpu
+	assert_true(await _wait_until(func() -> bool: return a.state == S.LEDGE, 120), "walked to the ropes and stepped out")
+	var hp := b.health
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE, 60))
+	assert_true(String(a._dive_kind).begins_with("dive_spring_"), "springs back in")
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 120))
+	assert_lt(b.health, hp)
+
+
+func test_cpu_waits_for_a_downed_opponent_to_rise_into_the_crossbody(p = use_parameters([true, false])) -> void:
+	_place(b, Vector3(0.4, Ring.canvas_height(), 0), Vector3.RIGHT)
+	await _cpu_on_the_apron(Vector3.RIGHT, false, 0.0 if p else -0.35)
+	b._enter(S.DOWN)
+	b._down_left = 0.3           # not down long enough to land on
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE, 120))
+	assert_eq(b.state, S.GETUP, "jumps while they're getting up")
+	assert_eq(a._dive_kind, "crossbody")
+	var hp := b.health
+	assert_true(await _wait_until(func() -> bool: return a.state == S.DIVE_LAND, 90))
+	if p:
+		assert_lt(b.health, hp, "catches them just after they're up")
+	else:
+		assert_eq(b.health, hp, "too early: the wake-up protection still holds")
+
+
+func test_a_patient_cpu_on_the_apron_gives_up_if_nobody_comes() -> void:
+	_place(b, Vector3(0.0, Ring.canvas_height(), 0), Vector3.RIGHT)
+	await _cpu_on_the_apron(Vector3.RIGHT, true)
+	assert_true(await _wait_until(func() -> bool: return a.state != S.LEDGE, 170))
+	assert_eq(a.state, S.APRON_BACK)
+	assert_gt(a.global_position.x, lim, "it waited out there")
+
+
+func test_cpu_springboards_keep_clear_of_the_tag_corners() -> void:
+	var cpu := CpuController.new(3, 5)
+	_place(a, Vector3(-2.4, Ring.canvas_height(), -2.0), Vector3.FORWARD)
+	assert_almost_eq(cpu._ledge_spot(a, Vector3.FORWARD).x, -1.5, 0.01)
+	a.teammate = b
+	assert_almost_eq(cpu._ledge_spot(a, Vector3.FORWARD).x, -0.5, 0.01)
+	assert_almost_eq(cpu._ledge_spot(a, Vector3.BACK).x, -1.5, 0.01)
+	a.teammate = null
+
+
 func test_climb_and_elbow_drop_from_the_top() -> void:
 	var corner := Ring.corner(0)
 	_place(a, Vector3(corner.x - 0.6, Ring.canvas_height(), corner.z - 0.6), Vector3(1, 0, 1).normalized())

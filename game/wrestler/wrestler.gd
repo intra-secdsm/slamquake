@@ -1976,7 +1976,10 @@ func spring_target() -> Wrestler:
 	for t in opponents:
 		if t.outside or not t.legal or not Ring.is_inside(t.global_position):
 			continue
-		if not t.is_down() and not t.can_be_hit(self):
+		# someone getting up, or only just up, can be caught: the jump takes longer than that.
+		# Land too early and their wake-up protection still makes it a miss.
+		var rising := t.state == State.GETUP or t._grace > 0.0
+		if not rising and not t.is_down() and not t.can_be_hit(self):
 			continue
 		var line := t.global_position - global_position
 		line.y = 0
