@@ -26,6 +26,18 @@ func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters([
 	assert_false(log.contains("leaked at exit"), log)
 
 
+## See pre_run.gd: a busy machine can trigger this one engine warning in any test.
+func test_only_the_harmless_jolt_warning_is_ignored() -> void:
+	var tracker: GutErrorTracker = gut.error_tracker
+	var add := func(text: String) -> GutTrackedError:
+		return tracker.add_error("CreateJob", "jolt_job_system.cpp", 123, text, "", false, Logger.ERROR_TYPE_WARNING, [])
+	assert_null(add.call("Jolt Physics job system exceeded the maximum number of jobs. This should not happen."))
+	assert_false(tracker.should_test_fail_from_errors())
+	var other: GutTrackedError = add.call("Jolt Physics says something else")
+	assert_true(tracker.should_test_fail_from_errors(), "any other engine warning still fails a test")
+	other.handled = true
+
+
 func test_gamepad_can_drive_menus() -> void:
 	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
 		var ok := false
