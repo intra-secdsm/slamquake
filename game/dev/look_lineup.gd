@@ -3,12 +3,15 @@ extends Node3D
 ## hair and body types.
 ##   tools/screenshot.sh res://dev/look_lineup.tscn out.png 20 --looks=<look>|<look>|... \
 ##     [--cam=full|head|torso|legs] [--turn=DEGREES] [--anim=idle@0.0] [--ring=0] [--belt=1|2]
+##     [--venue=tv|gym|beach|underground|spectacular] [--face=0,1,1] [--effort=0,0.8,0.5]
+## Face sets blink, tension and open jaw. Effort sets breath, sweat and fatigue (all 0..1).
 ## A <look> is a roster id (e.g. quetzal_neon), "default", or property overrides separated
 ## by ";" applied to a default look or to a roster look: "zip_volta;mask=classic;mask_color=#ff0000"
 ## "--turn=180" shows their backs, 90 their left sides.
 
 func _ready() -> void:
-	add_child(ArenaLighting.new())
+	var venue := DevTools.get_arg("venue", "tv")
+	add_child(ArenaLighting.new(venue if Venues.NAMES.has(venue) else "tv"))
 	if DevTools.get_arg("ring", "1") == "1":
 		add_child(Ring.new())
 	var y := Ring.canvas_height()
@@ -27,6 +30,12 @@ func _ready() -> void:
 		w.play(anim[0], 0.0)
 		w.anim_player.seek(float(anim[1]) if anim.size() > 1 else 0.0, true)
 		w.anim_player.pause()
+		if DevTools.has_arg("face") or DevTools.has_arg("effort"):
+			w.set_physics_process(false)
+			var sample := WrestlerActing.Sample.new()
+			sample.face = _channels("face")
+			sample.effort = _channels("effort")
+			w.show_acting(sample)
 		var label := Label3D.new()
 		label.text = specs[i].left(40)
 		label.position = Vector3(x0 + i * spacing, y + (2.02 if cam_mode == "head" else 2.2), 0)
@@ -42,6 +51,14 @@ func _ready() -> void:
 	cam.fov = 30
 	var dist := width * 1.1 + float(f[2])
 	cam.look_at_from_position(Vector3(0, y + float(f[0]) + 0.05, dist), Vector3(0, y + float(f[0]), 0))
+
+
+func _channels(key: String) -> Vector3:
+	var values := DevTools.get_arg(key, "").split_floats(",")
+	var result := Vector3.ZERO
+	for i in mini(3, values.size()):
+		result[i] = clampf(values[i], 0.0, 1.0)
+	return result
 
 
 static func parse_look(spec: String) -> WrestlerLook:
