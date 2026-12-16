@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.06.4 (2026-12-16)
+
+CPU wrestlers now use the apron: they springboard, pull opponents out to ringside and suplex them
+back in. Also a fix for tag partners getting stuck in the ring. Controls are unchanged, and 1.06.3
+career, Create-a-Wrestler and settings files carry over as they are.
+
+### On the apron
+- **CPU wrestlers springboard off the top rope.** They step out while you're down and launch as you
+  get up, high-flyers most of all. They can mistime it, and some wait too long. Dodge the jump,
+  knock them off the apron or suplex them back inside.
+- **They also pull opponents to ringside and suplex them in from the apron** when the chance is
+  there.
+- **A springboard can now target an opponent who is getting up,** for players too. Land before they
+  are steady on their feet and you miss.
+
+### Tag matches
+- **A partner the referee is sending back to the apron is left alone.** Grabs and other locked-on
+  moves, from CPU wrestlers and players alike, go to the legal opponent instead. Opponents used to
+  keep attacking the illegal partner, who could not leave the ring. Wide strikes can still hit them.
+
+### For developers
+- Soak reports show how many corner dives, springboards and apron dives hit or missed.
+- `tools/screenshot.sh res://dev/env_shots.tscn` takes `--setup=cpu_springboard`.
+- Tests ignore Jolt's harmless job-limit warning, which appeared at random on a busy machine.
+- 7 new tests cover the changes above.
+
 ## 1.06.3 (2026-12-14)
 
 Springboard attacks from the apron, a mat that gives under heavy landings, and the broadcast look
