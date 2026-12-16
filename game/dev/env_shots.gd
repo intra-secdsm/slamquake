@@ -1,6 +1,7 @@
 extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
+##   --setup=contact --contact-falls --contact=ropes|body|debris [--at=SECONDS]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
 ##   [--roster=A,B] picks the two wrestlers (Roster indices), e.g. for --setup=entrance
@@ -75,6 +76,32 @@ func _ready() -> void:
 		Chair.hold_offset = Transform3D(Basis.from_euler(Vector3(deg_to_rad(r[0]), deg_to_rad(r[1]), deg_to_rad(r[2]))),
 			Vector3(t[0], t[1], t[2]))
 	match DevTools.get_arg("setup", "chair"):
+		"contact":
+			seed(43)  # Repeat the same table break for comparisons.
+			m.hud.hide()
+			m.referee.hide()
+			b.position = Vector3(-2, y, 1)
+			a.rotation.y = -PI / 2
+			var kind := DevTools.get_arg("contact", "ropes")
+			if kind == "body":
+				a.position = Vector3(0, y, 0)
+				b.position = Vector3(0.88, y, -0.27)
+				b.rotation.y = PI
+				b._go_down(10.0, 0.0)
+				_fixed_cam(Vector3(1.5, y + 1.8, 2.6), Vector3(0.3, y + 0.55, 0))
+				a._enter(Wrestler.State.KNOCKDOWN, 0.0)
+			elif kind == "debris":
+				a.position = Vector3(lim, y, 0)
+				_fixed_cam(Vector3(lim + 2.6, 1.8, 3.6), Vector3(lim + 1.1, 1.3, 0))
+				a._try_fall_over_ropes(Vector3.RIGHT, 4.0)
+			else:
+				a.position = Vector3(lim - 0.12, y, 0)
+				_fixed_cam(Vector3(lim - 1.25, y + 1.45, 2.6), Vector3(lim, y + 0.8, 0))
+				a._enter(Wrestler.State.KNOCKDOWN, 0.0)
+			if DevTools.has_arg("at"):
+				await get_tree().create_timer(float(DevTools.get_arg("at"))).timeout
+				get_tree().paused = true
+				DevTools.capture_soon()
 		"chairhold":
 			var chair := m.chairs[0]
 			chair.global_position = Vector3(0.6, y + 0.05, 0.8)

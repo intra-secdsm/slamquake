@@ -464,3 +464,24 @@ func test_health_trail_and_special_countdown_follow_the_same_wrestler() -> void:
 	await wait_process_frames(2)
 	assert_eq(f.seconds, 0)
 	assert_eq(f.power, 0.45)
+
+
+func test_cpu_skips_a_cover_that_would_immediately_break() -> void:
+	var a := m.wrestlers[0]
+	var b := m.wrestlers[1]
+	b._go_down(30.0)
+	b.health = 0.0
+	b.rotation.y = -PI / 2
+	for x in [0.0, b._rope_limit() - 0.3]:
+		b.position = Vector3(x, Ring.canvas_height(), 0)
+		a.position = b.position + Vector3.LEFT * 0.6
+		var pins := 0
+		for seed_value in range(1, 21):
+			var cpu := CpuController.new(3, seed_value)
+			cpu._ground_game(a, b)
+			if cpu.block_pressed:
+				pins += 1
+		if x == 0.0:
+			assert_gt(pins, 0)
+		else:
+			assert_eq(pins, 0, "head under the ropes")

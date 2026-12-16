@@ -83,6 +83,10 @@ func _ready() -> void:
 			w.controller = CpuController.new(e["difficulty"], 0, CpuController.style_for(entry))
 			w.infinite_health = e["difficulty"] == 0
 		add_child(w)
+		if DevTools.has_arg("contact-falls"):
+			w.model.contact_fall = ContactFall.new()
+			w.model.contact_fall.wrestler = w
+			w.model.skeleton.add_child(w.model.contact_fall)
 		w.model.set_belt(int(GameState.belts.get(entry["id"], 0)))   # champions wear their belts to the ring
 		var spot: Vector3 = START_SPOTS[i % START_SPOTS.size()]
 		w.global_position = spot + Vector3.UP * Ring.canvas_height()
@@ -212,7 +216,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var d: Wrestler = _pin["defender"]
 	hud.show_kickout(d, d.kickout_progress())
-	if referee.is_counting() and _near_ropes(d):
+	if referee.is_counting() and d.under_ropes():
 		hud.banner("ROPE BREAK!", 1.2)
 		d.kick_out()
 
@@ -317,14 +321,6 @@ func _count_out(delta: float) -> void:
 					if opponent.legal:
 						_finish(opponent, out[0], "COUNT-OUT")
 						break
-
-
-func _near_ropes(w: Wrestler) -> bool:
-	var lim := float(Ring.spec()["post_half"]) - Wrestler.ROPE_MARGIN
-	for p in [w.global_position, w.head_position()]:
-		if absf(p.x) > lim - 0.05 or absf(p.z) > lim - 0.05:
-			return true
-	return false
 
 
 func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
