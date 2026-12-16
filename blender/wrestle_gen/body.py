@@ -169,8 +169,8 @@ def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.
     # ---------------------------------------------------------------- chest and stomach
     for s in (1.0, -1.0):
         side = "L" if s > 0 else "R"
-        # pecs: a slab over the ribs that sweeps out into the armpit
-        add(ellipsoid, "chest", 0.016, c=(s * 0.09 * fs, -0.086 * mt, 1.416),
+        # Blend broadly across the sternum to keep the centre smooth at full muscle.
+        add(ellipsoid, "chest", 0.020, c=(s * 0.09 * fs, -0.086 * mt - 0.003 * cut * (1 - fem), 1.416),
             radii=(0.1 * mu * fs, 0.05 * mu, 0.07 * mu), frame=_frame((1.0, 0.12 * s, 0.2 * s)))
         add(round_cone, "chest", 0.03, a=(s * 0.10 * fs, -0.07 * mt, 1.44), b=(s * 0.185 * fs, -0.012, 1.485),
             r1=0.05 * mu, r2=0.036 * mu)
@@ -187,7 +187,12 @@ def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.
         for i, (z, rz) in enumerate(((1.300, 0.027), (1.242, 0.027), (1.184, 0.027), (1.117, 0.036))):
             for s in (1.0, -1.0):
                 x, rx, ry = s * (0.036 - 0.002 * i), 0.034 - 0.002 * i, 0.012
-                add(ellipsoid, "spine", 0.016, c=(x, front(x, z) + ry * (1.0 - 0.36 * cut), z), radii=(rx, ry, rz))
+                add(ellipsoid, "spine", 0.016, c=(x, front(x, z) + ry * (1.0 - 0.58 * cut), z), radii=(rx, ry, rz))
+        # Obliques sweep inwards from the lower ribs towards the waist.
+        for s in (1.0, -1.0):
+            x = s * 0.092 * fs
+            add(ellipsoid, "spine", 0.018, c=(x, front(x, 1.226) + 0.016 - 0.007 * cut, 1.226),
+                radii=(0.082, 0.018, 0.024), axis=(s * 0.25, 0, 1))
         # the furrow down the spine
         zs = (1.06, 1.14, 1.22, 1.30, 1.38, 1.46, 1.52)
         pts = [(0.0, back(0, z) + 0.0125, z) for z in zs]
@@ -285,7 +290,7 @@ def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.
         ua, fa = _dir(b("upper_arm")), _dir(b("forearm"))
         top = V((s * 0.643, 0, 0.766))      # the outside of the arm (it hangs at 40 degrees)
         # deltoid: a cap over the joint running down to a point on the outside of the arm
-        add(ellipsoid, b("upper_arm"), 0.03, c=_t(sh + V((s * 0.022, 0, -0.016))),
+        add(ellipsoid, b("upper_arm"), 0.03 - 0.009 * cut, c=_t(sh + V((s * 0.022, 0, -0.016))),
             radii=(0.08 * mu * ml * fg, 0.085 * mu * fg, 0.08 * mu * fg))
         add(round_cone, b("upper_arm"), 0.016, a=_t(sh + top * 0.02), b=_t(rig.lerp(b("upper_arm"), 0.52) + top * 0.026),
             r1=0.068 * mu * fg, r2=0.026 * mu * fg)
@@ -293,7 +298,7 @@ def body_shape(mass=0.0, muscle=0.4, gut=0.0, kneepads=0.0, fem=0.0, barefoot=0.
             r1=0.058 * ml * fg, r2=0.045 * ml * fg)
         # biceps in front, triceps behind
         add(ellipsoid, b("upper_arm"), 0.018,
-            c=_t(rig.lerp(b("upper_arm"), 0.56) + V((0, -0.024, 0)) - top * 0.004),
+            c=_t(rig.lerp(b("upper_arm"), 0.56) + V((0, -0.024 - 0.006 * cut, 0)) - top * 0.004),
             radii=(0.092, 0.049 * mu * fg, 0.05 * mu * fg), axis=ua)
         add(ellipsoid, b("upper_arm"), 0.018,
             c=_t(rig.lerp(b("upper_arm"), 0.44) + V((0, 0.027, 0)) - top * 0.004),
@@ -794,9 +799,16 @@ def _prewarp(co, weights, params):
     point for settling them on its surface: fem scales the hands about the wrists, which moves
     the fingertips further than a finger is thick."""
     fem = params.get("fem", 0.0)
-    if not fem:
-        return co.copy()
     p = co.copy()
+    if params.get("gut"):
+        # The relaxed abdomen intersects the centre of the large gut ellipsoid.
+        # Start on its front side so adjacent vertices project in the same direction.
+        x, y, z = co.T
+        radius2 = (x / 0.19)**2 + ((z - 1.14) / 0.22)**2
+        front = np.clip(-y / 0.075, 0, 1)
+        p[:, 1] -= 0.145 * front * np.maximum(1 - radius2, 0)**1.5
+    if not fem:
+        return p
     for side in rig.SIDES:
         w = sum(weights.get(f"{b}.{side}", 0.0) for b in ("hand", "fingers", "thumb"))
         wrist = np.array(rig.head(f"hand.{side}"), np.float32)
@@ -960,6 +972,15 @@ def _hair_mesh(armature, name, shape, bmin, bmax, h, target_tris):
     ob = _mesh_from_shape(name, shape, bmin, bmax, h, target_tris)
     me = ob.data
     _set_weights(ob, {"head": np.ones(len(me.vertices), np.float32)})
+    # Store strand coordinates before skinning, jaw morphs and follow-through.
+    # Wrap the sides towards the nape without a seam across the face.
+    x, y, z = _get_co(me).T
+    strand = x * (1.0 + 3.0 * y)
+    uv = np.stack([0.5 + strand, z - 1.25], 1)
+    loops = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get("vertex_index", loops)
+    layer = me.uv_layers.new(name="UVMap")
+    layer.data.foreach_set("uv", uv[loops].astype(np.float32).ravel())
     me.materials.append(_material("hair", (0.15, 0.1, 0.06)))
     _bind(ob, armature)
     return ob

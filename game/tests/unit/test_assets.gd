@@ -88,6 +88,30 @@ func test_title_belt_fills_the_navel_under_the_plate() -> void:
 	assert_eq(model.body.get_blend_shape_value(belted), 0.0, "taking the belt off shows the navel again")
 
 
+func test_gut_projects_the_whole_navel_onto_the_front_of_the_abdomen() -> void:
+	var mesh := model.body.mesh as ArrayMesh
+	var base: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[
+		model.body.find_blend_shape_by_name("gut")][Mesh.ARRAY_VERTEX]
+	var relative := mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+	var patch := AABB()
+	var count := 0
+	for i in base.size():
+		if absf(base[i].x) < 0.018 and absf(base[i].y - 1.107) < 0.018 and base[i].z > 0.07:
+			var point := target[i] + base[i] if relative else target[i]
+			patch = patch.expand(point) if count else AABB(point, Vector3.ZERO)
+			count += 1
+	assert_gt(count, 0)
+	assert_gt(patch.position.z, 0.23, "the navel stays on the front surface")
+	assert_lt(patch.size.y, 0.065, "nearby points stay together as the belly grows")
+
+
+func test_hair_and_beard_have_rest_coordinates_for_strands() -> void:
+	for instance: MeshInstance3D in model._hair.values() + model._facial.values():
+		var arrays := instance.mesh.surface_get_arrays(0)
+		assert_not_null(arrays[Mesh.ARRAY_TEX_UV], instance.name)
+
+
 func test_belted_shape_only_moves_the_navel() -> void:
 	var mesh := model.body.mesh as ArrayMesh
 	var base: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
