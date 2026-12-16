@@ -141,6 +141,43 @@ func test_illegal_partner_drops_the_chair_to_return_to_the_apron() -> void:
 	assert_true(chair.is_free())
 
 
+func test_a_partner_being_sent_back_is_not_targeted() -> void:
+	_put(b1, Vector3.ZERO, Vector3.RIGHT)
+	_put(a1, Vector3(-2.5, 0, 0), Vector3.RIGHT)
+	_put(a2, Vector3(1.0, 0, 0), Vector3.LEFT)
+	a2._enter(S.IDLE)
+	assert_same(b1.nearest_opponent(), a2, "fair game until the referee steps in")
+	a2.forced_return = true
+	assert_same(b1.nearest_opponent(), a1, "then only the legal opponent is")
+	# a grapple goes for the legal man, who is out of reach, not for the one leaving
+	(b1.controller as Scripted).press = "grapple"
+	await wait_physics_frames(3)
+	assert_ne(a2.state, S.HELD)
+	assert_ne(a2.state, S.PAIRED)
+
+
+func test_the_cpu_lets_a_partner_being_sent_back_leave() -> void:
+	for seed_value in [1, 2, 3]:
+		_put(a1, Vector3(-2.0, 0, 1.5), Vector3.RIGHT)
+		_put(b1, Vector3(1.0, 0, 1.0), Vector3.LEFT)
+		_put(a2, Vector3(0.2, 0, 1.0), Vector3.RIGHT)
+		a1._enter(S.IDLE)
+		b1._enter(S.IDLE)
+		a2._enter(S.IDLE)
+		a1.health = Wrestler.MAX_HEALTH
+		b1.controller = CpuController.new(4, seed_value)
+		a2.illegal_time = Wrestler.ILLEGAL_TIME
+		a2.forced_return = true      # a2 updates after b1, who could otherwise grab first
+		var grabbed := [false]
+		var back := await _wait_until(func() -> bool:
+			grabbed[0] = grabbed[0] or a2.state in [S.HELD, S.PAIRED, S.WHIPPED]
+			return a2.state == S.APRON, 300)
+		assert_true(back, "back on the apron within 5 s (seed %d)" % seed_value)
+		assert_false(grabbed[0], "never grabbed on the way (seed %d)" % seed_value)
+		b1.controller = Scripted.new()
+		await _wait_until(func() -> bool: return b1.state == S.IDLE and a1.state == S.IDLE, 600)
+
+
 func test_partner_breaks_up_a_pin() -> void:
 	_put(a1, Vector3(0, 0, 0), Vector3.RIGHT)
 	_put(b1, Vector3(1.2, 0, 0), Vector3.LEFT)
