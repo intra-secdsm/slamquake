@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.07 (2026-12-16)
+
+Smarter CPU pins and an experimental preview of full-body falls. This is the first public release
+since 1.06, so it also brings everything in the 1.06.1 to 1.06.4 test builds below: springboards,
+sculpted belts, faces that wince and tire, two new finishers and restyled menus. Career,
+Create-a-Wrestler and settings files from 1.06 and the test builds carry over as they are.
+
+### CPU wrestlers
+- **The CPU no longer wastes pins.** It skips covers under the ropes, which the referee would break
+  at once, and covers on a tag wrestler who isn't legal. The rules for pins are unchanged.
+
+### Experimental: full-body falls
+- **Start the game with `-- --contact-falls` to try them.** Falling wrestlers bend the ropes, land
+  on top of other wrestlers and knock loose chairs and table pieces around. Instant replays show
+  the same falls.
+- Without the flag, falls work as before. *Ragdoll falls* must be on in Options. Damage and
+  recovery times don't change. Very fast contacts can be missed, and wrestlers can overlap as they
+  settle.
+
+### For developers
+- `tools/screenshot.sh res://dev/env_shots.tscn` takes
+  `--setup=contact --contact=ropes|body|debris [--contact-falls] [--at=SECONDS]`.
+- 8 new tests cover the changes above.
+
 ## 1.06.4 (2026-12-16)
 
 CPU wrestlers now use the apron: they springboard, pull opponents out to ringside and suplex them

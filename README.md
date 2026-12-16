@@ -16,7 +16,24 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 ![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
 ![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
 
-### New in 1.06
+### New in 1.07
+
+Springboard attacks off the top rope, sculpted championship belts, wrestlers who wince, shout and
+tire, new finishers for Roxy Ravage and Mister Midnight, and a broadcast look for every menu. CPU
+wrestlers fight on the apron too.
+
+![Thunder Mack celebrates with the sculpted World title at the Championship Spectacular](docs/img/belt-victory.png)
+![Thunder Mack at rest, wincing and shouting](docs/img/expressions.png)
+![The Create-a-Wrestler attire tab with a live preview](docs/img/menu-attire.png)
+
+Watch the [springboards](docs/img/springboards.webm), the [two new finishers](docs/img/finishers.webm)
+and [Thunder Mack and Nova in motion](docs/img/expressions.webm) as they wince, shout and catch
+their breath. There is also an experimental preview of
+[full-body falls](docs/RAGDOLL.md#experimental-full-body-contacts).
+Everything else that changed is in the [changelog](CHANGELOG.md).
+
+<details>
+<summary>New in 1.06</summary>
 
 Five arenas with lighting that follows the match, dives and counters on the apron, and a closing
 shot with a victory pose for every winner.
@@ -26,9 +43,8 @@ shot with a victory pose for every winner.
 
 Watch the [apron dives](docs/img/apron-moves.webm), the [apron counters](docs/img/apron-combat.webm),
 the [closing shot](docs/img/closing-shot.webm) and [ragdoll falls](docs/img/ragdoll-ringside.webm).
-See [Thunder Mack and Nova in motion](docs/img/expressions.webm) as they wince, shout
-and catch their breath.
-Everything else that changed is in the [changelog](CHANGELOG.md).
+
+</details>
 
 ### Before and after the 1.04 overhaul
 
