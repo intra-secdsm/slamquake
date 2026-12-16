@@ -225,3 +225,30 @@ func _build_mesh(r: Rope) -> void:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	r.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 	r.mesh.custom_aabb = r.mesh.get_aabb().grow(MAX_DEFLECTION)
+
+
+## Test both halves of each displaced cable. Keep one reaction per cable
+## so a broad back cannot deliver a dozen impulses in one physics tick.
+func fall_contact(p: Vector3, radius: float, hits: Dictionary) -> Vector3:
+	var push := Vector3.ZERO
+	for r in ropes:
+		if r.closest(p).y > radius + MAX_DEFLECTION + _radius:
+			continue
+		var bend := r.point(r.contact)
+		var a := Geometry3D.get_closest_point_to_segment(p, r.a, bend)
+		var b := Geometry3D.get_closest_point_to_segment(p, bend, r.b)
+		var near := a if p.distance_squared_to(a) < p.distance_squared_to(b) else b
+		var diff := p - near
+		var depth := radius + _radius - diff.length()
+		if depth > 0.0:
+			var correction := (Vector3.UP if diff.is_zero_approx() else diff.normalized()) * depth
+			push += correction
+			ContactFall._keep_deepest(hits, r, correction, near)
+	return push
+
+
+func react_to_fall(r: Rope, at: Vector3, impulse: Vector3) -> void:
+	if not r.pressed:
+		_move_contact(r, r.closest(at).x)
+		r.velocity += impulse
+		r.awake = true

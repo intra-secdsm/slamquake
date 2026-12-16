@@ -83,6 +83,10 @@ func _ready() -> void:
 			w.controller = CpuController.new(e["difficulty"], 0, CpuController.style_for(entry))
 			w.infinite_health = e["difficulty"] == 0
 		add_child(w)
+		if DevTools.has_arg("contact-falls"):
+			w.model.contact_fall = ContactFall.new()
+			w.model.contact_fall.wrestler = w
+			w.model.skeleton.add_child(w.model.contact_fall)
 		w.model.set_belt(int(GameState.belts.get(entry["id"], 0)))   # champions wear their belts to the ring
 		var spot: Vector3 = START_SPOTS[i % START_SPOTS.size()]
 		w.global_position = spot + Vector3.UP * Ring.canvas_height()

@@ -33,6 +33,7 @@ var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var pair_pose: PairPose
 var acting: WrestlerActing
+var contact_fall: ContactFall
 var body: MeshInstance3D
 var _hair: Dictionary = {}   # style -> MeshInstance3D
 var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D

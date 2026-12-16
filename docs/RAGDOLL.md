@@ -43,3 +43,48 @@ These are constrained poses with a flat contact plane. The ropes, other
 wrestlers and loose fragments do not drive individual bones. If another wrestler
 breaks the table mid-flight, the remaining fall switches to the floor
 variant at the same playback time.
+
+## Experimental full-body contacts
+
+[Watch the side-by-side comparison at one-fifth speed](img/contact-falls.webm).
+The left side uses the partial falls from 1.06.4. The right side adds live
+contact. Watch the middle cable as the shoulders pass, the height of the
+back across the second wrestler, and the loose pieces after the table breaks.
+
+To play with the prototype, leave **Options → Ragdoll falls** on and launch
+from the repository root with `godot --path game -- --contact-falls`. Omit
+the flag to return to partial falls. There is no new saved preference.
+
+For repeatable shots, use `ropes`, `body` or `debris` as the contact value.
+Remove `--at` to let the match continue past the landing.
+
+```sh
+godot --path game res://dev/env_shots.tscn -- --setup=contact --contact-falls --contact=ropes --at=0.35
+godot --path game res://dev/env_shots.tscn -- --setup=contact --contact-falls --contact=body --at=0.50
+godot --path game res://dev/env_shots.tscn -- --setup=contact --contact-falls --contact=debris --at=0.95
+```
+
+### What moves
+
+The existing fall supplies a moving target for 17 links from pelvis to
+head, hands and boots. Each physics tick integrates gravity and damped
+springs in world space, then limits joint swing and preserves bone lengths.
+Only the rendered pelvis shifts. Damage, collision roots, table breaks,
+paired timing and recovery stay with the match. Hitstop freezes the solver.
+Replay stores the shift and local joint turns and interpolates them without
+applying the impulses again.
+
+- A falling body can bend a cable and be deflected by its current bend.
+- Other wrestlers provide moving contact surfaces, including support under
+  the back. A standing opponent keeps their own animation and balance.
+- Loose chairs and table fragments use their rotated collision boxes and
+  receive an impulse at the contact point. Held chairs are excluded.
+
+### Limits to evaluate
+
+This is an animation-driven active ragdoll. It cannot redirect a throw,
+tangle a limb in a rope or knock another wrestler down. Joint samples can
+miss fast crossings, and boxes approximate irregular fragments. The last
+0.16 seconds return to the normal down pose, so bodies can overlap again
+when the wrestlers finish in the same space. Test that handoff and the cost
+of several simultaneous falls in tag matches before enabling it by default.
