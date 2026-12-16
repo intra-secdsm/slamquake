@@ -2,6 +2,8 @@ class_name ArenaLighting
 extends Node3D
 ## Arena look: dark house, bright ring, coloured 90s rim lights, haze for light beams.
 
+const RIM_ENERGY := 7.5
+
 @export var haze_density: float = 0.004
 
 var venue: String
@@ -42,12 +44,12 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
+	env.glow_intensity = 0.27
 	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 1.6
+	env.glow_hdr_threshold = 2.0
 	env.ssao_enabled = true
-	env.ssao_radius = 0.6
-	env.ssao_intensity = 1.6
+	env.ssao_radius = 0.32
+	env.ssao_intensity = 2.1
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = haze_density
 	env.volumetric_fog_albedo = Color(0.8, 0.8, 0.9)
@@ -60,16 +62,18 @@ func _ready() -> void:
 	_apply_quality(env)
 	Settings.changed.connect(_apply_quality.bind(env))
 
-	# overhead lighting truss: one strong key straight down (defined contact shadows)
-	# plus four softer fills from the corners
-	_key = _spot(Vector3(0, 11, 0.5), Vector3(0, 1.2, 0), Color(1.0, 0.96, 0.9), 14.0, 30.0, true)
-	_key.shadow_blur = 1.5
-	for p in [Vector3(5, 9, 5), Vector3(-5, 9, 5), Vector3(-5, 9, -5), Vector3(5, 9, -5)]:
-		_spot(p, Vector3(0, 1.2, 0), Color(1.0, 0.95, 0.88), 2.2, 32.0, false)
-	# coloured rim lights from the corners, low and raking
-	_rims.append(_spot(Vector3(9, 5, -7), Vector3(0, 1.8, 0), colors[0], 9.0, 22.0, false))
-	_rims.append(_spot(Vector3(-9, 5, -7), Vector3(0, 1.8, 0), colors[1], 9.0, 22.0, false))
-	_spot(Vector3(0, 6, 11), Vector3(0, 1.6, 0), Color(0.8, 0.85, 1.0), 2.5, 25.0, false)
+	# Broad, off-axis key: keep a single shadow map while giving faces
+	# and shoulders a lit side. Cover the far corners of the ring too.
+	var focus := Vector3(0, 1.2, 0)
+	_key = _spot(Vector3(-4.4, 11, 1.8), focus, Color(1.0, 0.95, 0.89), 14.0, 37.0, true)
+	_key.shadow_blur = 1.15
+	# Cool bounce opposite the key, with a low frontal fill for the eyes.
+	_spot(Vector3(6, 7, 4), focus, Color(0.76, 0.85, 1.0), 2.2, 39.0, false)
+	_spot(Vector3(0, 5, 11), focus, Color(1.0, 0.94, 0.88), 1.45, 29.0, false)
+	# Keep the venue colours on the silhouette as the crowd heats up.
+	for i in 2:
+		var x := 9.0 if i == 0 else -9.0
+		_rims.append(_spot(Vector3(x, 5, -7), Vector3(0, 1.8, 0), colors[i], RIM_ENERGY, 24.0, false))
 
 
 func _spot(pos: Vector3, target: Vector3, color: Color, energy: float, angle: float, shadow: bool) -> SpotLight3D:
@@ -121,4 +125,4 @@ func direct(arena: Arena, delta: float, entrance: bool, suspense: bool, victory:
 	for i in _rims.size():
 		var base: Color = Venues.COLORS[venue][i]
 		_rims[i].light_color = base.lerp(Color("ffd479"), _gold)
-		_rims[i].light_energy = 9.0 * arena.intensity
+		_rims[i].light_energy = RIM_ENERGY * arena.intensity

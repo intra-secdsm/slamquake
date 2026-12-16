@@ -720,6 +720,19 @@ func test_each_arena_has_its_own_lights_screen_and_seating() -> void:
 	assert_lt(counts.tv, counts.spectacular)
 
 
+func test_ring_key_covers_the_canvas_and_standing_wrestlers_at_each_corner() -> void:
+	var lights := ArenaLighting.new()
+	add_child_autofree(lights)
+	var key := lights._key
+	assert_true(key.shadow_enabled)
+	var forward := -key.global_basis.z
+	for i in 4:
+		for height in [0.0, 2.1]:
+			var offset := Ring.corner(i) + Vector3.UP * float(height) - key.global_position
+			assert_lt(offset.length(), key.spot_range)
+			assert_lt(rad_to_deg(forward.angle_to(offset)), key.spot_angle, "corner %d at %s m" % [i, height])
+
+
 func test_show_lights_follow_the_count_and_respect_reduce_flashes() -> void:
 	await _start_match()
 	var lights := m.lighting
