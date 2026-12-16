@@ -44,6 +44,16 @@ var _follow_outside := false
 var _target_was_outside := false
 var _climb_corner := -1
 var _climb_think := 0.0
+## How long a CPU holds its balance on the apron waiting for an opening: long enough for someone
+## who was down when it stepped out to get up into a crossbody. Standing out there is a risk:
+## anyone inside can knock it off or suplex it back in.
+const LEDGE_WAIT := 2.2
+const SPRING_TIME := 1.15        # seconds from pressing the button to landing a springboard
+const SPRING_WALK := 1.2         # longest walk to the ropes (s) worth making for a springboard
+var _ledge_side := Vector3.ZERO  # outward normal of the side we're heading to for a springboard
+var _ledge_rolled := false
+var _ledge_patient := false      # wait on the apron for them to come to us, rather than springing
+var _ledge_error := 0.0          # how far off our timing is for this one (s)
 var _chair_chase := 0.0
 var _chair_cooldown := 0.0
 var _last_pos := Vector3.ZERO
@@ -85,6 +95,8 @@ func update(w: Wrestler, delta: float) -> void:
 		block_held = false
 	if w.state != Wrestler.State.PAIRED:
 		_rev_rolled = false
+	if w.state != Wrestler.State.LEDGE:
+		_ledge_rolled = false
 	# Time on the floor counts in every state: a brawl that never pauses (throws, knockdowns,
 	# getting up) must still head back in, or a no-DQ match, with no count-out, never ends.
 	if w.outside:
@@ -104,22 +116,7 @@ func update(w: Wrestler, delta: float) -> void:
 			mash = _rng.randf() < profile["mash"] * delta
 			return
 		Wrestler.State.LEDGE:
-			move = Vector3.ZERO
-			if w.state_time > profile["reaction"]:
-				if w.apron_grab_target():
-					move = -w.facing()
-					grapple = true
-				elif not w.apron_target():
-					if w.spring_target():
-						move = -w.facing()
-						punch = _rng.randf() < 0.5
-						kick = not punch
-					else:
-						grapple = true
-				elif _rng.randf() < 0.5:
-					punch = true
-				else:
-					kick = true
+			_ledge(w)
 			return
 		Wrestler.State.PERCH:
 			move = Vector3.ZERO
@@ -304,24 +301,29 @@ func _environment(w: Wrestler, target: Wrestler, dist: float, dir: Vector3, delt
 			_think = profile["reaction"]
 		return true
 
-	# go up top on a downed opponent near a corner
+	# go up top on a downed opponent near a corner, or out to the apron to springboard back in
 	if target.is_down() and not target.outside:
 		_climb_think -= delta
-		if _climb_corner < 0 and _climb_think <= 0.0:
+		if _climb_corner < 0 and _ledge_side == Vector3.ZERO and _climb_think <= 0.0:
 			_climb_think = 1.0
 			if _rng.randf() < 0.12 * (1.0 + difficulty * 0.3) * float(_mods.get("climb", 1.0)) and target.health > 35.0:
-				# From the middle of a side, take the shorter route via the apron.
-				var out := w.apron_direction(-dir)
-				if out != Vector3.ZERO and dist > 1.5 and dist < 3.8 and target.down_time_left() > 2.0 + profile["reaction"]:
-					move = out
-					grapple = true
-					return true
+				_ledge_side = _spring_side(w, target)
 				# only if they'll still be down by the time we're up top (and not ready to pin)
 				var c := _corner_near(target.body_center(), 3.6)
-				if c >= 0:
+				if c >= 0 and (_ledge_side == Vector3.ZERO or _rng.randf() < 0.5):
 					var walk := (w._corner_spot(c) - w.global_position).length() / Wrestler.WALK_SPEED
 					if target.down_time_left() > walk + w._anim_length("climb_corner") + profile["reaction"] + 0.6:
 						_climb_corner = c
+						_ledge_side = Vector3.ZERO
+		if _ledge_side != Vector3.ZERO:
+			var to_rope := _ledge_spot(w, _ledge_side) - w.global_position
+			to_rope.y = 0
+			move = to_rope.normalized()
+			if w.apron_direction(_ledge_side) != Vector3.ZERO:
+				move = _ledge_side
+				grapple = true
+				_ledge_side = Vector3.ZERO
+			return true
 		if _climb_corner >= 0:
 			var spot := w._corner_spot(_climb_corner)
 			var to_spot := spot - w.global_position
@@ -333,7 +335,79 @@ func _environment(w: Wrestler, target: Wrestler, dist: float, dir: Vector3, delt
 			return true
 	else:
 		_climb_corner = -1
+		_ledge_side = Vector3.ZERO
 	return false
+
+
+## Out on the apron: pull in anyone who comes too close, dive on someone on the floor, or
+## springboard back in. Wait a moment for the opening, then give up and step back inside.
+func _ledge(w: Wrestler) -> void:
+	move = Vector3.ZERO
+	if not _ledge_rolled:
+		_ledge_rolled = true
+		_ledge_patient = _rng.randf() < 0.4
+		_ledge_error = _rng.randfn(0.0, 0.12 + profile["reaction"] * 0.5)
+	if w.state_time <= profile["reaction"]:
+		return
+	if w.apron_grab_target():
+		if _think <= 0.0:
+			_think = profile["reaction"]
+			if _rng.randf() < profile["grapple"] + 0.2:
+				move = -w.facing()
+				grapple = true
+	elif w.apron_target():
+		punch = _rng.randf() < 0.5
+		kick = not punch
+	elif _spring_open(w.spring_target()):
+		move = -w.facing()
+		punch = _rng.randf() < 0.5
+		kick = not punch
+	elif w.state_time > LEDGE_WAIT or w.nearest_opponent().outside:
+		grapple = true
+
+
+## Is it worth springing at them now? They have to stay put for the jump and the flight.
+func _spring_open(target: Wrestler) -> bool:
+	if target == null:
+		return false
+	if target.is_down():
+		return target.state != Wrestler.State.DOWN or target.down_time_left() > SPRING_TIME
+	if _ledge_patient:
+		return target.state in [Wrestler.State.STUN, Wrestler.State.HITSTUN]
+	if target.state == Wrestler.State.GETUP:
+		# time it to land just after they can be hit again
+		return target.state_time > \
+			target._anim_length("getup") + Wrestler.WAKE_GRACE + 0.15 - SPRING_TIME + _ledge_error
+	return Vector2(target.velocity.x, target.velocity.z).length() < 0.5
+
+
+## Where to step out to the apron on the side facing `out`: straight ahead of us, but clear
+## of the corners, the steps and the tag partners' spots.
+func _ledge_spot(w: Wrestler, out: Vector3) -> Vector3:
+	var across := out.cross(Vector3.UP)
+	var along := 0.5 if w.teammate and out.z < 0.0 else 1.5
+	return out * w._rope_limit() + across * clampf(w.global_position.dot(across), -along, along)
+
+
+## The nearest side to springboard from at a downed opponent (its outward normal), or zero if
+## they're badly placed for it or too far away. They needn't stay down: _ledge() waits for them.
+func _spring_side(w: Wrestler, target: Wrestler) -> Vector3:
+	var best := Vector3.ZERO
+	var best_walk := INF
+	for out: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var spot := _ledge_spot(w, out)
+		var line := target.body_center() - spot
+		line.y = 0
+		if target.distance_to_body(spot) < Wrestler.GROUND_RANGE + 0.2 or line.length() > 3.6 \
+				or line.normalized().dot(-out) < 0.65:
+			continue
+		var to_spot := spot - w.global_position
+		to_spot.y = 0
+		var walk := to_spot.length() / Wrestler.WALK_SPEED
+		if walk < minf(best_walk, SPRING_WALK) and target.down_time_left() > walk:
+			best = out
+			best_walk = walk
+	return best
 
 
 ## If we've been trying to walk somewhere without moving, sidestep for a moment.

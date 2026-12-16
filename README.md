@@ -115,8 +115,10 @@ Press Block or Grapple to step back inside, or wait 2.5 seconds. A missed dive h
 
 **[Springboards](docs/img/springboards.webm)** — From the apron, hold toward the ring and tap Punch or Kick to jump
 onto the top rope and launch back inside. Punch drops an elbow and Kick lands a splash on
-a downed opponent. Either hits a standing opponent with a crossbody. The landing is fixed
-once you commit, so opponents can dodge. Release the direction to dive to the floor.
+a downed opponent. Either hits an opponent who is standing or getting up with a crossbody; land
+before they are steady on their feet and you miss. The landing is fixed once you commit, so
+opponents can dodge. Release the direction to dive to the floor. CPU wrestlers springboard too,
+high-flyers most of all. Catch them while they wait on the apron.
 
 **[Apron counters](docs/img/apron-combat.webm)** — From inside the ring, strike a braced opponent
 to knock them to the floor or tap Grapple at close range to suplex them back inside. From the

@@ -2,6 +2,7 @@ extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
+##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
 ##   [--roster=A,B] picks the two wrestlers (Roster indices), e.g. for --setup=entrance
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 900 --setup=move --move=<id> [--at=SECONDS] [--cam=side|front|match]
 ##     performs any moveset move, finisher or taunt (see Movesets); --at pauses that long after the
@@ -154,6 +155,17 @@ func _ready() -> void:
 					break
 			await get_tree().physics_frame
 			ca.hold_move = Vector3.ZERO
+		"cpu_springboard":
+			a.global_position = Vector3(-lim + 0.6, y, 0)
+			b.global_position = Vector3(0.38, y, 0)
+			b.rotation.y = -PI / 2
+			b._go_down()
+			b._down_left = 1.2
+			m.hud.visible = false
+			var cpu := CpuController.new(3, 5)
+			cpu._ledge_side = Vector3.LEFT
+			cpu._ledge_rolled = true
+			a.controller = cpu
 		"finisher", "reversal":
 			a.global_position = Vector3(-0.4, y, 0.3)
 			b.global_position = Vector3(0.4, y, 0.3)
