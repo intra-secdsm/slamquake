@@ -212,7 +212,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var d: Wrestler = _pin["defender"]
 	hud.show_kickout(d, d.kickout_progress())
-	if referee.is_counting() and _near_ropes(d):
+	if referee.is_counting() and d.under_ropes():
 		hud.banner("ROPE BREAK!", 1.2)
 		d.kick_out()
 
@@ -317,14 +317,6 @@ func _count_out(delta: float) -> void:
 					if opponent.legal:
 						_finish(opponent, out[0], "COUNT-OUT")
 						break
-
-
-func _near_ropes(w: Wrestler) -> bool:
-	var lim := float(Ring.spec()["post_half"]) - Wrestler.ROPE_MARGIN
-	for p in [w.global_position, w.head_position()]:
-		if absf(p.x) > lim - 0.05 or absf(p.z) > lim - 0.05:
-			return true
-	return false
 
 
 func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:

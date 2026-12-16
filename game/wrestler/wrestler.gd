@@ -309,6 +309,15 @@ func can_pin(target: Wrestler) -> bool:
 	return teammate == null or (legal and target.legal)
 
 
+## A cover leaves the defender in place. The referee and CPU share this check.
+func under_ropes() -> bool:
+	var lim := _rope_limit()
+	for p in [global_position, head_position()]:
+		if absf(p.x) > lim - 0.05 or absf(p.z) > lim - 0.05:
+			return true
+	return false
+
+
 ## Just inside the ropes from this team's apron spot.
 func entry_spot() -> Vector3:
 	var inward := -signf(apron_spot.z)

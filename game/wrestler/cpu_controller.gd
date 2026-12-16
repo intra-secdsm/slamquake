@@ -571,7 +571,7 @@ func _ground_game(w: Wrestler, target: Wrestler) -> void:
 		taunt = true      # play to the crowd for momentum while they're down
 		return
 	var pin_chance := 0.6 if target.health < 35.0 else (0.2 if target.health < 60.0 else 0.03)
-	if w.outside or target.outside:
+	if w.outside or target.outside or not w.can_pin(target) or target.under_ropes():
 		pin_chance = 0.0
 	var r := _rng.randf()
 	if r < pin_chance:
