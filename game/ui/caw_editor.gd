@@ -388,6 +388,10 @@ func _head_rows() -> Array[Dictionary]:
 		_look_enum("Hair", "hair_style"),
 		_look_color("Hair colour", "hair_color", HAIR),
 		_look_enum("Facial hair", "facial_hair"),
+		{"text": func() -> String:
+				var suffix := " Match hair" if _look.match_hair_color else ""
+				return "◀  Facial hair colour: [color]%s  ▶" % suffix,
+			"swatch": _look.facial_hair_dye, "change": _step_facial_hair_color},
 		_look_color("Eyes", "eye_color", EYES),
 		_look_enum("Face paint", "face_paint"),
 		_look_color("Paint colour", "paint_color", NEON, _wear.bind("face_paint")),
@@ -396,6 +400,16 @@ func _head_rows() -> Array[Dictionary]:
 		_look_color("Mask colour", "mask_color", NEON, _wear.bind("mask")),
 		_look_color("Mask trim", "mask_trim", NEON, _wear.bind("mask")),
 	]
+
+
+func _step_facial_hair_color(step: int) -> void:
+	# The extra stop before the first swatch follows future hair colour changes.
+	var index := -1 if _look.match_hair_color else HAIR.find(_look.facial_hair_color.to_html(false))
+	index = wrapi(index + step, -1, HAIR.size())
+	_look.match_hair_color = index == -1
+	if not _look.match_hair_color:
+		_look.facial_hair_color = Color(HAIR[index])
+		_wear("facial_hair")
 
 
 func _attire_rows() -> Array[Dictionary]:
