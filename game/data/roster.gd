@@ -1,5 +1,5 @@
 class_name Roster
-## The eight built-in wrestlers, then hidden wrestlers unlocked in career mode (Unlocks),
+## The nine built-in wrestlers, then hidden wrestlers unlocked in career mode (Unlocks),
 ## then any created wrestlers (CawStore). All characters are original.
 ##   id: stable key (saves, career)   moves: Movesets slot -> move id   stats: see Stats
 ##   theme: music track   pyro: entrance pyrotechnics style   motif: titantron graphic
@@ -119,6 +119,13 @@ static func builtin() -> Array[Dictionary]:
 					"tieup_punch_dir": "arm_drag", "tieup_kick": "snap_suplex", "tieup_kick_dir": "ddt",
 					"back_grapple": "german", "ground_punch": "knee_drop", "dive_punch": "dive_moonsault",
 					"dive_kick": "dive_splash", "taunt": "taunt_star", "finisher": "supernova"}},
+			{"id": "otis_graves", "style": "brawler", "name": "Otis Graves", "look": _otis(), "theme": "theme_grunge",
+				"color": Color("df563b"), "tagline": "THE NIGHT PORTER", "pyro": "none", "motif": "grid",
+				"stats": {"power": 3, "speed": 1, "toughness": 5, "charisma": 3},
+				"moves": {"kick": "big_boot", "running": "clothesline", "tieup_punch": "headbutt",
+					"tieup_punch_dir": "body_slam", "tieup_kick": "gutwrench", "tieup_kick_dir": "piledriver",
+					"back_grapple": "back_suplex", "ground_punch": "elbow_drop", "dive_punch": "dive_elbow",
+					"dive_kick": "dive_headbutt", "taunt": "taunt_roar", "finisher": "clock_out"}},
 		]
 	return _builtin
 
@@ -431,6 +438,31 @@ static func _nova() -> WrestlerLook:
 	l.pads_color = Color("8c0b37")
 	l.boots_color = Color("fff0ce")
 	l.boot_top = 0.44
+	return l
+
+
+static func _otis() -> WrestlerLook:
+	var l := WrestlerLook.new()
+	_face(l, 0.52, -0.18, 0.61, 0.74, 0.52, 0.35, -0.22)
+	l.mass = 0.88
+	l.gut = 0.84
+	l.muscle = 0.22
+	l.skin_color = Color("d39474")
+	l.hair_style = "long"
+	l.facial_hair = "beard"
+	l.hair_color = Color("381f19")
+	l.mask = "patchwork"
+	l.mask_color = Color("80382a")
+	l.mask_trim = Color("edbc75")
+	l.bloodied_button_up = true
+	l.shirt_color = Color("f8f5e9")
+	l.tights = true
+	l.kneepads = false
+	l.trunks_color = Color("24232b")
+	l.tights_color = l.trunks_color
+	l.trim_color = Color("4c3226")
+	l.boots_color = Color("170f10")
+	l.pads_color = Color("342323")
 	return l
 
 

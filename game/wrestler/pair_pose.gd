@@ -66,6 +66,24 @@ func _fit(sk: Skeleton3D, clip: String, t: float) -> void:
 			# Sweep across the opponent's upper chest at their own height.
 			var target := Vector3(0.1, 1.43, 1.04) * contact.ratio
 			_reach(sk, "R", target, _hold(t, 0.66, 0.79, 0.82, 0.96))
+		"clock_out_a":
+			_reach(sk, "L", Vector3(0.36, 0.19, -0.20), _hold(t, 1.05, 1.17, 1.27, 1.52))
+		"clock_out_d":
+			# Fold at the waist under the left arm. Adjust the bend for the
+			# attacker's height while the boots stay on the mat until takeoff.
+			var hold := _hold(t, 0.04, 0.36, 0.79, 1.13)
+			_turn(sk, "hips", Vector3.RIGHT, 0.88 * hold)
+			_turn(sk, "spine", Vector3.RIGHT, 2.1 * delta * hold)
+			var grip := Vector3(0.23, 0.0, 0.32) * contact.ratio
+			offset = (grip - _point(sk, "head")) * hold
+			offset.y = (0.03 - minf(_point(sk, "toe.L").y, _point(sk, "toe.R").y)) * hold
+			# Follow the falling shoulder until impact, then roll clear.
+			var flight := _hold(t, 0.79, 0.96, 1.27, 1.55)
+			var fall := smoothstep(0.98, 1.27, t)
+			var anchor := Vector3(0.30, lerpf(1.53, 0.16, fall), lerpf(0.04, -0.39, smoothstep(0.91, 1.20, t)))
+			var head := _point(sk, "head")
+			offset = offset.lerp(anchor * contact.ratio - head, flight)
+			offset.y = maxf(offset.y, 0.12 - head.y)
 		"last_chime_d":
 			# Keep the inverted head beside the supporting shoulder during the hold.
 			var grip := Vector3(0.29, 1.38, 0.19) * contact.ratio

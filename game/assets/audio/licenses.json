@@ -266,6 +266,13 @@
     "notes": "procedurally synthesized impact"
   },
   {
+    "file": "sfx/clock_out.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized"
+  },
+  {
     "file": "sfx/clothesline.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",

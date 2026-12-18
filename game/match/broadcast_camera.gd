@@ -30,6 +30,7 @@ const SHOTS := {
 	"supernova": [0.72, Vector3(-38, 15, 4.2), Vector3(-12, 6, 3.8), Vector3(8, 30, 3.2)],
 	"riot_spiral": [0.56, Vector3(-36, 23, 3.8), Vector3(-15, 16, 3.6), Vector3(24, 8, 3.1)],
 	"last_chime": [0.68, Vector3(22, 8, 3.7), Vector3(5, -5, 4.6), Vector3(-6, 31, 4.2)],
+	"clock_out": [0.60, Vector3(-26, 15, 3.9), Vector3(-12, 5, 3.6), Vector3(9, 29, 3.9)],
 }
 var _shot: Array
 var _impact := 0.0

@@ -17,6 +17,7 @@ const BRAGS := {
 	"kai_breakwater": "I paddle out into bigger trouble than you every morning, dude.",
 	"overclock": "Scanning... threat level: negligible. Victory probability: one hundred percent.",
 	"nova_reyes": "Look up. That's where I'll be when you're flat on your back.",
+	"otis_graves": "I keep the keys. I know which doors stick. You won’t get far.",
 	"roxy_ravage": "Crank it up and hold on tight, because the hurricane doesn't knock!",
 	"mister_midnight": "Count to twelve. Then the lights go out.",
 }

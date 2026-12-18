@@ -32,6 +32,7 @@ uniform float top = 0.0;       // sports top over the chest
 uniform float kneepads = 1.0;
 uniform float wristbands = 1.0;
 uniform float elbowpads = 0.0;
+uniform bool button_up = false;
 uniform float shirt = 0.0;
 uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
 // on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit, 8 storm, 9 voltage, 10 supernova,
@@ -39,8 +40,8 @@ uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
 uniform int pattern_style : hint_range(0, 15) = 0;
 // face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic, 8 visor, 9 stardust, 10 punk
 uniform int paint_style : hint_range(0, 10) = 0;
-// luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal, 5 eclipse
-uniform int mask_style : hint_range(0, 5) = 0;
+// luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal, 5 eclipse, 6 patchwork
+uniform int mask_style : hint_range(0, 6) = 0;
 // tattoo (left side): 0 none, 1 armband, 2 sleeve, 3 chest
 uniform int tattoo_style : hint_range(0, 3) = 0;
 uniform vec3 expression; // lid closure, brow tension, jaw
@@ -161,13 +162,15 @@ vec3 laces(vec2 q, float px, vec3 base, inout float foil) {
 #include "res://fx/overclock.gdshaderinc"
 #include "res://fx/headliner_gear.gdshaderinc"
 
+#include "res://fx/night_porter.gdshaderinc"
+
 void vertex() {
 	rest = vec3((UV.x - 0.5) * 4.0, ((1.0 - UV2.y) - 0.5) * 4.0, (1.0 - UV.y) * 4.0);
 	limb_t = UV2.x;
 	region = COLOR;
 	float lungs = smoothstep(1.16, 1.34, rest.z) * (1.0 - smoothstep(1.46, 1.55, rest.z));
 	VERTEX += NORMAL * region.a * lungs * effort.x * 0.012;
-	if (pattern_style == 7 && rest.x < 0.0 && shirt < 0.5) {
+	if (pattern_style == 7 && rest.x < 0.0 && shirt < 0.5 && !button_up) {
 		// Lift the deltoid shell clear of the biceps and give the forearm
 		// panels thickness. Fade out at the joints so the rig can still bend.
 		float s = dot(rest - vec3(-0.21, 0.03, 1.52), vec3(-0.765, -0.048, -0.642));
@@ -463,6 +466,9 @@ void fragment() {
 	// shirt: torso above the waist plus short sleeves
 	float torso = 1.0 - arm - leg - head;
 	float shirt_m = shirt * max(clamp(torso, 0.0, 1.0) * step(waist - 0.01, z), arm * (1.0 - smoothstep(0.24, 0.26, limb_t)));
+	if (button_up) {
+		shirt_m = max(clamp(torso, 0.0, 1.0) * fill(waist - z, px), arm * (1.0 - smoothstep(0.32, 0.33, limb_t)));
+	}
 	shirt_m *= 1.0 - head;
 	float stripe = 0.0;
 	if (stripes > 0.0) {
@@ -470,7 +476,11 @@ void fragment() {
 		float ang = atan(p.x, -p.y) / TAU + 0.5;
 		stripe = fill((abs(fract(ang * stripes - 0.25) - 0.5) - 0.25) * TAU * 0.17 / stripes, px);
 	}
-	col = mix(col, mix(shirt_color, stripe_color, stripe), shirt_m);
+	if (button_up && shirt_m > 0.0) {
+		col = mix(col, porter_shirt(p, px, arm, limb_t), shirt_m);
+	} else {
+		col = mix(col, mix(shirt_color, stripe_color, stripe), shirt_m);
+	}
 
 	// Plumage replaces only the garments actually worn.
 	float foil = 0.0;
@@ -525,7 +535,11 @@ void fragment() {
 
 	// luchador mask over the head (and the neck down to the collar), outlined in the trim colour
 	float mask_m = 0.0;
-	if (mask_style >= 4) {
+	if (mask_style == 6) {
+		if (head > 0.5) {
+			mask_m = patchwork_mask(vec2(hu, z), px, col, foil);
+		}
+	} else if (mask_style >= 4) {
 		if (z >= 1.39 - px) {
 			if (mask_style == 4) {
 				mask_m = apply_quetzal_mask(hp, ax, arm, px, col, foil);

@@ -203,12 +203,13 @@ same 12-point budget for everyone); the CPU fights each one in character.
 | Kai Breakwater — "Hang Ten. Hit Hard." | showman | Wipeout (spear) | surf rock |
 | Overclock — "The Cybernetic Superstar" | powerhouse | System Crash (spinebuster) | industrial techno |
 | Nova Reyes — "Brighter Than a Thousand Suns" | high-flyer | Supernova (fireman's-carry driver) | eurodance |
+| Otis Graves — "The Night Porter" | brawler | Clock Out (delayed DDT) | grunge |
 | Roxy Ravage (career unlock) | brawler | Riot Spiral (spinning lariat) | heavy metal |
 | Mister Midnight (career unlock) | technician | Last Chime (delayed vertical suplex) | organ and chimes |
 
 **[Create-a-Wrestler](docs/img/menu-attire.png)** (main menu): start fresh or copy a roster wrestler, then edit the profile
 (name, nickname, colour, entrance theme, pyro, titantron), body (type, height, build, muscle, gut,
-skin), head (hair, facial hair, face paint, masks), attire (trunks, tights, singlet, top, patterns,
+skin), head (hair, facial hair, face paint, masks), attire (trunks, tights, singlet, top, bloodied button-up, patterns,
 boots, pads, tattoos), every move slot including the finisher, and stats. The wrestler is previewed
 live, moves play as you pick them, and names can be entered with a pad. Click a tab or use
 Q/E or LB/RB to switch categories. Created wrestlers are saved

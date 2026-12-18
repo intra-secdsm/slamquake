@@ -28,9 +28,9 @@ func after_all() -> void:
 	CawStore.reload()
 
 
-func test_eight_original_wrestlers() -> void:
+func test_nine_original_wrestlers() -> void:
 	var r := Roster.builtin()
-	assert_eq(r.size(), 8)
+	assert_eq(r.size(), 9)
 	var ids := {}
 	var finishers := {}
 	for e in r:
@@ -43,8 +43,8 @@ func test_eight_original_wrestlers() -> void:
 		assert_eq(Stats.total(e["stats"]), Stats.BUDGET, "%s spends the whole budget" % e["name"])
 		for slot_id in e["moves"]:
 			assert_true(e["moves"][slot_id] in Movesets.slot(slot_id)["options"], "%s: %s" % [e["name"], slot_id])
-	assert_eq(ids.size(), 8, "unique ids")
-	assert_eq(finishers.size(), 8, "everyone has their own finisher")
+	assert_eq(ids.size(), 9, "unique ids")
+	assert_eq(finishers.size(), 9, "everyone has their own finisher")
 
 
 func test_slot_defaults_are_built() -> void:
@@ -215,7 +215,7 @@ func test_every_wrestler_has_a_face_of_their_own() -> void:
 		seen[face] = e["id"]
 
 
-func test_career_unlocks_complete_ten_unique_playable_finishers() -> void:
+func test_career_unlocks_complete_eleven_unique_playable_finishers() -> void:
 	var used := {}
 	for entry in Roster.builtin() + Roster.hidden():
 		var id: String = entry.moves.finisher
@@ -227,4 +227,4 @@ func test_career_unlocks_complete_ten_unique_playable_finishers() -> void:
 		assert_eq(move.anim_a, id + "_a")
 		assert_eq(move.anim_d, id + "_d")
 		assert_between(float(move.events.impact), float(move.reversal), float(move.length))
-	assert_eq(used.size(), 10)
+	assert_eq(used.size(), 11)

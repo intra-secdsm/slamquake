@@ -65,6 +65,8 @@ const ALL := {
 		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
 	"last_chime": {"name": "Last Chime", "damage": 32.0, "end_a": "getup", "end_d": "down", "sfx": "last_chime",
 		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"clock_out": {"name": "Clock Out", "damage": 32.0, "end_a": "getup", "end_d": "down", "sfx": "clock_out",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
 }
 
 

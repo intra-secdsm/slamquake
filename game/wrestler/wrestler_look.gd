@@ -33,7 +33,7 @@ var hair_style: String = "mullet"
 @export_enum("none", "warrior", "skull", "half", "stripes", "star", "cyber", "optic", "visor", "stardust", "punk") var face_paint: String = "none"
 @export var paint_color: Color = Color(0.95, 0.95, 0.95)
 @export var paint_color2: Color = Color(0.05, 0.05, 0.05)
-@export_enum("none", "classic", "wings", "half", "quetzal", "eclipse") var mask: String = "none"   ## luchador masks
+@export_enum("none", "classic", "wings", "half", "quetzal", "eclipse", "patchwork") var mask: String = "none"   ## masks
 @export var mask_color: Color = Color(0.1, 0.75, 0.35)
 @export var mask_trim: Color = Color(1.0, 0.85, 0.1)
 
@@ -55,6 +55,7 @@ var hair_style: String = "mullet"
 @export var top: bool = false                             ## sports top / crop top
 @export var top_color: Color = Color(0.85, 0.05, 0.35)
 @export var shirt: bool = false
+@export var bloodied_button_up: bool = false
 @export var shirt_color: Color = Color(0.95, 0.95, 0.95)
 @export var stripe_color: Color = Color(0.05, 0.05, 0.05)
 @export_range(0, 24) var stripes: int = 0

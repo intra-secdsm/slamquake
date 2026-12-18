@@ -30,6 +30,7 @@ POSES = {
     "overclock": (CHARGE, merge(ROBOT, ARM_UP_L, ARM_UP_R, FISTS), -32),
     "nova_reyes": (HIPS_BOTH, merge(SKY, arm("R", 106, 5)), 20),
     "roxy_ravage": (SALUTE, merge(FLEX, HIP_L, arm("R", 56, 122, -68), {"chest": {"lean": -8}}), -16),
+    "otis_graves": (CHARGE, merge(STANCE, OPEN, arm("R", 71, 47, -50), arm("L", -27, 20)), -24),
     "mister_midnight": (THINK, merge(WINGS, sym(arm("L", 24, 18, -60, 12))), 12),
 }
 

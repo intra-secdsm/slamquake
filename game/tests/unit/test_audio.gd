@@ -117,7 +117,7 @@ func test_every_walkout_has_stereo_music_and_a_matching_victory_cue() -> void:
 	assert_true(ResourceLoader.exists("res://assets/audio/music/victory_title.wav"))
 
 
-func test_all_ten_wrestlers_have_a_signature_theme_and_victory() -> void:
+func test_all_wrestlers_have_a_signature_theme_and_victory() -> void:
 	var heard := {}
 	for entry in Roster.builtin() + Roster.hidden():
 		var theme: String = entry.theme

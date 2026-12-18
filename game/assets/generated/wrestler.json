@@ -737,6 +737,52 @@
         "yaw": 0.0
       }
     },
+    "clock_out_a": {
+      "events": {
+        "impact": 1.27
+      },
+      "length": 2.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "clock_out_d": {
+      "events": {
+        "impact": 1.27
+      },
+      "length": 2.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          1.2
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.8
+        ],
+        "yaw": 180
+      }
+    },
     "clothesline": {
       "events": {
         "hit": 0.2
@@ -1370,6 +1416,28 @@
       "stride": 1.536
     },
     "entrance_nova_reyes": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "entrance_otis_graves": {
       "events": {},
       "length": 0.8,
       "loop": true,
@@ -2052,6 +2120,27 @@
     "idle_nova_reyes": {
       "events": {},
       "length": 1.1333333333333333,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
+    "idle_otis_graves": {
+      "events": {},
+      "length": 2.1333333333333333,
       "loop": true,
       "root_end": {
         "pos": [
@@ -3096,6 +3185,28 @@
       },
       "stride": 3.28
     },
+    "run_otis_graves": {
+      "events": {},
+      "length": 0.6666666666666666,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 3.28
+    },
     "run_overclock": {
       "events": {},
       "length": 0.6666666666666666,
@@ -3844,6 +3955,27 @@
         "yaw": 0.0
       }
     },
+    "victory_otis_graves": {
+      "events": {},
+      "length": 3.0,
+      "loop": false,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      }
+    },
     "victory_overclock": {
       "events": {},
       "length": 3.0,
@@ -4104,6 +4236,28 @@
       "stride": 1.536
     },
     "walk_nova_reyes": {
+      "events": {},
+      "length": 0.8,
+      "loop": true,
+      "root_end": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "root_start": {
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0.0
+      },
+      "stride": 1.536
+    },
+    "walk_otis_graves": {
       "events": {},
       "length": 0.8,
       "loop": true,

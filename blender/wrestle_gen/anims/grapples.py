@@ -123,6 +123,23 @@ ddt = Paired("ddt", [
     (1.4, DOWN_BACK, at(DOWN_BACK, 1.2, turn=0)),
 ], events={"impact": 0.6})
 
+# Clock Out: hold the front facelock, raise the free fist, then jump
+# backwards and drive the opponent down as the fist comes across.
+clock_out = Paired("clock_out", [
+    (0.0, TIEUP, D_TIEUP),
+    (0.36, FACELOCK_A, at(FACELOCK_D, 0.56, turn=180)),
+    (0.76, merge(FACELOCK_A, {"upper_arm.R": {"raise": 75, "swing": 5, "twist": -42},
+                              "forearm.R": {"bend": 38}, "fingers.R": {"curl": 98},
+                              "head": {"bend": -22}}), at(FACELOCK_D, 0.56, turn=180)),
+    (0.96, merge(FACELOCK_A, {"hips": {"bend": -22}, "upper_arm.R": {"raise": 52}}),
+     at(FACELOCK_D, 0.5, turn=180), {"air_a": 0.15, "air_d": 0.08}),
+    (1.13, merge(FALL_A, {"hips": {"bend": -61}}), at(merge(STIFF, {"hips": {"bend": 105}}), 0.4, turn=180),
+     {"air_a": 0.25, "air_d": 0.14}),
+    (1.27, DOWN_BACK, at(merge(STIFF, {"hips": {"bend": 125}, "spine": {"bend": 10}}), 0.32, turn=180)),
+    (1.65, DOWN_BACK, at(DOWN_BACK, 1.2)),
+    (2.0, DOWN_BACK, at(DOWN_BACK, 1.2)),
+], events={"impact": 1.27})
+
 # ---------------------------------------------------------------- rear
 
 WAIST_A = merge(STANCE, sym({"upper_arm.L": {"raise": -10, "swing": 65, "twist": -20}, "forearm.L": {"bend": 90},
@@ -267,6 +284,6 @@ corner_slump = Anim("corner_slump", [
 
 corner_exit = Anim("corner_exit", [(0.0, SLUMP), (0.35, GROGGY), (0.7, STANCE)])
 
-PAIRED = [tieup, headbutt, body_slam, suplex, ddt, german, back_body_drop, whip, pickup, cover, elbow_drop]
+PAIRED = [tieup, headbutt, body_slam, suplex, ddt, clock_out, german, back_body_drop, whip, pickup, cover, elbow_drop]
 ALL = [a for p in PAIRED for a in p.anims()] + [
     cover_hold, cover_release, kickout, stomp, down_hit, grab_whiff, corner_hit, corner_slump, corner_exit]

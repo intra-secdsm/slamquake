@@ -47,6 +47,7 @@ func test_mixed_height_finishers_meet_at_the_support_or_strike() -> void:
 	var contacts := {
 		"thunder_bomb": [1.0, "neck", "hips", 0.30],
 		"riot_spiral": [0.8, "hand.R", "chest", 0.35],
+		"clock_out": [0.76, "upper_arm.L", "head", 0.35],
 		"last_chime": [1.1, "upper_arm.L", "head", 0.35],
 		"iron_drop": [1.0, "hand.R", "neck", 0.14],
 		"volt_shock": [0.4, "upper_arm.R", "head", 0.27],
@@ -131,3 +132,12 @@ func test_apron_suplex_supports_the_waist_during_the_vertical_hold() -> void:
 			for hand in ["hand.L", "hand.R"]:
 				var gap: float = poses[0][hand].distance_to(poses[1].hips)
 				assert_lt(gap, 0.26, "%s to hips at height %.2f and time %.2f" % [hand, height, t])
+
+
+func test_clock_out_keeps_contact_in_flight_and_clears_the_mat_on_release() -> void:
+	for height in [0.88, 1.12]:
+		for t in [0.96, 1.07, 1.13, 1.27]:
+			await _start("clock_out", height, t)
+			assert_lt(poses[0]["upper_arm.L"].distance_to(poses[1]["head"]), 0.35, "height %s at %s" % [height, t])
+		await _start("clock_out", height, 1.47)
+		assert_gt(poses[1]["head"].y, 0.09)
