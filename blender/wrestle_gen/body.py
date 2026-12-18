@@ -781,12 +781,32 @@ def _set_weights(ob, weights):
 SKIN_REACH = {"upper_arm": 0.026, "clavicle": 0.02, "chest": 0.02}
 
 
-def _skin_weights(dists, sigma=0.012, max_influences=4):
+def _skin_weights(me, co, dists, sigma=0.012, max_influences=4):
     names = list(dists)
     D = np.stack([dists[n] for n in names], 1)            # (N, B)
     dmin = D.min(1, keepdims=True)
     reach = np.array([SKIN_REACH.get(n.split(".")[0], sigma) for n in names], np.float32)
     W = np.exp(-(D - dmin) / reach)
+    W /= W.sum(1, keepdims=True)
+
+    # Blend along the mesh, never through the gap between a limb and the
+    # torso. Smooth the broad shoulder socket more than the hinge joints.
+    edges = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", edges)
+    src, dst = edges.reshape(-1, 2).T
+    degree = np.maximum(np.bincount(edges, minlength=len(co)), 1)[:, None]
+    mirrored = co.copy()
+    mirrored[:, 0] = np.abs(co[:, 0])
+    strength = np.zeros(len(co), np.float32)
+    for bone, radius, amount in (("upper_arm", .20, .86), ("forearm", .11, .32),
+                                 ("hand", .065, .16), ("shin", .13, .28)):
+        distance = np.linalg.norm(mirrored - np.array(rig.head(bone + ".L")), axis=1)
+        strength = np.maximum(strength, amount * np.clip(2 - 2 * distance / radius, 0, 1))
+    for _ in range(12):
+        neighbours = np.zeros_like(W)
+        np.add.at(neighbours, src, W[dst])
+        np.add.at(neighbours, dst, W[src])
+        W += strength[:, None] * (neighbours / degree - W)
     if W.shape[1] > max_influences:
         cut = np.partition(W, -max_influences, axis=1)[:, -max_influences][:, None]
         W = np.where(W >= cut, W, 0)
@@ -804,9 +824,13 @@ def _prewarp(co, weights, params):
         # The relaxed abdomen intersects the centre of the large gut ellipsoid.
         # Start on its front side so adjacent vertices project in the same direction.
         x, y, z = co.T
-        radius2 = (x / 0.19)**2 + ((z - 1.14) / 0.22)**2
-        front = np.clip(-y / 0.075, 0, 1)
-        p[:, 1] -= 0.145 * front * np.maximum(1 - radius2, 0)**1.5
+        # Spread the sides before projection too. A narrow forward-only
+        # push sends a whole strip of the flank to the same point.
+        waist = np.clip(1 - ((z - 1.14) / 0.215)**2, 0, 1)**2
+        front = np.clip((0.055 - y) / 0.155, 0, 1)
+        belly = waist * front * np.clip((0.22 - np.abs(x)) / 0.06, 0, 1)
+        p[:, 0] += 0.32 * x * belly
+        p[:, 1] -= 0.145 * belly
     if not fem:
         return p
     for side in rig.SIDES:
@@ -891,7 +915,7 @@ def build_body(armature, quick=False):
     co = _get_co(me)
 
     _, dists = base.eval(co, want_bones=True)
-    weights = _skin_weights(dists)
+    weights = _skin_weights(me, co, dists)
     _set_weights(ob, weights)
     _write_attributes(me, co, weights)
     me.materials.append(_material("body", (0.8, 0.55, 0.42)))
@@ -914,6 +938,15 @@ def build_body(armature, quick=False):
             p[navel_area] = variant.project(co[navel_area], iters=8)
         else:
             p = variant.project(_prewarp(co, weights, overrides), iters=8)
+        if key == "heavy":
+            # Gut already smooths out the abdominal grooves. Heavy must add
+            # girth without subtracting those grooves a second time.
+            x, y, z = co.T
+            waist = np.clip((0.19 - np.abs(x)) / 0.05, 0, 1)
+            waist *= np.clip((0.20 - np.abs(z - 1.155)) / 0.075, 0, 1)
+            waist *= np.clip(-y / 0.065, 0, 1)
+            wider = co * np.array([1.22, 1.22, 1.0], np.float32)
+            p += waist[:, None] * (wider - p)
         sk = ob.shape_key_add(name=key, from_mix=False)
         sk.data.foreach_set("co", p.astype(np.float32).ravel())
 

@@ -439,3 +439,52 @@ func test_head_spring_lags_then_settles_and_resets_at_a_cut() -> void:
 	model.position.x += 5.0
 	acting.advance(STEP, null, &"", 0.0)
 	assert_eq(acting.sample.swing, Vector3.ZERO)
+
+
+func test_mass_adds_girth_without_carving_a_second_navel() -> void:
+	var mesh := model.body.mesh as ArrayMesh
+	var base: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[
+		model.body.find_blend_shape_by_name("heavy")][Mesh.ARRAY_VERTEX]
+	var relative := mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+	var smallest := INF
+	var largest := -INF
+	for i in base.size():
+		var p := base[i]
+		if absf(p.x) < 0.06 and absf(p.y - 1.15) < 0.07 and p.z > 0.075:
+			var depth := target[i].z if relative else target[i].z - p.z
+			smallest = minf(smallest, depth)
+			largest = maxf(largest, depth)
+	assert_true(is_finite(smallest), "found the front of the abdomen")
+	assert_gt(smallest, 0.015)
+	assert_lt(largest, 0.035)
+	assert_lt(largest - smallest, 0.008, "mass should add a smooth layer over the gut morph")
+
+
+func test_shoulder_skin_weights_change_gradually_across_short_edges() -> void:
+	var arrays := model.body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var stride := weights.size() / points.size()
+	var worst := 0.0
+	var checked := 0
+	for i in indices.size():
+		var a := indices[i]
+		var b := indices[i - 2 if i % 3 == 2 else i + 1]
+		var p := points[a]
+		if absf(absf(p.x) - 0.21) > 0.085 or absf(p.y - 1.46) > 0.085:
+			continue
+		if p.distance_to(points[b]) > 0.015:
+			continue
+		# Compare by bind index since influences on neighbouring vertices can reorder.
+		for j in stride:
+			var delta := weights[a * stride + j]
+			for k in stride:
+				if bones[a * stride + j] == bones[b * stride + k]:
+					delta -= weights[b * stride + k]
+			worst = maxf(worst, delta)
+		checked += 1
+	assert_gt(checked, 100)
+	assert_lt(worst, 0.15, "a short edge must not switch abruptly between chest and arm")
