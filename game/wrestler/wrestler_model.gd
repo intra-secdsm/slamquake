@@ -213,7 +213,7 @@ func apply_look() -> void:
 	var face_hidden := l.mask != "none" and l.mask != "half"
 	for style in _facial:
 		_facial[style].visible = style == l.facial_hair and not face_hidden
-	_beard_mat.set_shader_parameter("hair_color", l.hair_color)
+	_beard_mat.set_shader_parameter("hair_color", l.facial_hair_dye())
 
 	var m := _body_mat
 	m.set_shader_parameter("skin_color", l.skin_color)

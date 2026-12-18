@@ -25,7 +25,9 @@ extends Resource
 @export_enum("bald", "mullet", "mohawk", "flattop", "long", "ponytail", "spiky", "buzz", "afro", "slick", "surge", "tempest", "dynamo", "flare", "headguard", "gambit", "breaker", "riot")
 var hair_style: String = "mullet"
 @export var hair_color: Color = Color(0.15, 0.1, 0.06)
-@export_enum("none", "moustache", "goatee", "beard", "horseshoe") var facial_hair: String = "none"  ## uses hair_color
+@export_enum("none", "moustache", "goatee", "beard", "horseshoe") var facial_hair: String = "none"
+@export var match_hair_color := true
+@export var facial_hair_color := Color("16100c")
 @export var brow_color: Color = Color(0.12, 0.08, 0.05)
 @export var eye_color: Color = Color(0.25, 0.4, 0.6)
 @export_enum("none", "warrior", "skull", "half", "stripes", "star", "cyber", "optic", "visor", "stardust", "punk") var face_paint: String = "none"
@@ -60,6 +62,10 @@ var hair_style: String = "mullet"
 @export var pattern_color: Color = Color(1.0, 0.85, 0.1)
 @export_enum("none", "armband", "sleeve", "chest") var tattoo: String = "none"
 @export var tattoo_color: Color = Color(0.08, 0.1, 0.2)
+
+
+func facial_hair_dye() -> Color:
+	return hair_color if match_hair_color else facial_hair_color
 
 
 ## Every exported property as plain JSON-friendly values (colours as "#rrggbb").
