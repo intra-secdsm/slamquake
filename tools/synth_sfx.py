@@ -325,6 +325,11 @@ FINISHERS = {
     "supernova": lambda: finish(116, 66, (0, .72, boom(.86, 117)), (.02, .48, ring_out(523, .21, [1, 1.5, 2, 3]))),
     "riot_spiral": lambda: finish(118, 84, (0, .74, clang(.32, 119)), (.015, .63, ring_out(73.42, .16, [1, 1.5, 2])),
                                   (.32, .86, contact(120, 59, .09, .52, .78, canvas=1.2))),
+    "death_knell": lambda: finish(125, 42, (.01, .86, ring_out(98, .44, [1, 2.1, 3.9, 5.2]))),
+    "full_bloom": lambda: finish(126, 85, (.04, .54, whoosh(.43, 127)), (.14, .5, ring_out(660, .14, [1, 1.5, 2]))),
+    "overdrive": lambda: finish(128, 75, (0, .57, zap(.32, 129)), (.13, .6, boom(.61, 130))),
+    "hammer_fall": lambda: finish(131, 48, (0, .77, clang(.6, 132)), (.2, .61, clang(.4, 133))),
+    "cold_front": lambda: finish(134, 62, (.02, .69, crash(.68, 135)), (.06, .41, ring_out(784, .19, [1, 3, 5]))),
     "clock_out": lambda: finish(122, 59, (.012, .65, clang(.24, 123)), (.18, .52, thump(190, 70, .23, 2200, .74, 124))),
     "last_chime": lambda: finish(121, 54, (.015, .84, ring_out(174.61, .36, [1, 2.01, 2.77, 4.13, 5.43]))),
 }

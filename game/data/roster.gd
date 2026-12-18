@@ -1,5 +1,5 @@
 class_name Roster
-## The nine built-in wrestlers, then hidden wrestlers unlocked in career mode (Unlocks),
+## The fourteen built-in wrestlers, then hidden wrestlers unlocked in career mode (Unlocks),
 ## then any created wrestlers (CawStore). All characters are original.
 ##   id: stable key (saves, career)   moves: Movesets slot -> move id   stats: see Stats
 ##   theme: music track   pyro: entrance pyrotechnics style   motif: titantron graphic
@@ -8,16 +8,17 @@ class_name Roster
 ## "champion" is earned in career mode (Unlocks "pyro_champion")
 const PYRO_STYLES := ["classic", "fireworks", "flames", "sparks", "none", "champion"]
 const MOTIFS := ["grid", "storm", "bolts", "steel", "feathers", "checker", "waves", "circuit", "stars",
-	"hurricane", "midnight"]
+	"hurricane", "midnight", "cathedral", "marigold", "speedway", "magma", "prism"]
 ## Every theme a created wrestler can walk out to. Keep earlier selection indices stable.
 const THEMES := ["theme_thunder", "theme_zip", "theme_bruno", "theme_quetzal", "theme_silas", "theme_kai",
 	"theme_overclock", "theme_nova", "theme_anthem", "theme_groove", "theme_grunge",
-	"theme_roxy", "theme_midnight"]
+	"theme_roxy", "theme_midnight", "theme_vesper", "theme_foundry", "theme_frost"]
 const THEME_NAMES := {"theme_thunder": "Southside Storm", "theme_zip": "High Voltage", "theme_bruno": "Iron Wall",
 	"theme_quetzal": "Alas de Neón", "theme_silas": "Opening Gambit", "theme_kai": "Breakwater",
 	"theme_overclock": "Overclocked", "theme_nova": "Supernova", "theme_anthem": "Main Event Anthem",
 	"theme_groove": "Ringside Groove", "theme_grunge": "Flannel Fury",
-	"theme_roxy": "Hurricane Warning", "theme_midnight": "The Last Hour"}
+	"theme_roxy": "Hurricane Warning", "theme_midnight": "The Last Hour",
+	"theme_vesper": "Beneath the Belfry", "theme_foundry": "Pour the Steel", "theme_frost": "Black Ice"}
 
 static var _builtin: Array[Dictionary] = []
 static var _hidden: Array[Dictionary] = []
@@ -126,6 +127,41 @@ static func builtin() -> Array[Dictionary]:
 					"tieup_punch_dir": "body_slam", "tieup_kick": "gutwrench", "tieup_kick_dir": "piledriver",
 					"back_grapple": "back_suplex", "ground_punch": "elbow_drop", "dive_punch": "dive_elbow",
 					"dive_kick": "dive_headbutt", "taunt": "taunt_roar", "finisher": "clock_out"}},
+			{"id": "vesper_crow", "style": "powerhouse", "name": "Vesper Crow", "look": _vesper_crow(),
+				"theme": "theme_vesper", "color": Color("57e7ce"), "tagline": "THE BELL KEEPER", "pyro": "none",
+				"motif": "cathedral", "stats": {"power": 4, "speed": 1, "toughness": 4, "charisma": 3},
+				"moves": {"kick": "big_boot", "running": "shoulder_tackle", "tieup_punch": "headbutt",
+					"tieup_punch_dir": "body_slam", "tieup_kick": "suplex", "tieup_kick_dir": "piledriver",
+					"back_grapple": "atomic_drop", "ground_punch": "knee_drop", "dive_punch": "dive_headbutt",
+					"dive_kick": "dive_elbow", "taunt": "taunt_think", "finisher": "death_knell"}},
+			{"id": "marisol_vega", "style": "highflyer", "name": "Marisol Vega", "look": _marisol_vega(),
+				"theme": "theme_groove", "color": Color("ffb42e"), "tagline": "THE GOLDEN HOUR", "pyro": "fireworks",
+				"motif": "marigold", "stats": {"power": 2, "speed": 5, "toughness": 2, "charisma": 3},
+				"moves": {"kick": "dropkick", "running": "crossbody", "tieup_punch": "chop",
+					"tieup_punch_dir": "arm_drag", "tieup_kick": "snap_suplex", "tieup_kick_dir": "neckbreaker",
+					"back_grapple": "back_suplex", "ground_punch": "leg_drop", "dive_punch": "dive_moonsault",
+					"dive_kick": "dive_splash", "taunt": "taunt_wings", "finisher": "full_bloom"}},
+			{"id": "rex_redline", "style": "showman", "name": "Rex Redline", "look": _rex_redline(),
+				"theme": "theme_anthem", "color": Color("ff4935"), "tagline": "THE HUMAN HOT ROD", "pyro": "sparks",
+				"motif": "speedway", "stats": {"power": 3, "speed": 4, "toughness": 2, "charisma": 3},
+				"moves": {"kick": "superkick", "running": "running_knee", "tieup_punch": "knee_lift",
+					"tieup_punch_dir": "hip_toss", "tieup_kick": "snap_suplex", "tieup_kick_dir": "powerslam",
+					"back_grapple": "german", "ground_punch": "elbow_drop", "dive_punch": "dive_elbow",
+					"dive_kick": "dive_splash", "taunt": "taunt_zap", "finisher": "overdrive"}},
+			{"id": "amara_flint", "style": "powerhouse", "name": "Amara Flint", "look": _amara_flint(),
+				"theme": "theme_foundry", "color": Color("ff642a"), "tagline": "THE LIVING FOUNDRY", "pyro": "flames",
+				"motif": "magma", "stats": {"power": 5, "speed": 2, "toughness": 3, "charisma": 2},
+				"moves": {"kick": "big_boot", "running": "clothesline", "tieup_punch": "chop",
+					"tieup_punch_dir": "body_slam", "tieup_kick": "gutwrench", "tieup_kick_dir": "powerslam",
+					"back_grapple": "atomic_drop", "ground_punch": "elbow_drop", "dive_punch": "dive_splash",
+					"dive_kick": "dive_elbow", "taunt": "taunt_roar", "finisher": "hammer_fall"}},
+			{"id": "lucien_frost", "style": "technician", "name": "Lucien Frost", "look": _lucien_frost(),
+				"theme": "theme_frost", "color": Color("90bfff"), "tagline": "THE PERFECT FRACTURE", "pyro": "classic",
+				"motif": "prism", "stats": {"power": 3, "speed": 3, "toughness": 3, "charisma": 3},
+				"moves": {"kick": "superkick", "running": "running_knee", "tieup_punch": "chop",
+					"tieup_punch_dir": "hip_toss", "tieup_kick": "gutwrench", "tieup_kick_dir": "neckbreaker",
+					"back_grapple": "german", "ground_punch": "knee_drop", "dive_punch": "dive_headbutt",
+					"dive_kick": "dive_moonsault", "taunt": "taunt_think", "finisher": "cold_front"}},
 		]
 	return _builtin
 
@@ -463,6 +499,134 @@ static func _otis() -> WrestlerLook:
 	l.trim_color = Color("4c3226")
 	l.boots_color = Color("170f10")
 	l.pads_color = Color("342323")
+	return l
+
+
+static func _vesper_crow() -> WrestlerLook:
+	var l := WrestlerLook.new()
+	_face(l, 0.68, 0.86, 0.38, 0.91, -0.64, -0.93, -0.52)
+	l.mass = 0.57
+	l.muscle = 0.79
+	l.height = 1.12
+	l.skin_color = Color("c49f93")
+	l.hair_style = "raven"
+	l.hair_color = Color("151220")
+	l.pattern = "cathedral"
+	l.pattern_color = Color("218d84")
+	l.trunks_color = Color("151222")
+	l.trim_color = Color("b3f9ed")
+	l.boots_color = Color("090b17")
+	l.pads_color = Color("1c1731")
+	l.facial_hair = "goatee"
+	l.singlet = true
+	l.tights = true
+	l.tattoo = "sleeve"
+	l.face_paint = "warrior"
+	l.paint_color = Color("20172c")
+	l.paint_color2 = Color("234544")
+	l.eye_color = Color("aeffe6")
+	l.iris_size = 0.25
+	l.elbowpads = true
+	l.boot_top = 0.47
+	return l
+
+
+static func _marisol_vega() -> WrestlerLook:
+	var l := WrestlerLook.new()
+	_face(l, -0.51, 0.16, -0.16, -0.37, 0.73, 0.55, 0.62)
+	l.mass = -0.48
+	l.muscle = 0.44
+	l.height = 0.93
+	l.skin_color = Color("b16d47")
+	l.hair_style = "rosette"
+	l.hair_color = Color("3d191c")
+	l.pattern = "marigold"
+	l.pattern_color = Color("ff7b14")
+	l.trunks_color = Color("a71957")
+	l.trim_color = Color("ffe27c")
+	l.boots_color = Color("661137")
+	l.pads_color = Color("ffe4ac")
+	l.feminine = 1.0
+	l.top = true
+	l.top_color = Color("cd2159")
+	l.trunks_bottom = 0.90
+	l.face_paint = "stardust"
+	l.paint_color = Color("f2ab28")
+	l.paint_color2 = Color("952039")
+	l.boot_top = 0.45
+	return l
+
+
+static func _rex_redline() -> WrestlerLook:
+	var l := WrestlerLook.new()
+	_face(l, 0.91, 0.35, -0.34, 0.2, -0.19, -0.35, 0.18)
+	l.mass = 0.08
+	l.muscle = 0.82
+	l.height = 1.01
+	l.skin_color = Color("e9a779")
+	l.hair_style = "hotrod"
+	l.hair_color = Color("431a0e")
+	l.pattern = "speedway"
+	l.pattern_color = Color("ffa415")
+	l.trunks_color = Color("c82322")
+	l.trim_color = Color("fff3cb")
+	l.boots_color = Color("241b28")
+	l.pads_color = Color("b12017")
+	l.facial_hair = "horseshoe"
+	l.tights = true
+	l.tights_color = Color("231b29")
+	l.trunks_bottom = 0.79
+	l.tattoo = "armband"
+	l.boot_top = 0.34
+	return l
+
+
+static func _amara_flint() -> WrestlerLook:
+	var l := WrestlerLook.new()
+	_face(l, 0.32, -0.04, 0.57, 0.28, 0.32, -0.67, 0.88)
+	l.mass = 0.66
+	l.muscle = 0.96
+	l.height = 1.055
+	l.skin_color = Color("75412f")
+	l.hair_style = "crucible"
+	l.hair_color = Color("321619")
+	l.pattern = "magma"
+	l.pattern_color = Color("f04a1d")
+	l.trunks_color = Color("321926")
+	l.trim_color = Color("fda840")
+	l.boots_color = Color("220f1a")
+	l.pads_color = Color("3f2132")
+	l.feminine = 1.0
+	l.singlet = true
+	l.trunks_bottom = 0.74
+	l.elbowpads = true
+	l.tattoo = "armband"
+	l.boot_top = 0.39
+	return l
+
+
+static func _lucien_frost() -> WrestlerLook:
+	var l := WrestlerLook.new()
+	_face(l, -0.36, 0.53, 0.28, 0.43, -0.74, -0.39, -0.36)
+	l.mass = -0.17
+	l.muscle = 0.62
+	l.height = 1.03
+	l.skin_color = Color("c58c73")
+	l.hair_style = "glacier"
+	l.hair_color = Color("c1dcfa")
+	l.pattern = "prism"
+	l.pattern_color = Color("41cfff")
+	l.trunks_color = Color("331a78")
+	l.trim_color = Color("eefbff")
+	l.boots_color = Color("152255")
+	l.pads_color = Color("442e98")
+	l.tights = true
+	l.tights_color = Color("17225e")
+	l.eye_color = Color("609fee")
+	l.face_paint = "half"
+	l.paint_color = Color("291560")
+	l.paint_color2 = Color("60cfff")
+	l.elbowpads = true
 	return l
 
 

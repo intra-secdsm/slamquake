@@ -66,6 +66,28 @@ func _fit(sk: Skeleton3D, clip: String, t: float) -> void:
 			# Sweep across the opponent's upper chest at their own height.
 			var target := Vector3(0.1, 1.43, 1.04) * contact.ratio
 			_reach(sk, "R", target, _hold(t, 0.66, 0.79, 0.82, 0.96))
+		"death_knell_d":
+			offset = Vector3(0, 1.45, 0.30) * delta * _hold(t, 0.46, 0.80, 1.68, 1.83)
+		"full_bloom_d":
+			# Let the neck follow the jumping shoulder without pushing a taller
+			# partner's feet through the canvas.
+			var hook := _hold(t, 0.22, 0.40, 0.78, 1.06)
+			_turn(sk, "spine", Vector3.RIGHT, minf(delta, 0.0) * 1.8 * hook)
+			var head := _point(sk, "head")
+			offset = (Vector3(0.02, 1.41, 0.24) * contact.ratio - head) * hook
+			offset.y = maxf(offset.y, 0.03 - minf(_point(sk, "toe.L").y, _point(sk, "toe.R").y))
+		"overdrive_d":
+			offset = Vector3(0.24, 1.30, 0.06) * delta * _hold(t, 0.60, 0.78, 0.80, 0.98)
+		"hammer_fall_a":
+			_reach(sk, "R", Vector3(0.22, 1.16, 0.47), _hold(t, 0.58, 0.90, 0.98, 1.21))
+		"hammer_fall_d":
+			offset = _point(sk, "hips") * delta * _hold(t, 0.33, 0.58, 1.36, 1.56)
+		"cold_front_a":
+			_reach(sk, "R", Vector3(-0.08, 1.70, 0.34), _hold(t, 0.54, 0.85, 1.03, 1.29))
+		"cold_front_d":
+			# Carry the opponent across the chest, away from the attacker's face.
+			var carry := _hold(t, 0.50, 0.75, 1.03, 1.37)
+			offset = (_point(sk, "chest") * delta + Vector3(0, 0.11, 0.20) * contact.ratio) * carry
 		"clock_out_a":
 			_reach(sk, "L", Vector3(0.36, 0.19, -0.20), _hold(t, 1.05, 1.17, 1.27, 1.52))
 		"clock_out_d":

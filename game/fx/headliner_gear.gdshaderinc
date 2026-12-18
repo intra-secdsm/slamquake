@@ -47,6 +47,7 @@ void patch(float d, float width, float px, vec3 ink, inout vec3 base, inout floa
 	foil = mix(foil, stroke(d - width * 0.4, width * 0.55, px), backing);
 }
 
+#include "res://fx/signature_gear.gdshaderinc"
 #include "res://fx/contender_gear.gdshaderinc"
 
 void storm_gear(vec3 p, float px, inout vec3 base, out float foil) {
@@ -248,6 +249,8 @@ float apply_headliner_gear(vec3 p, float px, float arm, float lower, float shirt
 				havoc_gear(p, px, top_m > 0.0, base, metal);
 			} else if (pattern_style == LUNAR) {
 				lunar_gear(p, px, base, metal);
+			} else if (pattern_style >= CATHEDRAL) {
+				signature_gear(p, px, base, metal);
 			}
 			metal = max(metal, singlet_m * stroke(tank_d + 0.005, 0.005, px));
 			metal = max(metal, top_m * stroke(tank(p, 1.45, 1.345) + 0.005, 0.005, px));

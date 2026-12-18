@@ -31,6 +31,11 @@ const SHOTS := {
 	"riot_spiral": [0.56, Vector3(-36, 23, 3.8), Vector3(-15, 16, 3.6), Vector3(24, 8, 3.1)],
 	"last_chime": [0.68, Vector3(22, 8, 3.7), Vector3(5, -5, 4.6), Vector3(-6, 31, 4.2)],
 	"clock_out": [0.60, Vector3(-26, 15, 3.9), Vector3(-12, 5, 3.6), Vector3(9, 29, 3.9)],
+	"death_knell": [0.72, Vector3(-28, 12, 4.2), Vector3(-8, -5, 4.6), Vector3(18, 16, 3.9)],
+	"full_bloom": [0.57, Vector3(31, 19, 4.0), Vector3(14, 11, 3.9), Vector3(-8, 27, 3.7)],
+	"overdrive": [0.59, Vector3(20, 15, 4.3), Vector3(0, 8, 4.5), Vector3(-12, 29, 4.5)],
+	"hammer_fall": [0.68, Vector3(-32, 11, 4.1), Vector3(-18, 4, 4.4), Vector3(9, 25, 3.9)],
+	"cold_front": [0.69, Vector3(27, 10, 4.4), Vector3(6, 4, 4.5), Vector3(-12, 32, 4.5)],
 }
 var _shot: Array
 var _impact := 0.0

@@ -445,6 +445,39 @@ vec3 midnight(vec2 p, float t) {
 }
 
 
+// The five new patterns echo the embroidery on the ring gear.
+vec3 walkout(vec2 p, float t) {
+	vec3 base = vec3(0.014, 0.007, 0.034);
+	if (motif == 11) {
+		// A procession of pointed windows rising through low mist.
+		vec2 q = vec2(abs(mod(p.x + 0.14, 0.28) - 0.14), p.y);
+		float arch = q.x + 0.58 * max(q.y - 0.12, 0.0);
+		float pane = step(arch, 0.125) * (0.26 + 0.16 * sin(p.y * 8.0 - t));
+		float mist = fbm(vec2(p.x * 4.0 + t * 0.27, p.y * 7.0)) * smoothstep(0.1, -0.5, p.y);
+		return base + tint.rgb * (pane + mist + neon(arch - 0.12, 0.005) + neon(arch - 0.095, 0.002));
+	}
+	if (motif == 12) {
+		vec2 q = vec2(abs(p.x) - 0.58, p.y);
+		float petals = cos(8.0 * atan(q.y, q.x) - 2.0 * t);
+		float ring = length(q) - 0.25 - 0.067 * petals;
+		return base + tint.rgb * (neon(ring, 0.015) + 0.42 * step(ring, 0.0))
+				+ tint2.rgb * neon(length(q) - 0.105, 0.022);
+	}
+	if (motif == 13) {
+		float y = abs(p.y) - 0.17 * p.x;
+		float flag = mod(floor(11.0 * y) + floor(11.0 * p.x - 5.0 * t), 2.0);
+		return base + tint.rgb * (0.23 + 0.53 * flag * step(0.19, y)) + tint2.rgb * neon(y - 0.19, 0.008);
+	}
+	if (motif == 14) {
+		float heat = fbm(vec2(5.0 * p.x, 3.2 * p.y - 0.64 * t)) - p.y * 0.65;
+		return base + tint.rgb * smoothstep(0.29, 0.93, heat) + tint2.rgb * neon(heat - 0.78, 0.016);
+	}
+	vec2 q = rot(0.17 * t) * p;
+	float facet = abs(fract((abs(q.x) + abs(q.y) * 0.72) * 3.0 - 0.33 * t) - 0.5);
+	return base + tint.rgb * (0.14 + facet) + tint2.rgb * neon(facet - 0.45, 0.014);
+}
+
+
 void fragment() {
 	vec2 uv = UV;
 	vec2 p = vec2((uv.x - 0.5) * ASPECT, 0.5 - uv.y);    // centred, y up, |y| <= 0.5
@@ -470,6 +503,8 @@ void fragment() {
 		col = hurricane(p, t);
 	} else if (motif == 10) {
 		col = midnight(p, t);
+	} else if (motif >= 11) {
+		col = walkout(p, t);
 	} else {
 		col = grid(uv, t);
 	}

@@ -25,13 +25,13 @@ func test_never_touches_the_real_saves() -> void:
 
 
 func test_a_new_career() -> void:
-	assert_eq(c.roster.size(), 8)
+	assert_eq(c.roster.size(), Roster.builtin().size() - 1)
 	assert_false("thunder_mack" in c.roster)
 	assert_eq(c.points["thunder_mack"], 0, "a rookie starts at the bottom")
 	assert_eq(c.rank_of("thunder_mack"), c.ranking().size())
 	assert_ne(c.champion, c.partner)
 	assert_ne(c.partner, "")
-	assert_eq(c.teams.size(), 3)
+	assert_eq(c.teams.size(), 6)
 	for t in c.teams:
 		assert_false(c.partner in t)
 	assert_true(c.tag_champs in c.teams)
@@ -234,7 +234,7 @@ func test_hidden_wrestlers_are_unlocked_for_play() -> void:
 	assert_eq(Roster.all().size(), n + 1)
 	assert_eq(Roster.find("roxy_ravage"), Roster.builtin().size())
 	var d := Career.start("roxy_ravage", 2, 99)
-	assert_eq(d.roster.size(), 9, "the other nine")
+	assert_eq(d.roster.size(), Roster.builtin().size(), "all built-ins face the unlocked player")
 
 
 func _career_match(card_week: int) -> Match:
@@ -466,7 +466,7 @@ func test_a_career_as_a_created_wrestler() -> void:
 	e["name"] = "Rookie Rex"
 	CawStore.put(e)
 	var d := Career.start(e["id"], 2, 5)
-	assert_eq(d.roster.size(), 9, "all nine built-in wrestlers to face")
+	assert_eq(d.roster.size(), Roster.builtin().size(), "all built-in wrestlers to face")
 	assert_eq(d.entrants()[0]["roster"], Roster.find(e["id"]))
 	d.save()
 	CawStore.remove(e["id"])

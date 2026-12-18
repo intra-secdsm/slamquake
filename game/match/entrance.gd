@@ -13,6 +13,7 @@ const BPM := {
 	"theme_silas": 112, "theme_kai": 165, "theme_overclock": 132, "theme_nova": 140,
 	"theme_anthem": 128, "theme_groove": 95, "theme_grunge": 108, "theme_roxy": 156,
 	"theme_midnight": 78,
+	"theme_vesper": 72, "theme_foundry": 116, "theme_frost": 138,
 }
 
 var match_node: Match

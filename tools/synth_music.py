@@ -1082,6 +1082,57 @@ def midnight_theme():
     return s.render()
 
 
+def vesper_theme():
+    """A low toll answered by a wordless choir in descending minor thirds."""
+    s = Track(72, 12, 16)
+    s.room(3.4, 2400, choir=.65, organ=.36, tom=.42)
+    for bar, root in enumerate([38, 35, 38, 33, 38, 35, 34, 33, 38, 41, 35, 33]):
+        s.thump(bar, 0, 1, low=37, decay=.48)
+        s.organ(bar, 0, [root, root + 7, root + 12], 3.92, .48, leslie=.8)
+        s.choir(bar, .5, [root + 12, root + 15, root + 19], 3.4, .47)
+        s.tom(bar, 2, 37, .83)
+        if bar >= 4:
+            s.guitar(bar, 0, root, 2.5, .32)
+            s.tom(bar, 3.5, 42, .62)
+    return s.render()
+
+
+def foundry_theme():
+    """Staggered low guitar strikes, with a brass reply every fourth bar."""
+    s = Track(116, 16, 17)
+    s.room(1.4, 3400, brass=.28, snare=.4, guitar=.16)
+    for bar in range(16):
+        root = [36, 36, 39, 34][bar % 4]
+        for beat in (0, .75, 1.5, 2.5, 3):
+            s.guitar(bar, beat, root, .42, .52, mute=beat != 0)
+            s.bass(bar, beat, root - 12, .45, .62)
+            s.thump(bar, beat, .85, low=46, drive=.74)
+        s.crack(bar, 2, .95, body=158, drive=.68)
+        if bar % 4 == 3:
+            for beat, n in [(0, 5), (1.5, 3), (2.5, 2)]:
+                s.brass(bar, beat, [48 + n, 55 + n], 1.15, .48)
+    return s.render()
+
+
+def frost_theme():
+    """A glassy arpeggio over a half-time electronic beat."""
+    s = Track(138, 16, 18)
+    s.room(2.6, 5300, lead=.45, snare=.28, harpsichord=.32)
+    for bar in range(16):
+        root = [42, 38, 45, 40][bar % 4]
+        for i, n in enumerate((0, 7, 15, 19, 12, 7, 15, 7)):
+            s.harpsichord(bar, i / 2, root + 12 + n, .46, .31)
+            s.hat(bar, i / 2, .15)
+        s.bass(bar, 0, root - 12, 3.8, .7)
+        s.thump(bar, 0, .92)
+        s.thump(bar, 2.75, .73)
+        s.crack(bar, 2, .64)
+        if bar >= 4:
+            s.lead(bar, 0, root + 24, 1.42, .34)
+            s.lead(bar, 1.5, root + 19, 2.36, .29)
+    return s.render()
+
+
 def reprise(theme, bpm, tonic):
     """Quote the opening bar at its original tempo, then resolve with a two-hit stop."""
     s = Track(bpm, 3, tonic)
@@ -1166,7 +1217,8 @@ def main():
         ("overclock", overclock_theme, 132, 41), ("nova", nova_theme, 140, 44),
         ("roxy", roxy_theme, 156, 38), ("midnight", midnight_theme, 78, 41),
         ("anthem", anthem_theme, 128, 45), ("groove", groove_theme, 95, 38),
-        ("grunge", grunge_theme, 108, 38),
+        ("grunge", grunge_theme, 108, 38), ("vesper", vesper_theme, 72, 38),
+        ("foundry", foundry_theme, 116, 36), ("frost", frost_theme, 138, 42),
     ]:
         theme = score()
         write(MUSIC / f"theme_{name}.wav", theme, tone=5100)

@@ -47,6 +47,11 @@ func test_mixed_height_finishers_meet_at_the_support_or_strike() -> void:
 	var contacts := {
 		"thunder_bomb": [1.0, "neck", "hips", 0.30],
 		"riot_spiral": [0.8, "hand.R", "chest", 0.35],
+		"death_knell": [1.24, "hand.L", "hips", 0.29],
+		"full_bloom": [0.77, "upper_arm.L", "head", 0.29],
+		"overdrive": [0.78, "hand.L", "head", 0.27],
+		"hammer_fall": [0.94, "hand.R", "hips", 0.32],
+		"cold_front": [0.98, "hand.R", "chest", 0.30],
 		"clock_out": [0.76, "upper_arm.L", "head", 0.35],
 		"last_chime": [1.1, "upper_arm.L", "head", 0.35],
 		"iron_drop": [1.0, "hand.R", "neck", 0.14],

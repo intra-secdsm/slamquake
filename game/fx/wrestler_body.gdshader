@@ -36,8 +36,8 @@ uniform bool button_up = false;
 uniform float shirt = 0.0;
 uniform float stripes = 0.0;   // vertical stripes around the shirt (0 = plain)
 // on trunks, tights and singlet: 0 none, 1 stripe, 2 flames, 3 stars, 4 bolt, 5 split, 6 plumage, 7 circuit, 8 storm, 9 voltage, 10 supernova,
-// 11 iron, 12 checkmate, 13 surf, 14 havoc, 15 lunar
-uniform int pattern_style : hint_range(0, 15) = 0;
+// 11 iron, 12 checkmate, 13 surf, 14 havoc, 15 lunar, 16 cathedral, 17 marigold, 18 speedway, 19 magma, 20 prism
+uniform int pattern_style : hint_range(0, 20) = 0;
 // face paint: 0 none, 1 warrior, 2 skull, 3 half, 4 stripes, 5 star, 6 cyber, 7 optic, 8 visor, 9 stardust, 10 punk
 uniform int paint_style : hint_range(0, 10) = 0;
 // luchador mask: 0 none, 1 classic, 2 wings, 3 half (hero mask), 4 quetzal, 5 eclipse, 6 patchwork

@@ -267,6 +267,11 @@ func test_last_five_presets_switch_gear_on_the_same_preview() -> void:
 		"kai_breakwater": ["breaker", "surf", 13],
 		"roxy_ravage": ["riot", "havoc", 14],
 		"mister_midnight": ["eclipse", "lunar", 15],
+		"vesper_crow": ["raven", "cathedral", 16],
+		"marisol_vega": ["rosette", "marigold", 17],
+		"rex_redline": ["hotrod", "speedway", 18],
+		"amara_flint": ["crucible", "magma", 19],
+		"lucien_frost": ["glacier", "prism", 20],
 	}
 	for entry in Roster.builtin() + Roster.hidden():
 		if not designs.has(entry.id):
@@ -367,7 +372,7 @@ func test_each_roster_motion_has_a_dedicated_victory_pose() -> void:
 			var victory := "victory_" + clip.trim_prefix("entrance_")
 			assert_true(model.has_animation(victory), victory)
 			count += 1
-	assert_eq(count, 11)
+	assert_eq(count, Roster.builtin().size() + Roster.hidden().size())
 
 
 func test_title_meshes_share_one_spine_mount_and_follow_the_look() -> void:

@@ -204,6 +204,11 @@ same 12-point budget for everyone); the CPU fights each one in character.
 | Overclock — "The Cybernetic Superstar" | powerhouse | System Crash (spinebuster) | industrial techno |
 | Nova Reyes — "Brighter Than a Thousand Suns" | high-flyer | Supernova (fireman's-carry driver) | eurodance |
 | Otis Graves — "The Night Porter" | brawler | Clock Out (delayed DDT) | grunge |
+| Vesper Crow — "The Bell Keeper" | powerhouse | Death Knell (delayed jumping piledriver) | gothic choir |
+| Marisol Vega — "The Golden Hour" | high-flyer | Full Bloom (vaulting neckbreaker) | funk |
+| Rex Redline — "The Human Hot Rod" | showman | Overdrive (double-pump snap suplex) | stadium rock |
+| Amara Flint — "The Living Foundry" | powerhouse | Hammer Fall (turning powerslam) | industrial rock |
+| Lucien Frost — "The Perfect Fracture" | technician | Cold Front (rocking gutwrench suplex) | electronic |
 | Roxy Ravage (career unlock) | brawler | Riot Spiral (spinning lariat) | heavy metal |
 | Mister Midnight (career unlock) | technician | Last Chime (delayed vertical suplex) | organ and chimes |
 

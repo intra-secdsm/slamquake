@@ -21,6 +21,20 @@
     "notes": "procedurally synthesized music"
   },
   {
+    "file": "music/theme_foundry.wav",
+    "source": "tools/synth_music.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized music"
+  },
+  {
+    "file": "music/theme_frost.wav",
+    "source": "tools/synth_music.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized music"
+  },
+  {
     "file": "music/theme_groove.wav",
     "source": "tools/synth_music.py",
     "author": "generated (this project)",
@@ -98,6 +112,13 @@
     "notes": "procedurally synthesized music"
   },
   {
+    "file": "music/theme_vesper.wav",
+    "source": "tools/synth_music.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized music"
+  },
+  {
     "file": "music/theme_zip.wav",
     "source": "tools/synth_music.py",
     "author": "generated (this project)",
@@ -120,6 +141,20 @@
   },
   {
     "file": "music/victory_bruno.wav",
+    "source": "tools/synth_music.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized music"
+  },
+  {
+    "file": "music/victory_foundry.wav",
+    "source": "tools/synth_music.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized music"
+  },
+  {
+    "file": "music/victory_frost.wav",
     "source": "tools/synth_music.py",
     "author": "generated (this project)",
     "license": "CC0-1.0",
@@ -203,6 +238,13 @@
     "notes": "procedurally synthesized music"
   },
   {
+    "file": "music/victory_vesper.wav",
+    "source": "tools/synth_music.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized music"
+  },
+  {
     "file": "music/victory_zip.wav",
     "source": "tools/synth_music.py",
     "author": "generated (this project)",
@@ -280,6 +322,13 @@
     "notes": "procedurally synthesized impact"
   },
   {
+    "file": "sfx/cold_front.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized impact"
+  },
+  {
     "file": "sfx/cross.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
@@ -350,6 +399,13 @@
     "notes": "procedurally synthesized"
   },
   {
+    "file": "sfx/death_knell.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized impact"
+  },
+  {
     "file": "sfx/dropkick.wav",
     "source": "tools/synth_sfx.py",
     "author": "generated (this project)",
@@ -362,6 +418,20 @@
     "author": "generated (this project)",
     "license": "CC0-1.0",
     "notes": "procedurally synthesized"
+  },
+  {
+    "file": "sfx/full_bloom.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized impact"
+  },
+  {
+    "file": "sfx/hammer_fall.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized impact"
   },
   {
     "file": "sfx/hit_heavy.wav",
@@ -411,6 +481,13 @@
     "author": "generated (this project)",
     "license": "CC0-1.0",
     "notes": "procedurally synthesized placeholder"
+  },
+  {
+    "file": "sfx/overdrive.wav",
+    "source": "tools/synth_sfx.py",
+    "author": "generated (this project)",
+    "license": "CC0-1.0",
+    "notes": "procedurally synthesized impact"
   },
   {
     "file": "sfx/parry.wav",

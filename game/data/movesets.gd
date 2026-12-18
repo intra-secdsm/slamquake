@@ -30,7 +30,8 @@ const SLOTS := [
 			"taunt_shaka", "taunt_robot", "taunt_star"]},
 	{"id": "finisher", "label": "Finisher", "input": "Taunt with a SPECIAL",
 		"default": "thunder_bomb", "options": ["thunder_bomb", "volt_shock", "iron_drop", "quetzal_rana",
-			"checkmate", "wipeout", "system_crash", "supernova", "riot_spiral", "last_chime", "clock_out"]},
+			"checkmate", "wipeout", "system_crash", "supernova", "riot_spiral", "last_chime", "clock_out",
+			"death_knell", "full_bloom", "overdrive", "hammer_fall", "cold_front"]},
 ]
 
 ## Display names for moves that don't carry their own (finishers have "name" in Grapples).
