@@ -1,6 +1,7 @@
 extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
+##   --setup=stands [--venue=tv|gym|beach|underground|spectacular] [--roar]
 ##   --setup=contact --contact-falls --contact=ropes|body|debris [--at=SECONDS]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
@@ -37,6 +38,21 @@ var _cam_side := 1.0
 
 
 func _ready() -> void:
+	if DevTools.get_arg("setup") == "stands":
+		var venue := DevTools.get_arg("venue", "tv")
+		if not Venues.NAMES.has(venue):
+			venue = "tv"
+		add_child(ArenaLighting.new(venue))
+		var arena := Arena.new(venue)
+		add_child(arena)
+		arena.heat = 0.5
+		var camera := Camera3D.new()
+		add_child(camera)
+		camera.fov = 42
+		camera.look_at_from_position(Vector3(4, 2.15, -0.3), Vector3(9, 1.9, -1.6))
+		if DevTools.has_arg("roar"):
+			arena.crowd.react(Crowd.Reaction.ROAR)
+		return
 	GameState.rules = "nodq"
 	Settings.entrances = DevTools.get_arg("setup", "") == "entrance"
 	GameState.match_entrants = [
