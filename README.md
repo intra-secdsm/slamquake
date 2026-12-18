@@ -16,7 +16,19 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 ![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
 ![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
 
-### New in 1.07
+### New in 1.08
+
+Resculpted wrestlers with more natural skin, eyes and hair, new ring lighting, and crowds that clap,
+look around and wear their own jerseys. Created wrestlers can colour their facial hair separately.
+
+![Thunder Mack, Bruno Kessler, Nova Reyes and Kai Breakwater in 1.07 and 1.08](docs/img/wrestlers-1.08.png)
+![Fans in the front rows at the Championship Spectacular](docs/img/crowd-1.08.png)
+![Four created wrestlers with matching, white, auburn and pink facial hair](docs/img/facial-hair-colour.png)
+
+Everything else that changed is in the [changelog](CHANGELOG.md).
+
+<details>
+<summary>New in 1.07</summary>
 
 Springboard attacks off the top rope, sculpted championship belts, wrestlers who wince, shout and
 tire, new finishers for Roxy Ravage and Mister Midnight, and a broadcast look for every menu. CPU
@@ -30,7 +42,8 @@ Watch the [springboards](docs/img/springboards.webm), the [two new finishers](do
 and [Thunder Mack and Nova in motion](docs/img/expressions.webm) as they wince, shout and catch
 their breath. There is also an experimental preview of
 [full-body falls](docs/RAGDOLL.md#experimental-full-body-contacts).
-Everything else that changed is in the [changelog](CHANGELOG.md).
+
+</details>
 
 <details>
 <summary>New in 1.06</summary>

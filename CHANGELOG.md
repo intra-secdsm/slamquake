@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.08 (2026-12-18)
+
+Better-looking wrestlers and livelier crowds. Bodies, skin, eyes and hair are reworked, the ring has
+new lighting, and the fans in every arena look and cheer differently. Created wrestlers can give
+their facial hair its own colour. Controls are unchanged, and 1.07 career, Create-a-Wrestler and
+settings files carry over as they are.
+
+### Wrestlers
+- **Resculpted bodies.** Shoulders, arms, chest and abs have more definition, and shoulders,
+  elbows, wrists and knees bend more smoothly, with fewer folds under raised arms.
+- **Rounder bellies.** Big guts no longer fold at the navel, and abs fade as the belly grows.
+- **Skin looks less like plastic,** with softer highlights. Irises, brows and eyelids are shaded.
+- **Hair and beards show their strands.**
+
+### Create-a-Wrestler
+- **Facial hair can have its own colour.** Head → *Facial hair colour* offers *Match hair* or any of
+  the 14 hair colours. Saved wrestlers keep matching their hair.
+
+### Arenas
+- **New ring lighting:** an angled key light with rebalanced fill and rim lights, and softer
+  shadows across the wrestlers.
+- **Livelier crowds.** Fans vary in build, hair, shirts, shoes, wrist tape and faces. Some wear
+  numbered jerseys, shorts, face paint or the venue's colours. They clap, glance around and blink,
+  and hold up crown and number-one signs as well as the old ones.
+- **The house lights sweep the seats** instead of the empty floor, and turn back before the
+  entrance. The upper tiers are dimmer.
+
+### For developers
+- `tools/character_shots.sh <dir>` takes seven repeatable wrestler captures for comparing builds.
+- `look_lineup.tscn` takes `--venue`, `--face` and `--effort`. `env_shots.tscn` takes
+  `--setup=stands [--venue=...] [--roar]` for a close look at the front rows.
+- 12 new tests cover the changes above.
+
 ## 1.07 (2026-12-16)
 
 Smarter CPU pins and an experimental preview of full-body falls. This is the first public release
