@@ -267,3 +267,38 @@ func test_leaving_a_preview_keeps_a_smaller_lineup_small() -> void:
 	stage.end_preview()
 	var shown := stage._models.filter(func(m: WrestlerModel) -> bool: return m.visible).size()
 	assert_eq(shown, 2, "the two extra models from the tag lineup stay hidden")
+
+
+func test_facial_hair_colour_tracks_hair_until_an_override_is_saved() -> void:
+	_press("★  NEW WRESTLER")
+	ed._set_tab(CawEditor.TABS.find("HEAD"))
+	_step("Hair colour", 1)
+	var beard := stage._hero._beard_mat
+	assert_eq(beard.get_shader_parameter("hair_color"), ed._look.hair_color)
+	assert_string_contains(ed._rows[_row("Facial hair colour")].text, "Match hair")
+	_step("Facial hair colour", -1)
+	var dye := Color(CawEditor.HAIR.back())
+	assert_ne(ed._look.facial_hair, "none")
+	assert_eq(beard.get_shader_parameter("hair_color"), dye)
+	_step("Hair colour", 1)
+	_step("Facial hair:", 1)
+	assert_eq(beard.get_shader_parameter("hair_color"), dye)
+	assert_eq(ed._defs[_row("Facial hair colour")]["swatch"].call(), dye)
+	_press("★  SAVE")
+	CawStore.reload()
+	var saved: WrestlerLook = CawStore.entries()[0]["look"]
+	assert_eq(saved.facial_hair_dye(), dye)
+	assert_ne(saved.hair_color, dye)
+	_step("Facial hair colour", 1)
+	_step("Hair colour", 1)
+	assert_eq(beard.get_shader_parameter("hair_color"), ed._look.hair_color)
+	_press("★  SAVE")
+	CawStore.reload()
+	assert_true(CawStore.entries()[0]["look"].match_hair_color)
+
+
+func test_older_looks_match_the_current_hair_colour() -> void:
+	var look := WrestlerLook.from_dict({"facial_hair": "beard", "hair_color": "#00e5ff"})
+	assert_eq(look.facial_hair_dye(), Color("00e5ff"))
+	look.hair_color = Color("ff2bd6")
+	assert_eq(look.facial_hair_dye(), look.hair_color)

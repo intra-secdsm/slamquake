@@ -45,7 +45,7 @@ uniform int mask_style : hint_range(0, 5) = 0;
 uniform int tattoo_style : hint_range(0, 3) = 0;
 uniform vec3 expression; // lid closure, brow tension, jaw
 uniform vec3 effort; // inhale, sweat, fatigue
-uniform float skin_roughness = 0.42;
+uniform float skin_roughness = 0.54;
 uniform float rim_strength = 0.35;
 uniform vec3 aura_color : source_color = vec3(1.0, 0.78, 0.15);
 uniform float aura = 0.0;      // SPECIAL banked: glowing edges
@@ -202,12 +202,17 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 
 	// eyebrows: two arched strokes above the eye sockets
-	float arch = 1.8195 + mix(0.009, 0.012, feminine) * sin(clamp((ax - 0.012) / 0.045, 0.0, 1.0) * 3.14159);
+	float arch = 1.8145 + mix(0.009, 0.012, feminine) * sin(clamp((ax - 0.012) / 0.045, 0.0, 1.0) * 3.14159);
+	arch += 0.005 * smoothstep(0.012, 0.052, ax);
 	arch += expression.y * mix(-0.010, 0.004, smoothstep(0.01, 0.055, ax));
 	arch -= effort.z * 0.003;
 	float brow = head * step(p.y, -0.07) * band(ax, 0.012, 0.056, max(0.002, 0.5 * px))
 		* band(z, arch - mix(0.006, 0.0025, feminine), arch + mix(0.004, 0.003, feminine), max(0.0015, 0.5 * px));
-	col = mix(col, brow_color, brow);
+	// Warm the recessed skin under the brow, keeping paint and masks on top.
+	float socket = head * step(p.y, -0.065) * (1.0 - smoothstep(0.0, 1.0,
+		length((hp - vec2(0.034, 1.798)) / vec2(0.034, 0.025))));
+	col *= mix(vec3(1.0), vec3(0.52, 0.36, 0.32), socket);
+	col = mix(col, brow_color * 0.64, brow);
 
 	// mouth: a slightly downturned line with a soft lower lip
 	float mz = 1.7275 - 0.006 * (ax / 0.024) * (ax / 0.024);
@@ -592,7 +597,16 @@ void fragment() {
 
 	// Sweat stays on exposed skin. Fade the beads below pixel size while
 	// retaining the broad wet highlights at broadcast distance.
-	float wet = effort.y * (1.0 - max(mouth, max(cloth, max(plate, paint))));
+	float lips_area = mouth * band(z, 1.698, 1.74, 0.006);
+	float exposed = 1.0 - max(lips_area, max(cloth, max(plate, paint)));
+	// Break up the broad plastic highlight. Keep the forehead and nose
+	// smoother than the cheeks, and soften dry skin along the silhouette.
+	float t_zone = head * (1.0 - smoothstep(0.015, 0.052, hp.x))
+		* band(z, 1.75, 1.87, 0.02);
+	rough -= exposed * 0.065 * t_zone;
+	spec *= 1.0 - 0.38 * exposed;
+	sss *= 1.0 - 0.40 * exposed;
+	float wet = effort.y * exposed;
 	if (wet > 0.0) {
 		vec2 uv = vec2(mix(p.x, hu, head), z) * vec2(48.0, 36.0);
 		vec2 cell = floor(uv);
@@ -611,7 +625,7 @@ void fragment() {
 	METALLIC = 0.5 * foil + 0.85 * plate * (1.0 - mask_m);
 	SPECULAR = spec;
 	SSS_STRENGTH = sss;
-	RIM = rim_strength * (1.0 - 0.65 * foil);
+	RIM = rim_strength * (1.0 - 0.55 * exposed) * (1.0 - 0.65 * foil);
 	RIM_TINT = 0.6;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	EMISSION = aura_color * aura * (edge * 6.0 + 0.15) + glow * (1.0 - mask_m);
