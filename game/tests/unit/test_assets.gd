@@ -514,3 +514,31 @@ func test_muscle_shape_keeps_adjacent_underarm_vertices_together() -> void:
 		checked += 1
 	assert_gt(checked, 100)
 	assert_lt(largest, 0.025, "muscle growth must not split short edges across the armpit")
+
+
+func test_gut_softens_abdominal_definition_without_shrinking_limbs() -> void:
+	var look := WrestlerLook.new()
+	look.mass = 1.0
+	look.muscle = 0.8
+	var abs_index := model.body.find_blend_shape_by_name("abdominal_definition")
+	var muscle_index := model.body.find_blend_shape_by_name("muscle")
+	assert_gte(abs_index, 0)
+	for belly in [0.0, 0.5, 1.0]:
+		look.gut = belly
+		model.look = look
+		assert_almost_eq(model.body.get_blend_shape_value(abs_index), 0.8 * (1.0 - float(belly)), 0.001)
+		assert_almost_eq(model.body.get_blend_shape_value(muscle_index), 0.8, 0.001)
+	var mesh := model.body.mesh as ArrayMesh
+	var base: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[abs_index][Mesh.ARRAY_VERTEX]
+	var relative := mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+	var moved := 0
+	for i in base.size():
+		var delta := target[i] if relative else target[i] - base[i]
+		if delta.length() < 0.0002:
+			continue
+		moved += 1
+		if absf(base[i].x) > 0.163 or absf(base[i].y - 1.18) > 0.177 or base[i].z < 0.0:
+			fail_test("abdominal definition affects a vertex outside the abdomen")
+			return
+	assert_gt(moved, 10)

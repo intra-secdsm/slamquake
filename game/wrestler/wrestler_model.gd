@@ -187,6 +187,7 @@ func apply_look() -> void:
 	_set_blend("heavy", maxf(l.mass, 0.0))
 	_set_blend("slim", maxf(-l.mass, 0.0))
 	_set_blend("muscle", l.muscle)
+	_set_blend("abdominal_definition", l.muscle * (1.0 - smoothstep(0.15, 0.85, l.gut)))
 	_set_blend("gut", l.gut)
 	_fit_belt()
 	_set_blend("kneepads", 1.0 if l.kneepads else 0.0)

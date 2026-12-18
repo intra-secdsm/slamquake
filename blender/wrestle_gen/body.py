@@ -953,6 +953,17 @@ def build_body(armature, quick=False):
             delta = p - co
             _smooth_field(me, delta, 0.8 * socket, 28)
             p = co + delta
+        if key == "muscle":
+            # Split the abdominal ridges from the rest of the muscles. A
+            # large belly can cover them without reducing shoulder or arm size.
+            x, y, z = co.T
+            abdomen = np.clip((0.162 - np.abs(x)) / 0.05, 0, 1)
+            abdomen *= np.clip((0.176 - np.abs(z - 1.18)) / 0.048, 0, 1)
+            abdomen *= np.clip(-y / 0.06, 0, 1)
+            ridges = (p - co) * abdomen[:, None]
+            sk = ob.shape_key_add(name="abdominal_definition", from_mix=False)
+            sk.data.foreach_set("co", (co + ridges).astype(np.float32).ravel())
+            p -= ridges
         if key == "gut":
             # Keep the central patch on the convex front of the belly. A
             # second projection along the navel normals would leave a dimple.

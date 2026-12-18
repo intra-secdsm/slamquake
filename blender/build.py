@@ -24,7 +24,7 @@ def build_wrestler(quick):
     objs += [body.build_facial_hair(armature, style, quick) for style in body.FACIAL_HAIR]
     objs.append(body.build_eyes(armature))
 
-    manifest = {"blend_shapes": list(body.BLEND_SHAPES) + ["shout"], "hair_styles": body.HAIR_STYLES,
+    manifest = {"blend_shapes": list(body.BLEND_SHAPES) + ["abdominal_definition", "shout"], "hair_styles": body.HAIR_STYLES,
                 "facial_hair": body.FACIAL_HAIR, "animations": {}}
     for anim in anims.all_anims():
         poses.bake(armature, anim)
