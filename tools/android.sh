@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Installs and runs the Android TV build on a Google TV box (or any Android device) over adb.
+# Setup on the box and the first connection: docs/ANDROID_TV.md.
+#
+#   tools/android.sh pair <ip:port> <code>   pair with the box (Wireless debugging > Pair device)
+#   tools/android.sh connect <ip:port>       connect to it (the port shown on Wireless debugging)
+#   tools/android.sh info                    model, chip, Android version, RAM, GPU, screen
+#   tools/android.sh install                 install build/android/slamquake.apk (tools/export.sh "Android TV")
+#   tools/android.sh run [--vulkan] [-- game args...]
+#                                            start the game; --vulkan uses the Mobile (Vulkan) renderer
+#                                            instead of Compatibility (OpenGL ES), for comparing them
+#   tools/android.sh bench [--vulkan] [SECONDS]
+#                                            CPU vs CPU singles match (entrance included) on screen, then
+#                                            print the frame rate (default 60 s; the game quits afterwards)
+#   tools/android.sh log                     follow the game's log
+#   tools/android.sh stop                    close the game
+# With more than one device connected, set ANDROID_SERIAL=<ip:port> to choose.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
+ADB="$SDK/platform-tools/adb"
+PKG="io.github.intra_secdsm.slamquake"
+ACTIVITY="$PKG/com.godot.game.GodotAppLauncher"
+APK="$ROOT/build/android/slamquake.apk"
+
+[[ -x "$ADB" ]] || { echo "android: no adb at $ADB (see docs/ANDROID_TV.md)" >&2; exit 1; }
+
+# Starts the game with these engine and game arguments. Godot reads them from the
+# command_line_params string-array extra; game arguments go after a "--" item.
+start() {
+  local params
+  params="$(IFS=,; echo "$*")"
+  "$ADB" shell am force-stop "$PKG"
+  if [[ -n "$params" ]]; then
+    "$ADB" shell am start -n "$ACTIVITY" --esa command_line_params "$params" >/dev/null
+  else
+    "$ADB" shell am start -n "$ACTIVITY" >/dev/null
+  fi
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  pair)    "$ADB" pair "$@" ;;
+  connect) "$ADB" connect "$@" ;;
+  info)
+    p() { "$ADB" shell getprop "$1" | tr -d '\r'; }
+    echo "device:   $(p ro.product.manufacturer) $(p ro.product.model) ($(p ro.product.device))"
+    echo "chip:     $(p ro.soc.manufacturer) $(p ro.soc.model) / $(p ro.board.platform)"
+    echo "android:  $(p ro.build.version.release) (API $(p ro.build.version.sdk))"
+    echo "abis:     $(p ro.product.cpu.abilist)"
+    echo "ram:      $("$ADB" shell grep MemTotal /proc/meminfo | tr -s ' ' | tr -d '\r')"
+    echo "gpu:      $("$ADB" shell dumpsys SurfaceFlinger | grep -m1 GLES | tr -d '\r')"
+    echo "vulkan:   $(p ro.hardware.vulkan) $("$ADB" shell pm list features | grep -m1 vulkan.version | tr -d '\r')"
+    echo "screen:   $("$ADB" shell wm size | tr -d '\r')"
+    ;;
+  install)
+    [[ -s "$APK" ]] || { echo "android: no $APK; run tools/export.sh \"Android TV\" first" >&2; exit 1; }
+    "$ADB" install -r "$APK"
+    ;;
+  run|bench)
+    engine=()
+    if [[ "${1:-}" == "--vulkan" ]]; then
+      engine=(--rendering-method mobile --rendering-driver vulkan); shift
+    fi
+    if [[ "$cmd" == run ]]; then
+      [[ "${1:-}" == "--" ]] && shift
+      game=("$@")
+      if [[ ${#game[@]} -gt 0 ]]; then start "${engine[@]}" -- "${game[@]}"; else start "${engine[@]}"; fi
+      echo "started; tools/android.sh log to follow its output"
+    else
+      seconds="${1:-60}"
+      "$ADB" logcat -c
+      start "${engine[@]}" -- --scene=res://dev/soak.tscn --mode=singles --fps="$seconds"
+      echo "benchmarking for ${seconds}s (plus loading)..."
+      # the summary is the "FPS <rate>  frame avg ..." line; the game quits right after it
+      timeout "$((seconds + 120))" "$ADB" logcat -v raw -s godot:I \
+        | grep --line-buffered -m1 -E '^FPS [0-9.]+ +frame avg' >/dev/null || {
+          echo "android: no frame-rate summary; check tools/android.sh log" >&2; exit 1; }
+      sleep 1
+      "$ADB" logcat -d -v raw -s godot:I | grep -E '^FPS|ERROR' || true
+    fi
+    ;;
+  log)  exec "$ADB" logcat -v brief -s godot:V ;;
+  stop) "$ADB" shell am force-stop "$PKG" ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

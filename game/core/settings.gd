@@ -17,7 +17,8 @@ var replays := true         ## instant replay of the finish
 var ragdoll_falls := true    ## sampled once when each match creates its wrestlers
 var reduce_shake := false
 var reduce_flashes := false
-var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution
+## graphics: haze, ambient occlusion and 4x MSAA at full resolution. Phones and TV boxes start on Low.
+var high_quality := not OS.has_feature("mobile")
 
 signal changed
 
@@ -65,16 +66,28 @@ func apply() -> void:
 	_bus("SFX", sfx_volume)
 	_bus("Crowd", crowd_volume)
 	if DisplayServer.get_name() != "headless":
-		var now := DisplayServer.window_get_mode()
-		var mode := window_mode_for(now, fullscreen)
-		if mode != now:
-			DisplayServer.window_set_mode(mode)
-		# low quality: no MSAA, and the 3D picture drawn at 3/4 size and upscaled (FSR)
+		# Android always runs fullscreen: the window can't be switched
+		if not OS.has_feature("mobile"):
+			var now := DisplayServer.window_get_mode()
+			var mode := window_mode_for(now, fullscreen)
+			if mode != now:
+				DisplayServer.window_set_mode(mode)
+		# low quality: no MSAA, and the 3D picture drawn smaller and upscaled
 		var root := get_tree().root
 		root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
-		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else Viewport.SCALING_3D_MODE_FSR
-		root.scaling_3d_scale = 1.0 if high_quality else 0.75
+		var low := low_quality_scaling(OS.has_feature("mobile"), RenderingServer.get_current_rendering_method())
+		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else low["mode"]
+		root.scaling_3d_scale = 1.0 if high_quality else low["scale"]
 	changed.emit()
+
+
+## How Low draws the 3D picture. Desktop: 3/4 size, upscaled with FSR. Phones and TV boxes:
+## 2/3 size (720 lines on a 1080p screen). The Compatibility renderer (used on Android) only
+## upscales bilinearly.
+static func low_quality_scaling(mobile: bool, rendering_method: String) -> Dictionary:
+	var fsr := rendering_method != "gl_compatibility"
+	return {"scale": 2.0 / 3.0 if mobile else 0.75,
+		"mode": Viewport.SCALING_3D_MODE_FSR if fsr else Viewport.SCALING_3D_MODE_BILINEAR}
 
 
 ## The window mode the fullscreen option asks for, given the mode the window is in. Only

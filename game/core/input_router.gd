@@ -60,6 +60,23 @@ func _ready() -> void:
 	_add_ui_button("ui_page_down", JOY_BUTTON_RIGHT_SHOULDER)
 
 
+## The Back button of an Android remote (or phone) doesn't arrive as a key: Godot sends
+## this notification instead, and would quit the app (application/config/quit_on_go_back is
+## off). Back acts like Esc: menus back out, a match pauses.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		for down in [true, false]:
+			Input.parse_input_event(back_key_event(down))
+
+
+static func back_key_event(down: bool) -> InputEventKey:
+	var k := InputEventKey.new()
+	k.keycode = KEY_ESCAPE
+	k.physical_keycode = KEY_ESCAPE
+	k.pressed = down
+	return k
+
+
 ## Any gamepad's button triggers this UI action.
 func _add_ui_button(action: String, button: JoyButton) -> void:
 	for e in InputMap.action_get_events(action):

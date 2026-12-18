@@ -375,6 +375,7 @@ func _build_options() -> Control:
 		b.focus_entered.connect(_describe_option.bind(i))
 		b.gui_input.connect(_on_option_input.bind(i))
 		b.pressed.connect(func() -> void: _change_option(i, ArrowClick.step()))
+		b.visible = option_shown(OPTIONS[i], OS.has_feature("mobile"))
 		box.add_child(b)
 		_opt_rows.append(b)
 	var credits := Button.new()
@@ -398,6 +399,11 @@ func _build_options() -> Control:
 	box.add_child(hint)
 	_refresh_options()
 	return root
+
+
+## Android always runs fullscreen, so it has no Fullscreen option.
+static func option_shown(key: String, mobile: bool) -> bool:
+	return not (mobile and key == "fullscreen")
 
 
 func _option_color(i: int) -> Color:

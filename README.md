@@ -118,7 +118,8 @@ godot -e --path game       # open the editor
 ```
 
 Pinned tool versions live in [`tools/versions.env`](tools/versions.env).
-`tools/export.sh [Linux|Windows]` builds standalone executables into `build/`.
+`tools/export.sh [Linux|Windows]` builds standalone executables into `build/`. An experimental
+Android TV / Google TV build is described in [docs/ANDROID_TV.md](docs/ANDROID_TV.md).
 
 ## Controls
 

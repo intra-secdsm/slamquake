@@ -201,6 +201,33 @@ func test_changing_an_option_leaves_a_maximized_window_alone() -> void:
 	assert_eq(Settings.window_mode_for(D.WINDOW_MODE_FULLSCREEN, false), D.WINDOW_MODE_WINDOWED)
 
 
+func test_android_has_no_fullscreen_option() -> void:
+	assert_false(menu.option_shown("fullscreen", true), "Android is always fullscreen")
+	assert_true(menu.option_shown("fullscreen", false))
+	for key in menu.OPTIONS:
+		if key != "fullscreen":
+			assert_true(menu.option_shown(key, true), key)
+
+
+func test_low_graphics_draws_desktop_at_three_quarters_and_tv_at_720_lines() -> void:
+	var desktop := Settings.low_quality_scaling(false, "forward_plus")
+	assert_eq(desktop["mode"], Viewport.SCALING_3D_MODE_FSR)
+	assert_almost_eq(float(desktop["scale"]), 0.75, 0.001)
+	var tv := Settings.low_quality_scaling(true, "gl_compatibility")
+	assert_eq(tv["mode"], Viewport.SCALING_3D_MODE_BILINEAR, "Compatibility can't upscale with FSR")
+	assert_almost_eq(1080.0 * float(tv["scale"]), 720.0, 0.5)
+	assert_eq(Settings.low_quality_scaling(false, "gl_compatibility")["mode"], Viewport.SCALING_3D_MODE_BILINEAR)
+
+
+func test_the_android_back_button_acts_like_esc() -> void:
+	var back := InputRouter.back_key_event(true)
+	assert_true(back.is_action_pressed("ui_cancel"), "backs out of menus")
+	assert_true(back.is_action_pressed(InputRouter.action_name(0, "pause")), "pauses a match")
+	assert_false(InputRouter.back_key_event(false).is_pressed())
+	assert_false(ProjectSettings.get_setting("application/config/quit_on_go_back"),
+		"Back must not quit the game")
+
+
 func test_camera_options_are_independent_and_fit_the_panel() -> void:
 	menu._show_options()
 	await wait_process_frames(2)

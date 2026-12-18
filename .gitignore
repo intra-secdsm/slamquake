@@ -19,3 +19,6 @@ __pycache__/
 
 # in-progress asset exports
 *.tmp.glb
+
+# Android build template: reinstalled by tools/export.sh on every Android export
+/game/android/
