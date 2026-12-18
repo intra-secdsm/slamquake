@@ -781,6 +781,19 @@ def _set_weights(ob, weights):
 SKIN_REACH = {"upper_arm": 0.026, "clavicle": 0.02, "chest": 0.02}
 
 
+def _smooth_field(me, values, strength, passes):
+    """Diffuse a per-vertex field over mesh edges, pinning unmasked vertices."""
+    edges = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", edges)
+    src, dst = edges.reshape(-1, 2).T
+    degree = np.maximum(np.bincount(edges, minlength=len(values)), 1)[:, None]
+    for _ in range(passes):
+        neighbours = np.zeros_like(values)
+        np.add.at(neighbours, src, values[dst])
+        np.add.at(neighbours, dst, values[src])
+        values += strength[:, None] * (neighbours / degree - values)
+
+
 def _skin_weights(me, co, dists, sigma=0.012, max_influences=4):
     names = list(dists)
     D = np.stack([dists[n] for n in names], 1)            # (N, B)
@@ -791,10 +804,6 @@ def _skin_weights(me, co, dists, sigma=0.012, max_influences=4):
 
     # Blend along the mesh, never through the gap between a limb and the
     # torso. Smooth the broad shoulder socket more than the hinge joints.
-    edges = np.empty(len(me.edges) * 2, np.int32)
-    me.edges.foreach_get("vertices", edges)
-    src, dst = edges.reshape(-1, 2).T
-    degree = np.maximum(np.bincount(edges, minlength=len(co)), 1)[:, None]
     mirrored = co.copy()
     mirrored[:, 0] = np.abs(co[:, 0])
     strength = np.zeros(len(co), np.float32)
@@ -802,11 +811,7 @@ def _skin_weights(me, co, dists, sigma=0.012, max_influences=4):
                                  ("hand", .065, .16), ("shin", .13, .28)):
         distance = np.linalg.norm(mirrored - np.array(rig.head(bone + ".L")), axis=1)
         strength = np.maximum(strength, amount * np.clip(2 - 2 * distance / radius, 0, 1))
-    for _ in range(12):
-        neighbours = np.zeros_like(W)
-        np.add.at(neighbours, src, W[dst])
-        np.add.at(neighbours, dst, W[src])
-        W += strength[:, None] * (neighbours / degree - W)
+    _smooth_field(me, W, strength, 12)
     if W.shape[1] > max_influences:
         cut = np.partition(W, -max_influences, axis=1)[:, -max_influences][:, None]
         W = np.where(W >= cut, W, 0)
@@ -938,6 +943,25 @@ def build_body(armature, quick=False):
             p[navel_area] = variant.project(co[navel_area], iters=8)
         else:
             p = variant.project(_prewarp(co, weights, overrides), iters=8)
+        if key in ("muscle", "heavy", "slim", "fem"):
+            # The inside of the armpit closes as the deltoid grows. Projection
+            # alone pulls adjoining points to opposite walls of that crease.
+            # Smooth only the displacement so the original topology survives.
+            x, y, z = co.T
+            distance = np.sqrt((np.abs(x) - 0.204)**2 + y**2 + (z - 1.425)**2)
+            socket = np.clip((0.178 - distance) / 0.075, 0, 1)
+            delta = p - co
+            _smooth_field(me, delta, 0.8 * socket, 28)
+            p = co + delta
+        if key == "gut":
+            # Keep the central patch on the convex front of the belly. A
+            # second projection along the navel normals would leave a dimple.
+            x, y, z = co.T
+            radius2 = (x / 0.15)**2 + ((z - 1.14) / 0.17)**2
+            centre = np.clip((0.74 - radius2) / 0.45, 0, 1) * np.clip(-y / 0.06, 0, 1)
+            front = -0.11 - 0.15 * np.sqrt(np.maximum(0, 1 - radius2))
+            rounded = np.stack([1.2 * x, front, z], 1)
+            p += (centre * centre * (3 - 2 * centre))[:, None] * (rounded - p)
         if key == "heavy":
             # Gut already smooths out the abdominal grooves. Heavy must add
             # girth without subtracting those grooves a second time.

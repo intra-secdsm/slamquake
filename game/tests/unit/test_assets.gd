@@ -488,3 +488,29 @@ func test_shoulder_skin_weights_change_gradually_across_short_edges() -> void:
 		checked += 1
 	assert_gt(checked, 100)
 	assert_lt(worst, 0.15, "a short edge must not switch abruptly between chest and arm")
+
+
+func test_muscle_shape_keeps_adjacent_underarm_vertices_together() -> void:
+	var mesh := model.body.mesh as ArrayMesh
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[
+		model.body.find_blend_shape_by_name("muscle")][Mesh.ARRAY_VERTEX]
+	var relative := mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+	var largest := 0.0
+	var checked := 0
+	for i in indices.size():
+		var a := indices[i]
+		var b := indices[i - 2 if i % 3 == 2 else i + 1]
+		var p := points[a]
+		var socket := Vector3(signf(p.x) * 0.204, 1.425, 0)
+		if p.distance_to(socket) > 0.095 or p.distance_to(points[b]) > 0.015:
+			continue
+		var edge := target[a] - target[b]
+		if relative:
+			edge += p - points[b]
+		largest = maxf(largest, edge.length())
+		checked += 1
+	assert_gt(checked, 100)
+	assert_lt(largest, 0.025, "muscle growth must not split short edges across the armpit")
