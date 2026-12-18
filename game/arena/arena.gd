@@ -29,7 +29,10 @@ func _ready() -> void:
 	var scene := load("res://assets/generated/arena%s.glb" % suffix) as PackedScene
 	var house := scene.instantiate()
 	add_child(house)
+	# The angled ring key sits above the lighting truss, so the house would
+	# cast a lattice across the canvas. Only the ring and wrestlers cast shadows.
 	for mesh in house.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_colour_trim(mesh)
 	crowd = Crowd.new()
 	crowd.venue = venue
