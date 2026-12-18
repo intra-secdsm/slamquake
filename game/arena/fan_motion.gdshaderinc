@@ -14,7 +14,12 @@ float hash(float n) {
 	return fract(sin(n) * 43758.5453);
 }
 
-void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_height, out float tilt) {
+mat2 fan_rotation(float angle) {
+	float c = cos(angle), s = sin(angle);
+	return mat2(vec2(c, -s), vec2(s, c));
+}
+
+void cheer(inout vec3 pos, inout vec3 normal, float seed, float side, bool sign_board, float row_height) {
 	float r = fract(seed);
 	float phase = r * TAU;
 	float keen = hash(r * 91.7);
@@ -27,10 +32,10 @@ void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_he
 	if (reaction.z > 0.0) {
 		crest = 0.5 + 0.5 * sin(reaction.w * 5.6 - row_height * 1.15 + keen * 0.6);
 	}
-	tilt = 0.0;
+
 	if (sign_board || abs(side) > 0.5) {
 		float lift = smoothstep(0.2, 0.78, e) * (0.77 + 0.23 * sin(TIME * 4.0 + phase + side));
-		tilt = seed >= 1.0 ? 2.69 + wave * 0.11 * e : mix(0.14, 2.8, lift);
+		float tilt = seed >= 1.0 ? 2.69 + wave * 0.11 * e : mix(0.14, 2.8, lift);
 		// Lower boards and reach toward the ring at two, then punch the air on a kick-out.
 		tilt = mix(tilt, seed >= 1.0 ? 1.37 : 1.05 + keen * 0.63, gasp);
 		tilt = mix(tilt, 2.77 + wave * 0.28, roar);
@@ -39,14 +44,27 @@ void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_he
 			// Some fans pump just one fist while the other arm stays low.
 			tilt = mix(tilt, 0.42 + 0.3 * wave, max(roar, reaction.z));
 		}
-		// Rotate the forearm about the elbow before the shoulder. Board
-		// holders keep a straight reach so their grip stays on the sign.
-		float bend = 0.0;
+		// Clappers meet at chest height, then join the big reactions.
+		// Keep both hands on the same beat and leave sign holders alone.
+		float clap = 0.0;
+		if (seed < 1.0 && hash(r * 137.2) < 0.33) {
+			clap = smoothstep(0.05, 0.26, excitement) * (1.0 - max(reaction.x, max(reaction.y, reaction.z)));
+			tilt = mix(tilt, 0.46 + 0.09 * wave, clap);
+		}
 		if (seed < 1.0 && pos.y < 0.99) {
-			bend = (0.36 + 0.96 * keen) * (1.0 - 0.72 * lift) * (1.0 - 0.7 * roar);
-			vec2 forearm = pos.yz - vec2(0.99, 0.0);
-			pos.yz = vec2(0.99, 0.0) + mat2(vec2(cos(bend), -sin(bend)),
-				vec2(sin(bend), cos(bend))) * forearm;
+			float bend = (0.36 + 0.96 * keen) * (1.0 - 0.72 * lift) * (1.0 - 0.7 * roar);
+			mat2 flex = fan_rotation(mix(bend, 1.67, clap));
+			vec3 elbow = vec3(0.212 * side, 0.99, 0.0);
+			vec3 offset = pos - elbow;
+			offset.yz = flex * offset.yz;
+			normal.yz = flex * normal.yz;
+			if (clap > 0.0) {
+				float beat = sin(TIME * (11.0 + 4.0 * keen) + phase);
+				mat2 inward = fan_rotation(-side * clap * (0.39 + 0.26 * beat));
+				offset.xz = inward * offset.xz;
+				normal.xz = inward * normal.xz;
+			}
+			pos = elbow + offset;
 		}
 		float cs = cos(tilt), sn = sin(tilt);
 		if (sign_board) {
@@ -56,7 +74,7 @@ void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_he
 			vec3 pivot = vec3(0.212 * side, 1.31, 0.0);
 			vec3 p = pos - pivot;
 			pos = pivot + vec3(p.x, p.y * cs + p.z * sn, -p.y * sn + p.z * cs);
-			tilt += bend;
+			normal.yz = mat2(vec2(cs, -sn), vec2(sn, cs)) * normal.yz;
 		}
 	}
 	float bounce = max(0.0, sin(TIME * (3.5 + keen * 3.0) + phase));
