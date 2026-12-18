@@ -33,6 +33,9 @@ float rivets(vec2 q, float px) {
 
 // Each applique fits in a 10 cm patch. Reuse them on the knee and boot panels.
 float insignia_d(vec2 q) {
+	if (pattern_style >= CATHEDRAL) {
+		return signature_mark(q);
+	}
 	if (pattern_style == IRON) {
 		// Steel I-beam.
 		return max(min(abs(q.x) - 0.012, max(abs(q.x) - 0.037, 0.024 - abs(q.y))), abs(q.y) - 0.042);

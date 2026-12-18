@@ -30,6 +30,12 @@ POSES = {
     "overclock": (CHARGE, merge(ROBOT, ARM_UP_L, ARM_UP_R, FISTS), -32),
     "nova_reyes": (HIPS_BOTH, merge(SKY, arm("R", 106, 5)), 20),
     "roxy_ravage": (SALUTE, merge(FLEX, HIP_L, arm("R", 56, 122, -68), {"chest": {"lean": -8}}), -16),
+    "vesper_crow": (THINK, merge(STANCE, OPEN, sym(arm("L", 5, 44, -76, 19))), -12),
+    "marisol_vega": (POWERED, merge(WINGS, arm("L", 92, 9), arm("R", 28, 10)), 29),
+    "rex_redline": (ROAR, merge(POINT, HIP_L, arm("R", 84, 35, -34)), -17),
+    "amara_flint": (FLEX, merge(SALUTE, arm("L", 18, 113, -72)), 18),
+    "lucien_frost": (HIPS_BOTH, merge(WINGS, arm("L", -12, 64, -26), arm("R", 16, 8)), -30),
+    "otis_graves": (CHARGE, merge(STANCE, OPEN, arm("R", 71, 47, -50), arm("L", -27, 20)), -24),
     "mister_midnight": (THINK, merge(WINGS, sym(arm("L", 24, 18, -60, 12))), 12),
 }
 

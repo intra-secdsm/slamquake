@@ -65,6 +65,18 @@ const ALL := {
 		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
 	"last_chime": {"name": "Last Chime", "damage": 32.0, "end_a": "getup", "end_d": "down", "sfx": "last_chime",
 		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"clock_out": {"name": "Clock Out", "damage": 32.0, "end_a": "getup", "end_d": "down", "sfx": "clock_out",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"death_knell": {"name": "Death Knell", "damage": 32.0, "end_a": "idle", "end_d": "down", "sfx": "death_knell",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"full_bloom": {"name": "Full Bloom", "damage": 31.0, "end_a": "getup", "end_d": "down", "sfx": "full_bloom",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"overdrive": {"name": "Overdrive", "damage": 32.0, "end_a": "getup", "end_d": "down", "sfx": "overdrive",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"hammer_fall": {"name": "Hammer Fall", "damage": 31.0, "end_a": "idle", "end_d": "down", "sfx": "hammer_fall",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
+	"cold_front": {"name": "Cold Front", "damage": 32.0, "end_a": "getup", "end_d": "down", "sfx": "cold_front",
+		"finisher": true, "reversal": 0.2, "down_extra": 1.5},
 }
 
 

@@ -422,6 +422,7 @@ func _attire_rows() -> Array[Dictionary]:
 		_look_bool("Singlet", "singlet"),
 		_with_help(_look_bool("Top", "top"), "A sports top. A feminine body always wears a top or a singlet."),
 		_look_color("Top colour", "top_color", NEON, _wear.bind("top")),
+		_look_bool("Bloodied button-up", "bloodied_button_up"),
 		_look_enum("Pattern", "pattern"),
 		_look_color("Pattern colour", "pattern_color", NEON, _wear.bind("pattern")),
 		_look_bool("Boots", "boots"),

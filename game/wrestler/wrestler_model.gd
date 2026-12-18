@@ -18,7 +18,7 @@ const BELTS := preload("res://assets/generated/belts.glb")
 const BELT_SHADER := preload("res://fx/title_belt.gdshader")
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
-const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot"]
+const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot", "stringy", "raven", "rosette", "hotrod", "crucible", "glacier"]
 const FULL_COVERS := ["quetzal", "eclipse"]
 
 static var _manifest: Dictionary = {}
@@ -210,7 +210,7 @@ func apply_look() -> void:
 	for style in _hair:
 		_hair[style].visible = style == base_hair and l.mask not in FULL_COVERS
 	# a full mask covers the face, beard and all
-	var face_hidden := l.mask != "none" and l.mask != "half"
+	var face_hidden := l.mask not in ["none", "half", "patchwork"]
 	for style in _facial:
 		_facial[style].visible = style == l.facial_hair and not face_hidden
 	_beard_mat.set_shader_parameter("hair_color", l.facial_hair_dye())
@@ -231,6 +231,7 @@ func apply_look() -> void:
 	m.set_shader_parameter("trunks_bottom", l.trunks_bottom)
 	m.set_shader_parameter("boot_top", l.boot_top)
 	m.set_shader_parameter("shirt", 1.0 if l.shirt else 0.0)
+	m.set_shader_parameter("button_up", l.bloodied_button_up)
 	m.set_shader_parameter("shirt_color", l.shirt_color)
 	m.set_shader_parameter("stripe_color", l.stripe_color)
 	m.set_shader_parameter("stripes", float(l.stripes))

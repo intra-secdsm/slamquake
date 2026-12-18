@@ -289,6 +289,45 @@ def breaker():
     return hair.object("breaker")
 
 
+def stringy():
+    """A ragged part, narrow clumps over the ears and loose, uneven ends."""
+    hair = Style()
+    for side in (-1, 1):
+        for i in range(19):
+            y = -63 + 7 * i
+            part = 9 + 5 * sin(i * 2)
+            peak = 1971 - .009 * y*y + 9 * sin(i * 3 + side)
+            hair.lock([(part, y, 1865), (side * 54, y - 30, peak),
+                       (side * 123, y + 5, 1860), (side * 92, y + 8, 1740 + 17 * sin(i))],
+                      12, 12, tail=True)
+            # Start inside the crown so the long strands can bend separately.
+            x = side * (96 + 7 * cos(4 * i))
+            hair.lock([(side * 72, y, 1851), (x * 1.36, y - 9, 1808),
+                       (x * .87, y + 18, 1684), (x + side * 27 * sin(i * 5), y + 23 * cos(i),
+                                                1603 + 51 * sin(i * 2 + side))],
+                      7 + i % 4, 8, tail=True)
+        # Loose outer strands bridge the part and break up the layers.
+        for i in range(9):
+            y = -56 + i * 15
+            hair.lock([(side * 28, y, 1882), (side * 142, y - 41, 1928 - i * 3),
+                       (side * (96 + 28 * sin(i)), y + 34, 1752), (side * (114 + 17 * cos(i)),
+                                                               y - 8, 1637 + 59 * sin(i * 5 + side))],
+                      6, 7, tail=True)
+        for i in range(13):
+            x = side * (4 + i * 7)
+            hair.lock([(x * .62, 27, 1875), (x, 155 - i * 3, 1950 - i * 6 + 14 * sin(i)),
+                       (x * 1.2, 114 + 17 * sin(i * 2), 1670), (x * 1.33 + 14 * sin(i), 145 + 25 * cos(i),
+                                             1556 + 53 * sin(i * 4 + side))],
+                      10, 15, tail=True)
+        for i in range(5):
+            hair.lock([(9, -57, 1866), (side * (14 + i * 9), -121, 1936 - i * 7),
+                       (side * (73 + i * 8), -99, 1812), (side * (54 + 12 * i), -89 + i * 6,
+                                                        1770 - 30 * i + 17 * side)],
+                      5 + i, 7, tail=True)
+    hair.lock([(8, -53, 1860), (-21, -112, 1916), (21, -127, 1852), (-9, -132, 1798)], 5, 6)
+    return hair.object("stringy")
+
+
 def riot():
     """Side-swept pink quills over a shaved temple and studded ear cuffs."""
     hair = Style()
@@ -309,6 +348,126 @@ def riot():
         for i in range(3):
             hair.band((side * (85 + i), 0, 1747 + 14 * i), 12, 19, 7, JEWEL)
     return hair.object("riot")
+
+
+def raven():
+    """A widow's peak swept back into a long mantle with two silver temples."""
+    hair = Style()
+    for i in range(-7, 8):
+        x = 10 * i
+        peak = 1951 - .011 * x*x
+        hair.lock([(x, -89 + .006 * x*x, 1831 + abs(i) * 4),
+                   (x * 1.2, -96, peak), (x * 1.54, 95, peak), (x * 1.38, 112, 1762)],
+                  16, 24, abs(i) == 6, tail=True)
+        hair.lock([(x, 36, 1857), (x * 1.6, 148, 1905), (x * 1.4, 134, 1642),
+                   (x * 1.84, 158 + 11 * cos(i), 1492 + 43 * sin(i * 4))], 19, 26, tail=True)
+    for side in (-1, 1):
+        for i in range(9):
+            y = -64 + 14 * i
+            hair.lock([(side * 59, y, 1857), (side * 138, y + 18, 1812),
+                       (side * 83, y + 47, 1670), (side * (134 + 13 * cos(i)), y + 74, 1549 + 36 * sin(i))],
+                      14, 20, i == 1, tail=True)
+        # The silver temple locks carry the swept front down over the ears.
+        for i in range(5):
+            hair.lock([(side * 45, -55, 1854), (side * 94, -80, 1915 - i * 9),
+                       (side * 98, -54 + i * 13, 1844), (side * 86, -32 + i * 9, 1763)],
+                      11, 15, i == 1, tail=True)
+    return hair.object("raven")
+
+
+def rosette():
+    """Two coiled buns wrapped in gold, with curled cheek pieces."""
+    hair = Style()
+    for side in (-1, 1):
+        for i in range(13):
+            y = -70 + 12 * i
+            hair.lock([(0, y, 1850), (side * 18, y * 1.6, 1911),
+                       (side * 89, y * .9, 1893), (side * 89, 24, 1877)], 17, 23)
+        for i in range(16):
+            a = tau * i / 16
+            center = Vector((side * 99, 21, 1907))
+            radial = Vector((cos(a), sin(a), 0))
+            curl = Vector((-sin(a), cos(a), 0))
+            hair.lock([center - Vector((0, 0, 49)), center + radial * 70 - Vector((0, 0, 39)),
+                       center + radial * 69 + curl * 42 + Vector((0, 0, 65)),
+                       center + Vector((0, 0, 58))], 15, 17, i % 5 == 0, tail=True)
+        hair.band((side * 96, 21, 1874), 54, 55, 11, METAL)
+        for i in range(3):
+            hair.lock([(side * 49, -54, 1853), (side * 126, -106, 1846 - i * 8),
+                       (side * 56, -85, 1742), (side * 115, -63 + 11 * i, 1735 - 22 * i)], 10, 14)
+        hair.stud(side)
+    return hair.object("rosette")
+
+
+def hotrod():
+    """Rolled pompadour with a projecting wave over tight sides."""
+    hair = Style()
+    for i in range(-6, 7):
+        x = i * 11
+        crest = 1993 - .013 * x*x
+        hair.lock([(x, -70, 1845), (x * 1.27, -205, crest - 32),
+                   (x * 1.12 + 25, -43, crest + 15), (x * .68, 96, 1867)],
+                  16, 32, i in (-4, -3), tail=True)
+        hair.lock([(x, -24, 1858), (x * 1.36, -18, 1940 - .009 * x*x),
+                   (x, 97, 1930), (x * .87, 114, 1796)], 16, 22)
+    for side in (-1, 1):
+        for i in range(5):
+            z = 1812 + 12 * i
+            hair.lock([(side * 61, -49, z), (side * 112, -60, z + 23),
+                       (side * 108, 76, z), (side * 38, 110, z - 43)], 11, 13)
+    return hair.object("hotrod")
+
+
+def crucible():
+    """Cornrows into a high spray of twisted copper ropes."""
+    hair = Style()
+    for i in range(-6, 7):
+        x = i * 12
+        hair.lock([(x, -76 + i*i, 1848), (x * 1.4, -102, 1908 - i*i),
+                   (x * 1.2, 13, 1917), (x * .3, 46, 1910)], 11, 16)
+    # Gather the roots into the bronze cuff at the crown.
+    for i in range(-5, 6):
+        x = i * 13
+        hair.lock([(x, 47, 1823), (x, 122, 1841), (x, 96, 1888),
+                   (x * .34, 42, 1922)], 16, 19, tail=True)
+    hair.band((0, 42, 1912), 48, 48, 21, METAL)
+    for i in range(15):
+        a = tau * i / 15
+        x, y = cos(a), sin(a)
+        for strand in (-1, 1):
+            prev = None
+            for j in range(25):
+                t = j / 24
+                r = 25 + 94 * t
+                twist = 7 * pi * t + a
+                center = Vector((r*x + strand*4*cos(twist), 42 + r*y + 88*t + strand*4*sin(twist),
+                                 1893 + 118*sin(t*pi) - (78 + 56*cos(4*a))*t*t))
+                # Keep the cross section perpendicular to the arch on the way down.
+                tangent = Vector((94*x, 94*y + 88, 118*pi*cos(t*pi) - 78 - 56*cos(4*a))).normalized()
+                across = Vector((-y, x, 0))
+                up = tangent.cross(across).normalized()
+                across = up.cross(tangent)
+                size = 8.5 * (1 - t**12) + .1
+                ring = [(center + size * (cos(b)*across + sin(b)*up), t, .5 + .5*cos(b))
+                        for b in (tau*k/8 for k in range(8))]
+                prev = hair.row(ring, STREAK if i % 4 == 1 else HAIR, prev)
+    return hair.object("crucible")
+
+
+def glacier():
+    """A high asymmetric sweep with a long icy fringe and shaved sides."""
+    hair = Style()
+    for i in range(16):
+        y = -61 + 10 * i
+        hair.lock([(-56, y, 1843), (-36, y - 52, 1998 - .009*y*y),
+                   (83, y - 25, 1964), (113 + 11*sin(i), y + 23, 1804 + 51*sin(i * 4))],
+                  16, 20, i % 5 == 2, tail=True)
+    for i in range(6):
+        hair.lock([(-55, -52, 1848), (-10, -135, 1936 - i*9),
+                   (74, -106, 1871 - i*8), (61 + 9*i, -90 + i*10, 1762 + i*7)],
+                  13, 18, i == 1)
+    hair.stud(-1)
+    return hair.object("glacier")
 
 
 def eclipse():
@@ -338,4 +497,5 @@ def eclipse():
 
 
 def build():
-    return [tempest(), dynamo(), flare(), visor(), headguard(), gambit(), breaker(), riot(), eclipse()]
+    return [tempest(), dynamo(), flare(), visor(), headguard(), gambit(), breaker(), riot(), eclipse(), stringy(),
+            raven(), rosette(), hotrod(), crucible(), glacier()]

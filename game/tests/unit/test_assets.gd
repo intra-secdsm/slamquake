@@ -267,6 +267,11 @@ func test_last_five_presets_switch_gear_on_the_same_preview() -> void:
 		"kai_breakwater": ["breaker", "surf", 13],
 		"roxy_ravage": ["riot", "havoc", 14],
 		"mister_midnight": ["eclipse", "lunar", 15],
+		"vesper_crow": ["raven", "cathedral", 16],
+		"marisol_vega": ["rosette", "marigold", 17],
+		"rex_redline": ["hotrod", "speedway", 18],
+		"amara_flint": ["crucible", "magma", 19],
+		"lucien_frost": ["glacier", "prism", 20],
 	}
 	for entry in Roster.builtin() + Roster.hidden():
 		if not designs.has(entry.id):
@@ -283,6 +288,24 @@ func test_last_five_presets_switch_gear_on_the_same_preview() -> void:
 			if item:
 				assert_eq(item.is_visible_in_tree(), spec == expected, spec[0])
 	assert_eq(model.skeleton.find_children("*", "BoneAttachment3D", false, false).size(), 1)
+
+
+func test_patchwork_leaves_hair_and_beard_visible_and_shirt_is_independent() -> void:
+	var otis := Roster.get_entry(Roster.find("otis_graves"))
+	var look := WrestlerLook.from_dict(otis.look.to_dict())
+	model.look = look
+	var material := model.body.material_override as ShaderMaterial
+	assert_eq(material.get_shader_parameter("mask_style"), 6)
+	assert_true(material.get_shader_parameter("button_up"))
+	assert_true(model._headliners.stringy.is_visible_in_tree())
+	assert_false(model._hair.long.visible)
+	assert_true(model._facial.beard.visible)
+	look.mask = "none"
+	model.apply_look()
+	assert_eq(material.get_shader_parameter("mask_style"), 0)
+	assert_true(material.get_shader_parameter("button_up"))
+	model.look = WrestlerLook.new()
+	assert_false(material.get_shader_parameter("button_up"))
 
 
 func test_eclipse_hides_hair_and_releases_it_when_removed() -> void:
@@ -349,7 +372,7 @@ func test_each_roster_motion_has_a_dedicated_victory_pose() -> void:
 			var victory := "victory_" + clip.trim_prefix("entrance_")
 			assert_true(model.has_animation(victory), victory)
 			count += 1
-	assert_eq(count, 10)
+	assert_eq(count, Roster.builtin().size() + Roster.hidden().size())
 
 
 func test_title_meshes_share_one_spine_mount_and_follow_the_look() -> void:
