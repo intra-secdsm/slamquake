@@ -68,7 +68,8 @@ void fragment() {
 			// Contrasting sleeves and paired jersey numbers.
 			float aa = max(max(fwidth(local.x), fwidth(y)), 0.001);
 			float digit = hash(r * 41.0 + step(0.0, local.x));
-			float number = jersey_number(vec2(x - 0.06, y - 1.17), digit, aa);
+			// Signed x, so the digit left of the centre line is not mirrored.
+			float number = jersey_number(vec2(local.x - sign(local.x) * 0.06, y - 1.17), digit, aa);
 			stripe = max(step(0.18, x), number * (1.0 - smoothstep(0.03, 0.07, aa)));
 			crest = 0.0;
 		} else if (style < 0.54) {
