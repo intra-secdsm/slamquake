@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.09 (2026-12-18)
+
+Six new wrestlers join the roster, each with a finisher, entrance theme and victory pose of their
+own. Created wrestlers get their new hairstyles, patterns and gear. Controls are unchanged, and
+1.08 career, Create-a-Wrestler and settings files carry over as they are.
+
+### New wrestlers
+- **Otis Graves, "The Night Porter"** (brawler) wears a patchwork mask, a bloodied button-up and
+  long, stringy hair. His finisher is **Clock Out**, a delayed DDT.
+- **Vesper Crow, "The Bell Keeper"** (powerhouse) finishes with **Death Knell**, a delayed jumping
+  piledriver, and walks out to a gothic choir.
+- **Marisol Vega, "The Golden Hour"** (high-flyer) finishes with **Full Bloom**, a vaulting
+  neckbreaker.
+- **Rex Redline, "The Human Hot Rod"** (showman) finishes with **Overdrive**, a double-pump snap
+  suplex.
+- **Amara Flint, "The Living Foundry"** (powerhouse) finishes with **Hammer Fall**, a turning
+  powerslam, and walks out to industrial rock.
+- **Lucien Frost, "The Perfect Fracture"** (technician) finishes with **Cold Front**, a rocking
+  gutwrench suplex, and walks out to an icy electronic theme.
+- Every new finisher has its own sound and broadcast camera shot, and every new wrestler has their
+  own entrance walk, victory pose and titantron graphic.
+
+### Create-a-Wrestler
+- **Six new hairstyles:** Stringy, Raven, Rosette, Hotrod, Crucible and Glacier.
+- **New gear:** the Patchwork mask, a *Bloodied button-up* shirt under Attire, and five new
+  patterns (Cathedral, Marigold, Speedway, Magma and Prism).
+- **Three new entrance themes** (Beneath the Belfry, Pour the Steel and Black Ice) and five new
+  titantron graphics.
+- All six new finishers can be given to created wrestlers.
+
+### Career
+- The rankings now hold all 14 built-in wrestlers, and there are six tag teams to face instead of
+  three.
+
+### For developers
+- 2 new tests cover Otis's mask and shirt and the contact during Clock Out. Roster tests now count
+  the roster instead of expecting eight wrestlers.
+
 ## 1.08 (2026-12-18)
 
 Better-looking wrestlers and livelier crowds. Bodies, skin, eyes and hair are reworked, the ring has

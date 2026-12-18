@@ -16,7 +16,19 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 ![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
 ![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
 
-### New in 1.08
+### New in 1.09
+
+Six new wrestlers: Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Flint and Lucien Frost,
+each with their own finisher, entrance and victory pose. Created wrestlers can use their new
+hairstyles, masks, patterns and themes.
+
+![Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Flint and Lucien Frost](docs/img/wrestlers-1.09.png)
+![The six new finishers: Clock Out, Death Knell, Full Bloom, Overdrive, Hammer Fall and Cold Front](docs/img/finishers-1.09.png)
+
+Everything else that changed is in the [changelog](CHANGELOG.md).
+
+<details>
+<summary>New in 1.08</summary>
 
 Resculpted wrestlers with more natural skin, eyes and hair, new ring lighting, and crowds that clap,
 look around and wear their own jerseys. Created wrestlers can colour their facial hair separately.
@@ -25,7 +37,7 @@ look around and wear their own jerseys. Created wrestlers can colour their facia
 ![Fans in the front rows at the Championship Spectacular](docs/img/crowd-1.08.png)
 ![Four created wrestlers with matching, white, auburn and pink facial hair](docs/img/facial-hair-colour.png)
 
-Everything else that changed is in the [changelog](CHANGELOG.md).
+</details>
 
 <details>
 <summary>New in 1.07</summary>
