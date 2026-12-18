@@ -289,6 +289,45 @@ def breaker():
     return hair.object("breaker")
 
 
+def stringy():
+    """A ragged part, narrow clumps over the ears and loose, uneven ends."""
+    hair = Style()
+    for side in (-1, 1):
+        for i in range(19):
+            y = -63 + 7 * i
+            part = 9 + 5 * sin(i * 2)
+            peak = 1971 - .009 * y*y + 9 * sin(i * 3 + side)
+            hair.lock([(part, y, 1865), (side * 54, y - 30, peak),
+                       (side * 123, y + 5, 1860), (side * 92, y + 8, 1740 + 17 * sin(i))],
+                      12, 12, tail=True)
+            # Start inside the crown so the long strands can bend separately.
+            x = side * (96 + 7 * cos(4 * i))
+            hair.lock([(side * 72, y, 1851), (x * 1.36, y - 9, 1808),
+                       (x * .87, y + 18, 1684), (x + side * 27 * sin(i * 5), y + 23 * cos(i),
+                                                1603 + 51 * sin(i * 2 + side))],
+                      7 + i % 4, 8, tail=True)
+        # Loose outer strands bridge the part and break up the layers.
+        for i in range(9):
+            y = -56 + i * 15
+            hair.lock([(side * 28, y, 1882), (side * 142, y - 41, 1928 - i * 3),
+                       (side * (96 + 28 * sin(i)), y + 34, 1752), (side * (114 + 17 * cos(i)),
+                                                               y - 8, 1637 + 59 * sin(i * 5 + side))],
+                      6, 7, tail=True)
+        for i in range(13):
+            x = side * (4 + i * 7)
+            hair.lock([(x * .62, 27, 1875), (x, 155 - i * 3, 1950 - i * 6 + 14 * sin(i)),
+                       (x * 1.2, 114 + 17 * sin(i * 2), 1670), (x * 1.33 + 14 * sin(i), 145 + 25 * cos(i),
+                                             1556 + 53 * sin(i * 4 + side))],
+                      10, 15, tail=True)
+        for i in range(5):
+            hair.lock([(9, -57, 1866), (side * (14 + i * 9), -121, 1936 - i * 7),
+                       (side * (73 + i * 8), -99, 1812), (side * (54 + 12 * i), -89 + i * 6,
+                                                        1770 - 30 * i + 17 * side)],
+                      5 + i, 7, tail=True)
+    hair.lock([(8, -53, 1860), (-21, -112, 1916), (21, -127, 1852), (-9, -132, 1798)], 5, 6)
+    return hair.object("stringy")
+
+
 def riot():
     """Side-swept pink quills over a shaved temple and studded ear cuffs."""
     hair = Style()
@@ -338,4 +377,4 @@ def eclipse():
 
 
 def build():
-    return [tempest(), dynamo(), flare(), visor(), headguard(), gambit(), breaker(), riot(), eclipse()]
+    return [tempest(), dynamo(), flare(), visor(), headguard(), gambit(), breaker(), riot(), eclipse(), stringy()]

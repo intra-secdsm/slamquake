@@ -18,7 +18,7 @@ const BELTS := preload("res://assets/generated/belts.glb")
 const BELT_SHADER := preload("res://fx/title_belt.gdshader")
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
-const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot"]
+const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot", "stringy"]
 const FULL_COVERS := ["quetzal", "eclipse"]
 
 static var _manifest: Dictionary = {}

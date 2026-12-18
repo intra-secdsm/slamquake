@@ -22,7 +22,7 @@ extends Resource
 @export_range(0.24, 0.54) var iris_size: float = 0.34
 
 @export_group("Head")
-@export_enum("bald", "mullet", "mohawk", "flattop", "long", "ponytail", "spiky", "buzz", "afro", "slick", "surge", "tempest", "dynamo", "flare", "headguard", "gambit", "breaker", "riot")
+@export_enum("bald", "mullet", "mohawk", "flattop", "long", "ponytail", "spiky", "buzz", "afro", "slick", "surge", "tempest", "dynamo", "flare", "headguard", "gambit", "breaker", "riot", "stringy")
 var hair_style: String = "mullet"
 @export var hair_color: Color = Color(0.15, 0.1, 0.06)
 @export_enum("none", "moustache", "goatee", "beard", "horseshoe") var facial_hair: String = "none"

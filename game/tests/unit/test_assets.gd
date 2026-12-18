@@ -292,7 +292,8 @@ func test_patchwork_leaves_hair_and_beard_visible_and_shirt_is_independent() -> 
 	var material := model.body.material_override as ShaderMaterial
 	assert_eq(material.get_shader_parameter("mask_style"), 6)
 	assert_true(material.get_shader_parameter("button_up"))
-	assert_true(model._hair.long.visible)
+	assert_true(model._headliners.stringy.is_visible_in_tree())
+	assert_false(model._hair.long.visible)
 	assert_true(model._facial.beard.visible)
 	look.mask = "none"
 	model.apply_look()
