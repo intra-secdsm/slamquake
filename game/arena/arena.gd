@@ -32,6 +32,7 @@ func _ready() -> void:
 	for mesh in house.find_children("*", "MeshInstance3D", true, false):
 		_colour_trim(mesh)
 	crowd = Crowd.new()
+	crowd.venue = venue
 	var a: Dictionary = Ring.spec()["arena"]
 	crowd.rows = int(a["venue_rows"].get(venue, a["rows"]))
 	add_child(crowd)
@@ -121,10 +122,22 @@ func _process(delta: float) -> void:
 		mat.emission_energy_multiplier = (4.0 if mat.resource_name.begins_with("neon") else 1.6) * level
 	for light in _wash:
 		light.light_energy = 6.0 * level
-	var a: Dictionary = Ring.spec()["arena"]
-	var r: float = float(a["stands_inner"]) + crowd.rows * float(a["row_depth"]) * 0.5
 	for i in _sweeps.size():
-		var ang := _t * (0.5 + i * 0.13) + i * TAU / _sweeps.size()
-		var target := Vector3(cos(ang) * r, 2.5 + sin(_t * 1.7 + i) * 1.5, sin(ang) * r)
-		_sweeps[i].look_at(target)
+		_sweeps[i].look_at(_sweep_target(i))
 		_sweeps[i].light_energy = (2.0 if venue == "gym" else 5.0) * level
+
+
+## Aim at seated rows on the square bowl. A circular path lights the empty
+## floor at the diagonals and misses the upper tiers in deeper venues.
+func _sweep_target(i: int) -> Vector3:
+	var a: Dictionary = Ring.spec()["arena"]
+	var phase := _t * (0.24 + i * 0.04) + (i + 0.25) * TAU / _sweeps.size()
+	var row := (crowd.rows - 1) * (0.5 + 0.42 * sin(_t * 1.7 + i))
+	var radius := float(a["stands_inner"]) + (row + 0.5) * float(a["row_depth"])
+	# Reverse at the entrance cutout instead of sweeping across the screen.
+	var limit := PI - atan2(float(a["stage_half_width"]) + 0.65, radius)
+	var angle := sin(phase) * limit
+	var direction := Vector3(sin(angle), 0, cos(angle))
+	var target := direction * (radius / maxf(absf(direction.x), absf(direction.z)))
+	target.y = 1.25 + (row + 1.0) * float(a["row_rise"])
+	return target

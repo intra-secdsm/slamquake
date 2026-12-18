@@ -711,6 +711,7 @@ func test_each_arena_has_its_own_lights_screen_and_seating() -> void:
 		assert_not_null(show.arena.find_child("titantron_screen", true, false))
 		assert_gt(show.arena._trim.size(), 0)
 		assert_eq(show.lighting._rims[0].light_color, Venues.COLORS[id][0])
+		assert_eq(show.arena.crowd.venue, id)
 		counts[id] = show.arena.crowd.fan_count
 		show.free()
 	GameState.exhibition_venue = previous
@@ -800,3 +801,41 @@ func test_performance_freezes_during_hitstop_and_replays_interpolate_it() -> voi
 	m.replay._apply(first + 0.5)
 	assert_eq(a.model.acting.sample.face, still.face.lerp(second.face, 0.5))
 	assert_eq(a.model.acting.sample.swing, still.swing.lerp(second.swing, 0.5))
+
+
+func test_house_lights_follow_seating_and_clear_the_stage() -> void:
+	var spec: Dictionary = Ring.spec()["arena"]
+	for venue in ["gym", "spectacular"]:
+		var arena := Arena.new(venue)
+		add_child_autofree(arena)
+		var inner := float(spec["stands_inner"])
+		var outer := inner + arena.crowd.rows * float(spec["row_depth"])
+		for step in 16:
+			arena._t = step * 1.45
+			for i in arena._sweeps.size():
+				var target := arena._sweep_target(i)
+				var radius := maxf(absf(target.x), absf(target.z))
+				assert_between(radius, inner, outer)
+				if target.z < -inner:
+					assert_gt(absf(target.x), float(spec["stage_half_width"]))
+				var tier := (radius - inner) / float(spec["row_depth"]) + 0.5
+				assert_almost_eq(target.y, tier * float(spec["row_rise"]) + 1.25, 0.001)
+
+
+func test_venue_colours_change_shirts_without_moving_fans_or_signs() -> void:
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	var spots := crowd._seat_positions()
+	var tv := crowd._instances(spots)
+	crowd.venue = "spectacular"
+	var title := crowd._instances(spots)
+	assert_eq(tv[1], title[1])
+	var changed := 0
+	for i in range(0, tv[0].size(), Crowd.INSTANCE_STRIDE):
+		if tv[0][i + 12] != title[0][i + 12] or tv[0][i + 13] != title[0][i + 13]:
+			changed += 1
+		if tv[0].slice(i, i + 12) != title[0].slice(i, i + 12) or tv[0][i + 15] != title[0][i + 15]:
+			fail_test("venue changed a seat or cheer phase")
+			return
+	assert_gt(float(changed), spots.size() * 0.1)
+	assert_lt(float(changed), spots.size() * 0.4)

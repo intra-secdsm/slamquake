@@ -20,6 +20,7 @@ var excitement := 0.3:
 			_fan_mat.set_shader_parameter("excitement", excitement)
 			_sign_mat.set_shader_parameter("excitement", excitement)
 			_update_flashes()
+var venue := "tv"
 var fan_count := 0
 var rows := int(Ring.spec()["arena"]["rows"])
 
@@ -85,6 +86,11 @@ func _instances(spots: Array[Transform3D]) -> Array[PackedFloat32Array]:
 	for t in spots:
 		var seed := rng.randf()
 		var shirt: Color = SHIRTS[rng.randi() % SHIRTS.size()]
+		# Small blocks of home colours, without consuming another random
+		# number or changing which fans hold signs.
+		if fposmod(seed * 17.0, 1.0) < 0.23:
+			var section := floori(atan2(t.origin.z, t.origin.x) * 5.0)
+			shirt = Venues.COLORS[venue][posmod(section, 2)]
 		# The integer bit tells the fan shader to hold both arms up.
 		if rng.randf() < SIGN_SHARE:
 			seed += 1.0
@@ -197,7 +203,9 @@ func _seat_positions() -> Array[Transform3D]:
 				# face the ring (fans look toward the centre, +Z of the fan mesh)
 				var face := Basis(Vector3.UP, atan2(-pos.x, -pos.z) + rng.randf_range(-0.25, 0.25))
 				var s := rng.randf_range(0.9, 1.08)
-				out.append(Transform3D(face.scaled(Vector3.ONE * s), pos))
+				# Keep each board and its holder in the same local frame.
+				var width := 0.83 + 0.28 * fposmod(along * 3.71 + r * 0.37, 1.0)
+				out.append(Transform3D(face.scaled_local(Vector3(width, s, s)), pos))
 	return out
 
 
@@ -208,18 +216,20 @@ func _fan_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side in [-1.0, 1.0]:
 		_profile(st, Vector3(0.095 * side, 0, 0), [
-			Vector3(0.0, 0.077, 0.1), Vector3(0.783, 0.087, 0.093)], 0.0)
+			Vector3(0.0, 0.079, 0.145), Vector3(0.10, 0.070, 0.092),
+			Vector3(0.39, 0.074, 0.080), Vector3(0.80, 0.096, 0.11)], 0.0)
 		var shoulder := Vector3(0.212 * side, 1.31, 0)
 		_profile(st, shoulder, [Vector3(-0.185, 0.066, 0.069), Vector3(0, 0.078, 0.085),
 			Vector3(0.051, 0.038, 0.042)], 1.0, side)
-		_profile(st, shoulder, [Vector3(-0.62, 0.04, 0.057), Vector3(-0.51, 0.045, 0.04),
+		_profile(st, shoulder, [Vector3(-0.635, 0.038, 0.039), Vector3(-0.575, 0.064, 0.065),
+			Vector3(-0.51, 0.039, 0.04),
 			Vector3(-0.32, 0.053, 0.066), Vector3(-0.16, 0.058, 0.062)], 2.0, side)
 	_profile(st, Vector3.ZERO, [Vector3(0.76, 0.211, 0.158), Vector3(0.99, 0.175, 0.122),
 		Vector3(1.31, 0.237, 0.143), Vector3(1.385, 0.092, 0.09)], 1.0)
 	_profile(st, Vector3.ZERO, [Vector3(1.36, 0.068, 0.068), Vector3(1.47, 0.073, 0.072)], 2.0)
 	_profile(st, Vector3(0, 0, 0.02), [Vector3(1.414, 0.065, 0.093),
 		Vector3(1.515, 0.11, 0.12), Vector3(1.604, 0.104, 0.115),
-		Vector3(1.66, 0.065, 0.08)], 3.0)
+		Vector3(1.66, 0.068, 0.08)], 3.0)
 	st.generate_normals()
 	st.index()
 	return st.commit()

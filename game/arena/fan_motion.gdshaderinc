@@ -4,6 +4,11 @@ uniform float excitement : hint_range(0.0, 1.0) = 0.3;
 uniform vec4 reaction = vec4(0.0);
 // Keep seeds constant within each triangle. Interpolation noise changes the hash.
 varying flat vec4 custom;
+varying flat float tier_light;
+
+float tier_brightness(float height) {
+	return mix(1.0, 0.34, smoothstep(0.5, 6.0, height));
+}
 
 float hash(float n) {
 	return fract(sin(n) * 43758.5453);
@@ -17,7 +22,7 @@ void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_he
 	float wave = sin(TIME * (3.0 + keen * 2.5) + phase);
 	// The title wave travels up the tiers. Sign holders use the same timing as their boards.
 	float gasp = reaction.x * (0.78 + 0.22 * keen);
-	float roar = reaction.y;
+	float roar = reaction.y * mix(0.7, 1.0, keen);
 	float crest = 0.0;
 	if (reaction.z > 0.0) {
 		crest = 0.5 + 0.5 * sin(reaction.w * 5.6 - row_height * 1.15 + keen * 0.6);
@@ -34,6 +39,15 @@ void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_he
 			// Some fans pump just one fist while the other arm stays low.
 			tilt = mix(tilt, 0.42 + 0.3 * wave, max(roar, reaction.z));
 		}
+		// Rotate the forearm about the elbow before the shoulder. Board
+		// holders keep a straight reach so their grip stays on the sign.
+		float bend = 0.0;
+		if (seed < 1.0 && pos.y < 0.99) {
+			bend = (0.36 + 0.96 * keen) * (1.0 - 0.72 * lift) * (1.0 - 0.7 * roar);
+			vec2 forearm = pos.yz - vec2(0.99, 0.0);
+			pos.yz = vec2(0.99, 0.0) + mat2(vec2(cos(bend), -sin(bend)),
+				vec2(sin(bend), cos(bend))) * forearm;
+		}
 		float cs = cos(tilt), sn = sin(tilt);
 		if (sign_board) {
 			// Bottom of the board rests in the hands, 57 cm from the shoulders.
@@ -42,6 +56,7 @@ void cheer(inout vec3 pos, float seed, float side, bool sign_board, float row_he
 			vec3 pivot = vec3(0.212 * side, 1.31, 0.0);
 			vec3 p = pos - pivot;
 			pos = pivot + vec3(p.x, p.y * cs + p.z * sn, -p.y * sn + p.z * cs);
+			tilt += bend;
 		}
 	}
 	float bounce = max(0.0, sin(TIME * (3.5 + keen * 3.0) + phase));
