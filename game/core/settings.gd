@@ -72,21 +72,39 @@ func apply() -> void:
 			var mode := window_mode_for(now, fullscreen)
 			if mode != now:
 				DisplayServer.window_set_mode(mode)
-		# low quality: no MSAA, and the 3D picture drawn smaller and upscaled
-		var root := get_tree().root
-		root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
-		var low := low_quality_scaling(OS.has_feature("mobile"), RenderingServer.get_current_rendering_method())
-		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else low["mode"]
-		root.scaling_3d_scale = 1.0 if high_quality else low["scale"]
+		_apply_3d_scaling()
 	changed.emit()
 
 
-## How Low draws the 3D picture. Desktop: 3/4 size, upscaled with FSR. Phones and TV boxes:
-## 2/3 size (720 lines on a 1080p screen). The Compatibility renderer (used on Android) only
-## upscales bilinearly.
-static func low_quality_scaling(mobile: bool, rendering_method: String) -> Dictionary:
+## Low quality: no MSAA, and the 3D picture drawn smaller and upscaled. On a phone the scale
+## follows the screen height, so this runs again when the screen changes size (rotating, or
+## a foldable switching screens).
+func _apply_3d_scaling() -> void:
+	var root := get_tree().root
+	if not root.size_changed.is_connected(_apply_3d_scaling):
+		root.size_changed.connect(_apply_3d_scaling)
+	root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
+	var low := low_quality_scaling(OS.has_feature("mobile"), RenderingServer.get_current_rendering_method(),
+		DisplayServer.window_get_size().y)
+	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else low["mode"]
+	root.scaling_3d_scale = 1.0 if high_quality else low["scale"]
+
+
+## Phones and TV boxes draw the 3D picture on Low at about this many lines, whatever the
+## screen: the GPU's time goes with the pixel count, and a big phone screen has far more
+## lines than a 1080p TV.
+const MOBILE_LOW_LINES := 720.0
+
+## How Low draws the 3D picture on a screen `screen_height` pixels tall. Desktop: 3/4 size,
+## upscaled with FSR. Phones and TV boxes: MOBILE_LOW_LINES lines (2/3 size on a 1080p TV),
+## never more than the screen has. The Compatibility renderer (used on Android) only upscales
+## bilinearly.
+static func low_quality_scaling(mobile: bool, rendering_method: String, screen_height: int) -> Dictionary:
 	var fsr := rendering_method != "gl_compatibility"
-	return {"scale": 2.0 / 3.0 if mobile else 0.75,
+	var scale := 0.75
+	if mobile:
+		scale = minf(MOBILE_LOW_LINES / screen_height, 1.0) if screen_height > 0 else 2.0 / 3.0
+	return {"scale": scale,
 		"mode": Viewport.SCALING_3D_MODE_FSR if fsr else Viewport.SCALING_3D_MODE_BILINEAR}
 
 

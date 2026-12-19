@@ -12,8 +12,8 @@ screen and is played with Bluetooth gamepads. Nothing has been tuned for TV-box 
   subsurface scattering, and the arena comes out darker than on desktop (mostly the
   shadow-casting key light). A release APK can't switch renderers at launch: to compare with the
   Mobile (Vulkan) renderer, export once with `rendering_method.mobile="mobile"`.
-- **Graphics default to Low** on Android: no MSAA, and the 3D picture is drawn at 2/3 size (720
-  lines on a 1080p screen) and upscaled. Menus and the HUD stay sharp. Options > Graphics can
+- **Graphics default to Low** on Android: no MSAA, and the 3D picture is drawn at about 720 lines
+  whatever the screen height (2/3 size on a 1080p TV, less on a tall phone screen) and upscaled. Menus and the HUD stay sharp. Options > Graphics can
   still switch to High.
 - **Controls:** gamepads work as on desktop (pad N is player N). The remote's D-pad and select
   button move around the menus, and its Back button acts like Esc: it backs out of menus and
@@ -94,15 +94,16 @@ tools/android.sh log                # the game's output
 
 A release build ignores arguments sent with the launch intent, so `run` and `bench` write the
 game arguments to `Android/data/<package>/files/dev_args.txt` on the box; the game reads that
-file once at startup and deletes it. `bench` prints the frame rate, then the average game logic,
-physics step and render CPU times (GPU time too on the Vulkan renderer). `--crowd_rows=N` and
+file once at startup and deletes it. `bench` prints the frame rate, then the average process step
+(Godot's `TIME_PROCESS`, which counts more than the game's own logic), physics step and render
+CPU times (GPU time too on the Vulkan renderer). `--crowd_rows=N` and
 `--no_shadows` are for performance experiments.
 
 ### Measured on an onn 4K Plus (Amlogic S905X5M, Mali-G310, 2 GB, 32-bit Android 14)
 
 CPU vs CPU singles, 30 s runs, 2026-12-19:
 
-| Renderer | Setup | FPS | GPU ms | Game logic ms |
+| Renderer | Setup | FPS | GPU ms | Process ms |
 |---|---|---|---|---|
 | Compatibility | default (720 lines) | 6.4 | (not measurable) | 32 |
 | Compatibility | 360 lines | 10.6 | | 33 |
@@ -112,7 +113,21 @@ CPU vs CPU singles, 30 s runs, 2026-12-19:
 | Vulkan Mobile | no key-light shadow | 8.4 | 110 | |
 | Vulkan Mobile | no crowd, no shadow, 360 lines | 18.0 | 48 | |
 
-The GPU cost is mostly neither resolution nor crowd nor shadows; the game logic alone (32 ms)
-is about the whole budget for 30 FPS.
+The GPU cost is mostly neither resolution nor crowd nor shadows. The TV build is parked: making
+this box playable would need a separate low-end mode.
+
+### Measured on a Galaxy Z Fold2 (Snapdragon 865, Adreno 650, 12 GB, Android 13)
+
+Compatibility renderer, CPU vs CPU singles, inner screen (2208x1768) in landscape, 2026-12-19:
+
+| Setup | 3D scale | FPS |
+|---|---|---|
+| 2/3 size (1180 lines, the old Low) | 0.67 | 21.5 |
+| 2/3 size, no crowd, no shadow | 0.67 | 29.4 |
+| 720 lines (Low now) | 0.41 | 33.2 |
+| 1/3 size (590 lines) | 0.33 | 40.6 |
+
+The phone's frame rate follows the pixel count, which is why Low aims at a line count rather
+than a fraction of the screen. A Bluetooth gamepad works in the menus and in matches.
 
 Pair the Bluetooth gamepads in Settings > Remotes & Accessories.

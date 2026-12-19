@@ -209,14 +209,19 @@ func test_android_has_no_fullscreen_option() -> void:
 			assert_true(menu.option_shown(key, true), key)
 
 
-func test_low_graphics_draws_desktop_at_three_quarters_and_tv_at_720_lines() -> void:
-	var desktop := Settings.low_quality_scaling(false, "forward_plus")
+func test_low_graphics_draws_desktop_at_three_quarters_and_phones_and_tvs_at_720_lines() -> void:
+	var desktop := Settings.low_quality_scaling(false, "forward_plus", 1440)
 	assert_eq(desktop["mode"], Viewport.SCALING_3D_MODE_FSR)
 	assert_almost_eq(float(desktop["scale"]), 0.75, 0.001)
-	var tv := Settings.low_quality_scaling(true, "gl_compatibility")
+	var tv := Settings.low_quality_scaling(true, "gl_compatibility", 1080)
 	assert_eq(tv["mode"], Viewport.SCALING_3D_MODE_BILINEAR, "Compatibility can't upscale with FSR")
 	assert_almost_eq(1080.0 * float(tv["scale"]), 720.0, 0.5)
-	assert_eq(Settings.low_quality_scaling(false, "gl_compatibility")["mode"], Viewport.SCALING_3D_MODE_BILINEAR)
+	var big_phone := Settings.low_quality_scaling(true, "gl_compatibility", 1768)
+	assert_almost_eq(1768.0 * float(big_phone["scale"]), 720.0, 0.5, "a tall screen still draws 720 lines")
+	assert_almost_eq(float(Settings.low_quality_scaling(true, "gl_compatibility", 600)["scale"]), 1.0, 0.001,
+		"a small screen isn't drawn above its own size")
+	assert_almost_eq(float(Settings.low_quality_scaling(true, "gl_compatibility", 0)["scale"]), 2.0 / 3.0, 0.001)
+	assert_eq(Settings.low_quality_scaling(false, "gl_compatibility", 1080)["mode"], Viewport.SCALING_3D_MODE_BILINEAR)
 
 
 func test_the_android_back_button_acts_like_esc() -> void:
