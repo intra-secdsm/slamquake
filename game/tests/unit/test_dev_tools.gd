@@ -85,3 +85,13 @@ func test_damage_with_no_attacker_is_not_credited() -> void:
 	b.infinite_health = true
 	b.receive_strike(m.wrestlers[0], Strikes.get_move("jab"))
 	assert_true(soak._dealt.is_empty(), "nor health that wasn't lost")
+
+
+func test_an_android_args_file_is_read_once() -> void:
+	var path := "user://test_dev_args.txt"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("--scene=res://dev/soak.tscn\n\n  --fps=30  \n")
+	f.close()
+	assert_eq(DevTools.take_args_file(path), PackedStringArray(["--scene=res://dev/soak.tscn", "--fps=30"]))
+	assert_false(FileAccess.file_exists(path), "deleted, so the next normal launch isn't a dev run")
+	assert_eq(DevTools.take_args_file(path).size(), 0)

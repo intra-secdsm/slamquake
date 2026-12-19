@@ -10,8 +10,8 @@ screen and is played with Bluetooth gamepads. Nothing has been tuned for TV-box 
   (`rendering/renderer/rendering_method.mobile` in `project.godot`). Budget TV boxes have small
   Mali GPUs, and this renderer usually runs best on them. It has no volumetric haze, SSAO or
   subsurface scattering, and the arena comes out darker than on desktop (mostly the
-  shadow-casting key light). `tools/android.sh run --vulkan` starts the same APK with the Mobile
-  (Vulkan) renderer instead, for comparison on a box that supports Vulkan.
+  shadow-casting key light). A release APK can't switch renderers at launch: to compare with the
+  Mobile (Vulkan) renderer, export once with `rendering_method.mobile="mobile"`.
 - **Graphics default to Low** on Android: no MSAA, and the 3D picture is drawn at 2/3 size (720
   lines on a 1080p screen) and upscaled. Menus and the HUD stay sharp. Options > Graphics can
   still switch to High.
@@ -88,8 +88,31 @@ The script reinstalls the build template into `game/android/` (git-ignored) on e
 tools/android.sh install
 tools/android.sh run                # or launch SLAMQUAKE! from the Google TV apps row
 tools/android.sh bench              # CPU vs CPU singles match, prints the frame rate after 60 s
-tools/android.sh bench --vulkan     # the same with the Mobile (Vulkan) renderer
+tools/android.sh bench 30 -- --scale3d=0.33 --crowd_rows=0 --no_shadows   # experiments
 tools/android.sh log                # the game's output
 ```
+
+A release build ignores arguments sent with the launch intent, so `run` and `bench` write the
+game arguments to `Android/data/<package>/files/dev_args.txt` on the box; the game reads that
+file once at startup and deletes it. `bench` prints the frame rate, then the average game logic,
+physics step and render CPU times (GPU time too on the Vulkan renderer). `--crowd_rows=N` and
+`--no_shadows` are for performance experiments.
+
+### Measured on an onn 4K Plus (Amlogic S905X5M, Mali-G310, 2 GB, 32-bit Android 14)
+
+CPU vs CPU singles, 30 s runs, 2026-12-19:
+
+| Renderer | Setup | FPS | GPU ms | Game logic ms |
+|---|---|---|---|---|
+| Compatibility | default (720 lines) | 6.4 | (not measurable) | 32 |
+| Compatibility | 360 lines | 10.6 | | 33 |
+| Vulkan Mobile | default (720 lines) | 6.6 | 106 | |
+| Vulkan Mobile | 360 lines | 13.4 | 66 | |
+| Vulkan Mobile | no crowd | 9.8 | 94 | |
+| Vulkan Mobile | no key-light shadow | 8.4 | 110 | |
+| Vulkan Mobile | no crowd, no shadow, 360 lines | 18.0 | 48 | |
+
+The GPU cost is mostly neither resolution nor crowd nor shadows; the game logic alone (32 ms)
+is about the whole budget for 30 FPS.
 
 Pair the Bluetooth gamepads in Settings > Remotes & Accessories.

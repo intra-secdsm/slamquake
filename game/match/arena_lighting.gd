@@ -67,6 +67,8 @@ func _ready() -> void:
 	var focus := Vector3(0, 1.2, 0)
 	_key = _spot(Vector3(-4.4, 11, 1.8), focus, Color(1.0, 0.95, 0.89), 14.0, 37.0, true)
 	_key.shadow_blur = 1.15
+	if DevTools.has_arg("no_shadows"):      # performance experiments
+		_key.shadow_enabled = false
 	# Simulate bounce under the guard so overlapping arm shadows do not
 	# read as dents in the abdomen. Keep a single shadow map for the mat.
 	_key.shadow_opacity = 0.47

@@ -6,12 +6,11 @@
 #   tools/android.sh connect <ip:port>       connect to it (the port shown on Wireless debugging)
 #   tools/android.sh info                    model, chip, Android version, RAM, GPU, screen
 #   tools/android.sh install                 install build/android/slamquake.apk (tools/export.sh "Android TV")
-#   tools/android.sh run [--vulkan] [-- game args...]
-#                                            start the game; --vulkan uses the Mobile (Vulkan) renderer
-#                                            instead of Compatibility (OpenGL ES), for comparing them
-#   tools/android.sh bench [--vulkan] [SECONDS]
+#   tools/android.sh run [-- game args...]  start the game, e.g. -- --scene=res://dev/env_shots.tscn
+#   tools/android.sh bench [SECONDS] [-- game args...]
 #                                            CPU vs CPU singles match (entrance included) on screen, then
-#                                            print the frame rate (default 60 s; the game quits afterwards)
+#                                            print the frame rate and where the time goes (default 60 s;
+#                                            the game quits afterwards), e.g. -- --scale3d=0.33
 #   tools/android.sh log                     follow the game's log
 #   tools/android.sh stop                    close the game
 # With more than one device connected, set ANDROID_SERIAL=<ip:port> to choose.
@@ -25,17 +24,20 @@ APK="$ROOT/build/android/slamquake.apk"
 
 [[ -x "$ADB" ]] || { echo "android: no adb at $ADB (see docs/ANDROID_TV.md)" >&2; exit 1; }
 
-# Starts the game with these engine and game arguments. Godot reads them from the
-# command_line_params string-array extra; game arguments go after a "--" item.
+# where the game looks for one-shot game arguments (DevTools.ANDROID_ARGS_FILE): a release
+# build ignores arguments passed with the launch intent. Engine arguments (renderer and so
+# on) can't be passed at all; they come from project.godot.
+ARGS_FILE="/sdcard/Android/data/$PKG/files/dev_args.txt"
+
+# Starts the game with these game arguments (the ones after -- on a desktop command line).
 start() {
-  local params
-  params="$(IFS=,; echo "$*")"
   "$ADB" shell am force-stop "$PKG"
-  if [[ -n "$params" ]]; then
-    "$ADB" shell am start -n "$ACTIVITY" --esa command_line_params "$params" >/dev/null
-  else
-    "$ADB" shell am start -n "$ACTIVITY" >/dev/null
+  "$ADB" shell rm -f "$ARGS_FILE"
+  if [[ $# -gt 0 ]]; then
+    "$ADB" shell mkdir -p "${ARGS_FILE%/*}"
+    printf '%s\n' "$@" | "$ADB" shell "cat > $ARGS_FILE"
   fi
+  "$ADB" shell am start -n "$ACTIVITY" >/dev/null
 }
 
 cmd="${1:-}"; shift || true
@@ -58,23 +60,21 @@ case "$cmd" in
     "$ADB" install -r "$APK"
     ;;
   run|bench)
-    engine=()
-    if [[ "${1:-}" == "--vulkan" ]]; then
-      engine=(--rendering-method mobile --rendering-driver vulkan); shift
-    fi
     if [[ "$cmd" == run ]]; then
       [[ "${1:-}" == "--" ]] && shift
-      game=("$@")
-      if [[ ${#game[@]} -gt 0 ]]; then start "${engine[@]}" -- "${game[@]}"; else start "${engine[@]}"; fi
+      start "$@"
       echo "started; tools/android.sh log to follow its output"
     else
-      seconds="${1:-60}"
+      seconds=60
+      [[ $# -gt 0 && "$1" != "--" ]] && { seconds="$1"; shift; }
+      [[ "${1:-}" == "--" ]] && shift
       "$ADB" logcat -c
-      start "${engine[@]}" -- --scene=res://dev/soak.tscn --mode=singles --fps="$seconds"
+      start --scene=res://dev/soak.tscn --mode=singles --fps="$seconds" "$@"
       echo "benchmarking for ${seconds}s (plus loading)..."
       # the summary is the "FPS <rate>  frame avg ..." line; the game quits right after it
-      timeout "$((seconds + 120))" "$ADB" logcat -v raw -s godot:I \
-        | grep --line-buffered -m1 -E '^FPS [0-9.]+ +frame avg' >/dev/null || {
+      # (process substitution, not a pipe: grep stopping early would fail a pipefail pipeline)
+      grep -q -m1 -E '^FPS [0-9.]+ +frame avg' \
+        < <(timeout "$((seconds + 120))" "$ADB" logcat -v raw -s godot:I) || {
           echo "android: no frame-rate summary; check tools/android.sh log" >&2; exit 1; }
       sleep 1
       "$ADB" logcat -d -v raw -s godot:I | grep -E '^FPS|ERROR' || true
@@ -82,5 +82,5 @@ case "$cmd" in
     ;;
   log)  exec "$ADB" logcat -v brief -s godot:V ;;
   stop) "$ADB" shell am force-stop "$PKG" ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+  *) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 1 ;;
 esac

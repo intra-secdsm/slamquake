@@ -38,6 +38,8 @@ func _ready() -> void:
 	crowd.venue = venue
 	var a: Dictionary = Ring.spec()["arena"]
 	crowd.rows = int(a["venue_rows"].get(venue, a["rows"]))
+	if DevTools.has_arg("crowd_rows"):      # performance experiments
+		crowd.rows = int(DevTools.get_arg("crowd_rows"))
 	add_child(crowd)
 	titantron = Titantron.new()
 	add_child(titantron)
