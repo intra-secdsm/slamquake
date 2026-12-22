@@ -482,7 +482,7 @@ static func _otis() -> WrestlerLook:
 	_face(l, 0.52, -0.18, 0.61, 0.74, 0.52, 0.35, -0.22)
 	l.mass = 0.88
 	l.gut = 0.84
-	l.muscle = 0.22
+	l.muscle = 0.5
 	l.skin_color = Color("d39474")
 	l.hair_style = "stringy"
 	l.facial_hair = "beard"

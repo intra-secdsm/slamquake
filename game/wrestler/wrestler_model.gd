@@ -23,6 +23,7 @@ const OPTIC_SHADER := preload("res://fx/overclock_optic.gdshader")
 
 const BELTS := preload("res://assets/generated/belts.glb")
 const BELT_SHADER := preload("res://fx/title_belt.gdshader")
+const WAISTS_PATH := "res://assets/generated/belts.json"
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
 ## The styles worn over a shorn scalp.
@@ -30,11 +31,17 @@ const UNDERCUTS := ["buzz", "mohawk", "flattop", "spiky", "surge", "tempest", "d
 ## Streaks that don't take the colour of the trim.
 const STREAKS := {"surge": Color(0.29, 0.035, 0.73)}
 const FULL_COVERS := ["quetzal", "eclipse"]
-## Garments with a mesh of their own (blender/wrestle_gen/gear.py).
 ## Godot's own coarser levels of a mesh weld it across the seams of its textures, which draws a thin line along every
 ## seam. This bias keeps the full mesh for as long as anyone is in the ring.
 const FULL_MESH := 8.0
+## Garments with a mesh of their own (blender/wrestle_gen/gear.py).
 const GARMENTS := ["boots", "kneepads", "elbowpads", "wristbands", "guards", "cuffs", "shirt"]
+## The boots are modelled 0.40 m tall and have a blend shape for each of these heights. It fades out towards the
+## heights on either side.
+const BOOT_TOPS := {
+	"boot_low": Vector3(-9.0, 0.18, 0.34), "boot_short": Vector3(0.18, 0.34, 0.40),
+	"boot_tall": Vector3(0.40, 0.45, 0.50), "boot_high": Vector3(0.45, 0.50, 9.0),
+}
 ## Shared by every wrestler's skin and clothes (blender/wrestle_gen/textures.py).
 const TEXTURES := {
 	"body_mask": preload("res://assets/generated/textures/body_mask.png"),
@@ -46,8 +53,11 @@ const TEXTURES := {
 }
 const NORMALS_M := preload("res://assets/generated/textures/body_normal_m.png")
 const NORMALS_F := preload("res://assets/generated/textures/body_normal_f.png")
+const DEFINITION_M := preload("res://assets/generated/textures/body_definition_m.png")
+const DEFINITION_F := preload("res://assets/generated/textures/body_definition_f.png")
 
 static var _manifest: Dictionary = {}
+static var _waists: Dictionary = {}     # what each build adds to a belt
 
 @export var look: WrestlerLook:
 	set(value):
@@ -221,6 +231,12 @@ func set_belt(kind: int) -> void:
 		_fit_belt()
 
 
+## How much of each build a look has. The body and most garments have a blend shape for each, and belts fit over a shirt.
+static func _builds(l: WrestlerLook) -> Dictionary[String, float]:
+	return {"heavy": maxf(l.mass, 0.0), "slim": maxf(-l.mass, 0.0), "muscle": l.muscle, "gut": l.gut, "fem": l.feminine,
+		"shirt": 1.0 if l.shirt or l.bloodied_button_up else 0.0}
+
+
 ## The spine pivot is just above the navel. Keep the plates rigid as the
 ## champion bends and twists. Only champions need the attachment or material.
 func _fit_belt() -> void:
@@ -245,7 +261,16 @@ func _fit_belt() -> void:
 	if _belt != 0:
 		var mat := _world_title.material_override as ShaderMaterial
 		mat.set_shader_parameter("tag", _belt == 2)
-		mat.set_shader_parameter("build", Vector3(look.mass, look.gut, look.feminine))
+		if _waists.is_empty():
+			_waists = JSON.parse_string(FileAccess.get_file_as_string(WAISTS_PATH))
+		var builds := _builds(look)
+		for part: String in ["reach", "lean"]:
+			var waves := PackedFloat32Array()
+			waves.resize(12)
+			for build: String in builds:
+				for i in waves.size():
+					waves[i] += builds[build] * float(_waists[build][part][i])
+			mat.set_shader_parameter(part, waves)
 
 
 func apply_look() -> void:
@@ -253,13 +278,11 @@ func apply_look() -> void:
 	_cut_hair(l)
 	_model.scale = Vector3.ONE * l.height
 	_set_absolute_root_height(l.height)
-	_set_blend("heavy", maxf(l.mass, 0.0))
-	_set_blend("slim", maxf(-l.mass, 0.0))
-	_set_blend("muscle", l.muscle)
+	var builds := _builds(l)
+	for build: String in builds:
+		_set_blend(build, builds[build])
 	_set_blend("abdominal_definition", l.muscle * (1.0 - smoothstep(0.15, 0.85, l.gut)))
-	_set_blend("gut", l.gut)
 	_fit_belt()
-	_set_blend("fem", l.feminine)
 	for shape in WrestlerLook.FACE_SHAPES:
 		_set_blend(shape, float(l.get(shape)))
 	_update_crest(l)
@@ -288,6 +311,7 @@ func apply_look() -> void:
 	_paint("stripes", float(l.stripes))
 	_paint("feminine", l.feminine)
 	_paint("body_normal", NORMALS_F if l.feminine > 0.5 else NORMALS_M)
+	_paint("body_definition", DEFINITION_F if l.feminine > 0.5 else DEFINITION_M)
 	_paint("boots", 1.0 if l.boots else 0.0)
 	_paint("singlet", 1.0 if l.singlet else 0.0)
 	# a feminine body always has its chest covered: a top, unless a singlet does it
@@ -442,8 +466,13 @@ func _paint(parameter: StringName, value: Variant) -> void:
 
 
 func _fit_garments(l: WrestlerLook) -> void:
-	_set_blend("boot_low", clampf((0.40 - l.boot_top) / 0.22, 0.0, 1.0))
-	_set_blend("boot_high", clampf((l.boot_top - 0.40) / 0.10, 0.0, 1.0))
+	for height: String in BOOT_TOPS:
+		var at: Vector3 = BOOT_TOPS[height]
+		var weight := clampf(minf(inverse_lerp(at.x, at.y, l.boot_top), inverse_lerp(at.z, at.y, l.boot_top)), 0.0, 1.0)
+		_set_blend(height, weight)
+		# a shaft of another height lies round another part of the calf
+		for build: String in ["heavy", "muscle"]:
+			_set_blend("%s_%s" % [build, height], weight * _builds(l)[build])
 	# the later designs have bands that reach further up the forearm
 	var pattern := _choice(l, "pattern")
 	var band := "wristbands" if pattern < 6 else ("cuffs" if pattern == 6 else "guards")

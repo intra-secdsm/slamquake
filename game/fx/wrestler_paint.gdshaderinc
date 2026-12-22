@@ -61,6 +61,7 @@ uniform float scalp = 0.0;     // cropped hair on the scalp: under a hairstyle, 
 uniform vec3 scalp_color : source_color = vec3(0.08, 0.06, 0.05);
 
 uniform sampler2D body_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D body_definition : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D body_mask : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D body_mask2 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D cloth_folds : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -242,9 +243,10 @@ float stitches(float d, float s, float px) {
 #include "res://fx/headliner_gear.gdshaderinc"
 #include "res://fx/night_porter.gdshaderinc"
 
-// The slopes stored in a normal map (compression leaves out its third number).
+// The slopes stored in a normal map (compression leaves out its third number). They are drawn with the
+// picture's up as +y, and the game's texture coordinates run down.
 vec2 slopes(vec4 texel) {
-	return texel.xy * 2.0 - 1.0;
+	return (texel.xy * 2.0 - 1.0) * vec2(1.0, -1.0);
 }
 
 #ifdef GEAR
@@ -350,7 +352,9 @@ void vertex() {
 	under = max(under, kneepads * leg_v * band(rest.z, 0.478, 0.604, 0.008));
 	under = max(under, elbowpads * sleeve * arm_v * band(s_arm, 0.262, 0.368, 0.007));
 	under = max(under, wristbands * sleeve * arm_v * band(s_arm, guards ? (pattern_style == 6 ? 0.430 : 0.466) : 0.520, 0.566, 0.006));
-	VERTEX -= NORMAL * under * 0.008;
+	// Deep in a boot there is room for more, which keeps the heel off the sole when the ankle bends. Toes are too thin.
+	float deep = boots * leg_v * smoothstep(0.03, 0.09, boot_top - rest.z) * smoothstep(-0.10, -0.03, rest.y);
+	VERTEX -= NORMAL * under * (0.008 + 0.014 * deep);
 	// A shirt hangs loose, so the skin beneath can draw in further away from its edges.
 	float hidden = min(neckline(rest), rest.z - SHIRT_HEM);
 	hidden = min(hidden, mix(1.0, SLEEVE - s_arm, arm_v)) * max(shirt, button_up ? 1.0 : 0.0);
@@ -416,8 +420,9 @@ void fragment() {
 	col *= mix(vec3(1.0), vec3(0.95, 1.02, 0.93), clamp(-blood * 1.2, 0.0, 1.0));
 	col *= 0.965 + 0.07 * patches.a;
 	// The hollows between muscles are darker and redder, their crests catch the light.
-	float relief = (skin_map2.r * 2.0 - 1.0) * mix(0.30, 1.0, muscle) * (1.0 - 0.45 * feminine);
-	relief *= 1.0 - min(1.0, 1.6 * gut) * lower * smoothstep(1.36, 1.30, z);
+	float cut = mix(0.30, 1.0, muscle) * (1.0 - 0.45 * feminine);
+	cut *= 1.0 - min(1.0, 1.6 * gut) * lower * (1.0 - smoothstep(1.30, 1.36, z));
+	float relief = (skin_map2.r * 2.0 - 1.0) * cut;
 	col *= mix(vec3(1.0), vec3(0.58, 0.40, 0.34), 0.62 * clamp(relief, 0.0, 1.0));
 	col *= 1.0 + 0.13 * clamp(-relief, 0.0, 1.0);
 	col *= 1.0 - 0.10 * pores.b * close;
@@ -870,11 +875,13 @@ void fragment() {
 	}
 #else
 	vec2 form = slopes(texture(body_normal, skin_uv));
+	form /= sqrt(max(1.0 - dot(form, form), 0.05));        // this map holds whole normals
 	vec4 knit = texture(cloth_detail, skin_uv * 32.0);
 	float fabric = max(cloth, max(plate, 0.0));
 	float hug = max(max(tight_m, upper_m), max(top_m, gear)) * (1.0 - mask_m);
 	float woven = tights * max(tight_m, upper_m) * max(shirt, button_up ? 1.0 : 0.0);     // under a shirt they are trousers, not spandex
 	tilt = form * mix(mix(0.8, 1.1, muscle), 0.55, fabric);
+	tilt += slopes(texture(body_definition, skin_uv)) * cut * (1.0 - 0.5 * fabric);
 	tilt += slopes(pores) * close * 0.9 * (1.0 - fabric) * (1.0 - 0.6 * scalp_m);
 	tilt += slopes(knit) * fine * 0.8 * fabric * (1.0 - plate);
 	tilt += slopes(texture(cloth_folds, skin_uv)) * hug * (1.0 + 0.9 * woven);
@@ -898,7 +905,7 @@ void fragment() {
 	sss = mix(sss, 0.0, max(cloth, max(paint * 0.6, plate)));
 	rough = mix(rough, 0.30, foil);
 	height += 0.00055 * foil;
-	NORMAL = normalize(frame * vec3(tilt, sqrt(max(1.0 - dot(tilt, tilt), 0.05))));
+	NORMAL = normalize(frame * vec3(tilt, 1.0));
 	NORMAL = emboss(NORMAL, VERTEX, height, px);
 #ifdef GEAR
 	float exposed = 0.0;

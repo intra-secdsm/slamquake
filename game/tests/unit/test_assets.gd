@@ -6,6 +6,7 @@ const EXPECTED_BONES := ["root", "hips", "spine", "chest", "neck", "head",
 	"thigh.R", "shin.R", "foot.R", "toe.R", "clavicle.R"]
 
 var model: WrestlerModel
+var _targets := {}      # mesh -> positions of its blend shapes
 
 
 func before_each() -> void:
@@ -105,6 +106,97 @@ func test_garments_follow_the_look_and_fit_every_build() -> void:
 			assert_gt(i, -1, "%s fits the %s build" % [garment, shape])
 			if i > -1:
 				assert_eq(mi.get_blend_shape_value(i), model.body.get_blend_shape_value(model.body.find_blend_shape_by_name(shape)))
+
+
+## Where the vertices for which `wanted` is true lie on the build that a mesh shows, by their index.
+func _on_build(mi: MeshInstance3D, wanted: Callable) -> Dictionary[int, Vector3]:
+	var mesh := mi.mesh as ArrayMesh
+	var base: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var out: Dictionary[int, Vector3] = {}
+	for i in base.size():
+		if wanted.call(base[i]):
+			out[i] = base[i]
+	if not _targets.has(mesh):
+		_targets[mesh] = mesh.surface_get_blend_shape_arrays(0).map(func(a: Array) -> PackedVector3Array: return a[Mesh.ARRAY_VERTEX])
+	var relative := mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+	for shape in mi.get_blend_shape_count():
+		var weight := mi.get_blend_shape_value(shape)
+		if not is_zero_approx(weight):
+			var target: PackedVector3Array = _targets[mesh][shape]
+			for i in out:
+				out[i] += weight * (target[i] if relative else target[i] - base[i])
+	return out
+
+
+func test_boots_and_elbow_pads_go_round_every_wrestler() -> void:
+	var looks := {"referee": Roster.referee_look()}
+	for entry: Dictionary in Roster.builtin() + Roster.hidden():
+		looks[entry["id"]] = entry["look"]
+	var faces: PackedInt32Array = model.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var shoulder := model.skeleton.get_bone_global_rest(model.skeleton.find_bone("upper_arm.L")).origin
+	var wrist := model.skeleton.get_bone_global_rest(model.skeleton.find_bone("hand.L")).origin
+	for id: String in looks:
+		var look: WrestlerLook = looks[id]
+		model.look = look
+		for garment: String in ["boots", "elbowpads"]:
+			var worn: MeshInstance3D = model._garments[garment]
+			if not worn.visible:
+				continue
+			var legs := garment == "boots"
+			var limb := func(p: Vector3) -> bool: return p.x > 0.0 and (p.y < 0.62 if legs else p.x > 0.33)
+			var skin := _on_build(model.body, limb)
+			var soup := PackedVector3Array()
+			for i in range(0, faces.size(), 3):
+				if skin.has(faces[i]) and skin.has(faces[i + 1]) and skin.has(faces[i + 2]):
+					soup.append_array([skin[faces[i]], skin[faces[i + 1]], skin[faces[i + 2]]])
+			var body := TriangleMesh.new()
+			assert_true(body.create_from_faces(soup))
+			var piece: PackedFloat32Array = worn.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+			var cloth := _on_build(worn, limb)
+			var checked := 0
+			var outside := 0
+			for i in cloth:
+				var p := cloth[i]
+				var middle: Vector3
+				if legs:        # the leather just under the top edge
+					if absf(1.0 - piece[i * 4 + 3]) > 0.5 or p.y > look.boot_top - 0.004 or p.y < look.boot_top - 0.04:
+						continue
+					middle = Vector3(0.140, p.y, -0.022)
+				else:           # away from the hems, which turn in
+					var along := (p - shoulder).dot((wrist - shoulder).normalized())
+					if absf(along - 0.315) > 0.05:
+						continue
+					middle = shoulder + (wrist - shoulder).normalized() * along
+				checked += 1
+				# whatever covers the skin has it on the way to the middle of the limb (short segments miss: use a ray)
+				var hit := body.intersect_ray(p, p.direction_to(middle))
+				outside += int(not hit.is_empty() and p.distance_to(hit["position"]) < p.distance_to(middle))
+			assert_gt(checked, 60, "%s: %s" % [id, garment])
+			assert_eq(outside, checked, "%s: skin comes through the %s" % [id, garment])
+
+
+func test_title_plates_stand_in_front_of_every_stomach() -> void:
+	for entry: Dictionary in Roster.builtin() + Roster.hidden():
+		model.look = entry["look"]
+		model.set_belt(1)
+		var fit := model._world_title.material_override as ShaderMaterial
+		var reach: PackedFloat32Array = fit.get_shader_parameter("reach")
+		var lean: PackedFloat32Array = fit.get_shader_parameter("lean")
+		var spine := model.skeleton.get_bone_global_rest(model.skeleton.find_bone("spine")).origin.y
+		var plate: PackedVector3Array = model._world_title.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var skin := _on_build(model.body, func(p: Vector3) -> bool: return absf(p.x) < 0.02 and p.z > 0.0 and absf(p.y - spine) < 0.10)
+		for up in [-0.07, -0.035, 0.0, 0.035, 0.07]:
+			var stomach := 0.0
+			for i in skin:
+				if absf(skin[i].y - spine - up) < 0.012:
+					stomach = maxf(stomach, skin[i].z)
+			var gold := 0.0
+			for p in plate:
+				if absf(p.x) < 0.012 and absf(p.y - up) < 0.012:
+					gold = maxf(gold, p.z)
+			for i in reach.size():
+				gold += reach[i] + lean[i] * float(up)
+			assert_gt(gold, stomach + 0.006, "%s: the plate shows %d mm from the middle" % [entry["id"], roundi(1000 * float(up))])
 
 
 func test_skin_under_a_shirt_stays_inside_it() -> void:
@@ -461,7 +553,11 @@ func test_title_meshes_share_one_spine_mount_and_follow_the_look() -> void:
 	look.gut = 0.25
 	look.feminine = 1.0
 	model.look = look
-	assert_eq(fit.get_shader_parameter("build"), Vector3(-0.5, 0.25, 1.0))
+	var slim: PackedFloat32Array = fit.get_shader_parameter("reach")
+	look.mass = 0.5
+	model.look = look
+	var heavy: PackedFloat32Array = fit.get_shader_parameter("reach")
+	assert_gt(heavy[0], slim[0] + 0.01, "the strap goes round a bigger waist")
 	model.set_belt(0)
 	assert_false(model._world_title.visible)
 	assert_false(model._tag_title.visible)

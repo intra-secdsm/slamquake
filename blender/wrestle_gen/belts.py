@@ -1,15 +1,24 @@
 """Slamquake championship belts. Work in millimetres on the unrolled strap.
 A single surface per belt carries finish IDs and leather coordinates in vertex colour.
+The strap is wrapped round the waist as measured on the neutral body. waists() measures it on the builds too;
+belts.json tells the game what each of them adds, and title_belt.gdshader moves the strap out by that much.
 """
+from functools import cache
 from math import ceil, cos, pi, sin, tau
 
 import bpy
+import numpy as np
 
+from . import gear, human, physique, rig, shirt
 from .solids import star
 
 LEATHER, WELT, THREAD, GOLD, RECESS, ENAMEL, GEM, GLINT, INK = range(9)
 R = 165
 HALF = pi * R
+FITTED = ("heavy", "slim", "muscle", "gut", "fem", "shirt")
+ROOM = 0.0040               # from the skin to the middle of the leather: trunks go under it
+WAVES = 12                  # cosines that make up an outline, as in title_belt.gdshader
+TURNS = np.linspace(-pi, pi, 144, endpoint=False)               # angles round the strap, from the front
 
 
 def oval(x, y, w, h, n=48):
@@ -21,6 +30,80 @@ def height(x):
     return 41 + 47 * max(0, 1 - (x/152)**2)**2 + 10 * max(0, 1 - (x/270)**2)
 
 
+def _polar(turn):
+    """Where an angle round the strap lies, seen from the spine."""
+    return np.arctan2(166 * np.sin(turn), 129 * np.cos(turn))
+
+
+def _outline(co, edges, up):
+    """How far a body reaches from the spine at each of TURNS, at a height over the spine's pivot."""
+    d = co[:, 2] - rig.head("spine").z - up
+    a, b = edges[d[edges[:, 0]] * d[edges[:, 1]] < 0].T
+    if len(a) == 0:
+        return np.zeros(len(TURNS))
+    p = co[a] + (d[a] / (d[a] - d[b]))[:, None] * (co[b] - co[a])
+    p = p[np.abs(p[:, 0]) < 0.32]                                   # not the hands
+    p = np.concatenate([p, p * (-1, 1, 1)])
+    return gear._reach(gear._hull(np.stack([-p[:, 1], p[:, 0]], 1)), _polar(TURNS))
+
+
+def _waves(v):
+    """A curve round the waist as cosines of its angle; the two sides are alike."""
+    even = np.cos(np.arange(WAVES)[:, None] * TURNS) @ v / len(TURNS)
+    return even * np.where(np.arange(WAVES) == 0, 1, 2)
+
+
+def _curve(waves, turn):
+    return waves @ np.cos(np.arange(WAVES)[:, None] * turn)
+
+
+@cache
+def _cone(build):
+    """The tightest a stiff strap can lie round a build, both as waves: how far it is from the spine at the
+    height of its pivot, and how much further (m) for every metre up."""
+    base, shapes = physique.base(), physique.shapes()
+    co = base if build in (None, "shirt") else shapes[build]
+    if build != "gut":
+        co = co + shapes["belted"] - base
+    heights = np.linspace(-0.105, 0.105, 43)
+    skin = np.stack([_outline(co, human.edges(), up) for up in heights])
+    if build == "shirt":
+        q = shirt.pattern()[0]
+        seams = np.concatenate([q[:, [k, (k + 1) % 4]] for k in range(4)])
+        skin = np.maximum(skin, np.stack([_outline(shirt.drape(None), seams, up) for up in heights]))
+    reach, lean = np.empty(len(TURNS)), np.empty(len(TURNS))
+    tall = np.array([height(R * t) for t in TURNS]) / 1000
+    for i, half in enumerate(tall):
+        on = np.abs(heights) <= half + 0.003
+        y, r = heights[on], skin[on, i]
+        lo, hi = np.nonzero(y < -1e-6)[0], np.nonzero(y > 1e-6)[0]
+        # the straight line from edge to edge that touches the skin and is nearest to it at the middle
+        middle = (r[lo][:, None] * y[hi] - r[hi] * y[lo][:, None]) / (y[hi] - y[lo][:, None])
+        a, b = np.unravel_index(middle.argmax(), middle.shape)
+        reach[i], lean[i] = middle[a, b], (r[hi[b]] - r[lo[a]]) / (y[hi[b]] - y[lo[a]])
+    reach, lean = _waves(reach), _waves(lean)
+    for _ in range(8):          # the waves cut into the skin here and there
+        inside = np.where(np.abs(heights)[:, None] <= tall, skin - _curve(reach, TURNS) - heights[:, None] * _curve(lean, TURNS), 0).max(0)
+        reach += 1.3 * _waves(np.maximum(inside, 0))
+    return reach, lean
+
+
+def waists():
+    """What each build adds to _cone()."""
+    plain = _cone(None)
+    return {build: {name: [round(float(v), 6) for v in wave - start] for name, wave, start in zip(("reach", "lean"), _cone(build), plain)}
+            for build in FITTED}
+
+
+def _wrap(points):
+    """Points of the unrolled strap (N, 3), as (along, up, out) in millimetres, round the neutral waist."""
+    x, y, d = np.asarray(points, np.float64).T / 1000
+    turn = x * 1000 / R
+    reach, lean = (_curve(v, turn) for v in _cone(None))
+    r = reach + lean * y + ROOM
+    return np.stack([r * np.sin(_polar(turn)) + d * np.sin(turn), -r * np.cos(_polar(turn)) - d * np.cos(turn), y], 1)
+
+
 class Belt:
     def __init__(self):
         self.vertices = []
@@ -28,8 +111,7 @@ class Belt:
         self.colors = []
 
     def point(self, finish, x, y, d):
-        a = x / R
-        self.vertices.append(((166+d)*sin(a)*.001, -(129+d)*cos(a)*.001, y*.001))
+        self.vertices.append((x, y, d))
         self.colors.append((.5 + x/(2.4*HALF), .5 + y/210, finish/8, 1))
         return len(self.vertices)-1
 
@@ -203,7 +285,7 @@ class Belt:
 
     def mesh(self, name):
         mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata(self.vertices, [], self.faces)
+        mesh.from_pydata(_wrap(self.vertices).tolist(), [], self.faces)
         colors = mesh.color_attributes.new(name='finish', type='FLOAT_COLOR', domain='POINT')
         for v, rgba in zip(colors.data, self.colors):
             v.color = rgba

@@ -72,6 +72,7 @@ def build_headliners():
 def build_belts():
     reset_scene()
     export_glb(GENERATED / "belts.glb", belts.build())
+    write_json(GENERATED / "belts.json", belts.waists())
 
 
 def build_ring():

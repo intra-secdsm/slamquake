@@ -3,9 +3,11 @@
 On the body's atlas (UV2; the left half of the body reuses the right half's texels):
   body_normal_m, body_normal_f   what the sculpts have that the game's mesh is too coarse for, with
                                  veins, lip lines and creases added
+  body_definition_m, _f          the lines between the muscles of a hard body, as slopes for the shader to add
   body_mask     R = how open the surface is (creases and hollows are dark), G = blood under the skin
                 (0.5 = average), B = lips, A = eyebrow hair
-  body_mask2    R = cloth folds, as height, G = short hair on the scalp, B = beard shadow,
+  cloth_folds                    the tension folds of tight cloth
+  body_mask2    R = hollows (over 0.5) and crests of the muscles, G = short hair on the scalp, B = beard shadow,
                 A = greasy skin (forehead and nose)
 Tiling, all in metres so that they can be laid over anything:
   skin_detail   RG = normal of pores and fine creases, B = pores, A = blotches
@@ -23,6 +25,8 @@ from .util import GENERATED
 SIZE = 2048
 FOLDER = GENERATED / "textures"
 SKIN_TILE, CLOTH_TILE, LEATHER_TILE = 0.08, 0.05, 0.10          # metres that one repeat covers
+DEFINITION = 2.2            # how many times over a hard body's muscles stand out in the definition map
+STOMACH = np.array((0.0062, -physique.STOMACH))                 # metres the drawn muscles rise, less what the mesh has of them
 
 
 # ------------------------------------------------------------------ the body's atlas
@@ -85,15 +89,48 @@ def _metres():
     return raster.fill(SIZE, uv.reshape(-1, 2), tris, data)
 
 
-def sculpt_normals(sex):
-    """The full sculpt's surface as seen from the game's mesh: (x, y) of the normal in the texture's
-    own directions, on the atlas."""
-    m = human.load()
+@cache
+def _sculpt(sex):
+    """The full sculpt's vertices, its quads, and which vertices lie in a grid on each quad of the cage."""
     d = np.load(human.SOURCE)
-    fine, grid = d[sex].astype(np.float64), d["grid"].astype(np.int64)
-    k = grid.shape[1]
+    grid = d["grid"].astype(np.int64)
     quads = np.stack([grid[:, :-1, :-1], grid[:, 1:, :-1], grid[:, 1:, 1:], grid[:, :-1, 1:]], -1).reshape(-1, 4)
-    high = human.normals(fine, quads)
+    return d[sex].astype(np.float64), quads, grid
+
+
+def _on_sculpt(sex, values):
+    """A field on the cage's vertices, carried to those of the full sculpt."""
+    fine, _, grid = _sculpt(sex)
+    s = np.linspace(0, 1, grid.shape[1])
+    values = values.reshape(len(values), -1)
+    out = np.zeros((len(fine), values.shape[1]))
+    out[grid] = _bilinear(values[human.load().faces], s, s)
+    return out
+
+
+@cache
+def _muscles(sex):
+    """How each vertex of the full sculpt lies over the same body with its muscles smoothed away. The head,
+    the hands and the feet have none."""
+    fine, quads, _ = _sculpt(sex)
+    broad = _on_sculpt(sex, human.smooth(human.load().co[sex], 36, 0.6))
+    ends = np.unique(np.sort(np.concatenate([quads[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0)
+    a, b = ends.T
+    count = np.bincount(ends.ravel(), minlength=len(fine))[:, None]
+    for _ in range(40):         # until the cage's own facets are gone
+        total = np.stack([np.bincount(a, broad[b, c], len(fine)) + np.bincount(b, broad[a, c], len(fine)) for c in range(3)], 1)
+        broad += 0.6 * (total / count - broad)
+    head, hands, feet = physique._parts()
+    return (fine - broad) * _on_sculpt(sex, (1 - head) * (1 - hands) * (1 - feet))
+
+
+def _seen(sex, surfaces, field):
+    """Surfaces that share the full sculpt's vertices, as seen from the game's mesh: for each the (x, y) of
+    its normal in the texture's own directions, on the atlas. Then a field on the same vertices, and which
+    texels were reached."""
+    m = human.load()
+    _, quads, grid = _sculpt(sex)
+    k = grid.shape[1]
     q = _half()
     f, uv = m.faces[q], m.uv[q]
     co = m.co[sex]
@@ -105,20 +142,26 @@ def sculpt_normals(sex):
     low /= np.linalg.norm(low, axis=-1, keepdims=True)
     size = np.maximum(np.linalg.norm(gu, axis=-1), np.linalg.norm(gv, axis=-1))[..., None]
     frame = np.stack([gu / size, gv / size, low], -1)
-    local = np.linalg.solve(frame, high[grid[q]][..., None])[..., 0]
-    local /= np.linalg.norm(local, axis=-1, keepdims=True)
+    local = np.linalg.solve(frame, np.stack([human.normals(co, quads)[grid[q]] for co in surfaces], -1))
+    local /= np.linalg.norm(local, axis=-2, keepdims=True)
+    local = np.swapaxes(local[..., :2, :], -1, -2).reshape(-1, 2 * len(surfaces))
     at = _bilinear(uv, s, s).reshape(-1, 2)
     index = np.arange(len(q) * k * k).reshape(len(q), k, k)
     cells = np.stack([index[:, :-1, :-1], index[:, 1:, :-1], index[:, 1:, 1:], index[:, :-1, 1:]], -1).reshape(-1, 4)
     tris = np.concatenate([cells[:, [0, 1, 2]], cells[:, [0, 2, 3]]])
-    return raster.fill(SIZE, at, tris, local.reshape(-1, 3)[:, :2])
+    out, done = raster.fill(SIZE, at, tris, np.concatenate([local, field[grid[q]].reshape(-1, 1)], 1))
+    return *np.split(out[..., :-1], len(surfaces), 2), out[..., -1], done
 
 
-def _tilt(height, scale):
-    """The (x, y) of the normal that a height in metres adds, on the atlas."""
-    du = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * SIZE / 2
-    dv = (np.roll(height, 1, 0) - np.roll(height, -1, 0)) * SIZE / 2
-    return -np.stack([du, dv], -1) * scale[..., None]
+def _tilt(skin, height):
+    """The (x, y) of the normal that a height in metres on the skin adds, on the atlas. Texels at the edge of a piece
+    only look inwards, or its seam would show."""
+    h, slopes = skin.picture(height), []
+    for axis, step in ((1, -1), (0, 1)):            # to the right and up
+        ahead, behind = np.roll(skin.done, step, axis), np.roll(skin.done, -step, axis)
+        rise = (np.roll(h, step, axis) - h) * ahead + (h - np.roll(h, -step, axis)) * behind
+        slopes.append(rise / np.maximum(ahead.astype(int) + behind, 1))
+    return -np.stack(slopes, -1) * SIZE * skin.picture(skin.scale)[..., None]
 
 
 # ------------------------------------------------------------------ finding places on the body
@@ -268,12 +311,10 @@ def _veins(skin):
         along((hand, 0.98, -8), (hand, 0.62, -10), (hand, 0.30, 4), (hand, 0.02, 10), (fore, 0.92, -10)),
         along((hand, 0.95, -36), (hand, 0.66, -28), (hand, 0.30, -30), (fore, 0.97, -35)),
         along((hand, 0.62, -10), (hand, 0.45, -24), (hand, 0.30, -30)),
-        # shoulder, neck, temple and lower belly
-        [(0.225, -0.035, 1.50), (0.20, -0.06, 1.475), (0.165, -0.085, 1.46), (0.13, -0.10, 1.465)],
+        # neck and temple
         [(0.058, -0.006, 1.688), (0.060, -0.018, 1.655), (0.058, -0.030, 1.62), (0.055, -0.040, 1.59)],
         [(0.080, -0.030, 1.800), (0.078, -0.046, 1.818), (0.072, -0.052, 1.836), (0.066, -0.050, 1.856)],
         [(0.078, -0.046, 1.818), (0.080, -0.036, 1.832), (0.074, -0.034, 1.850)],
-        [(0.066, -0.10, 1.045), (0.058, -0.115, 1.075), (0.066, -0.125, 1.105), (0.055, -0.13, 1.135)],
     ]
     for path in veins:
         small = max(p[2] for p in np.atleast_2d(path)) > 1.6
@@ -317,9 +358,9 @@ def _creases(skin):
             skin.height[near] -= 0.00013 * back * (0.5 + 0.5 * wave) * np.exp(-0.5 * (t / 0.0042) ** 2)
     # loose skin over the elbow and the kneecap
     for centre, r in ((limb("forearm", 0.02, -45), 0.030), (limb("shin", 0.0, 90), 0.045)):
-        near = np.nonzero(np.linalg.norm(skin.p - centre, axis=1) < 2.5 * r)[0]
+        near = np.nonzero(np.linalg.norm(skin.p - centre, axis=1) < 4 * r)[0]
         w = np.exp(-0.5 * (np.linalg.norm(skin.p[near] - centre, axis=1) / r) ** 2)
-        skin.height[near] -= 0.00035 * w * np.abs(2 * cloud(skin.p[near] * (60, 60, 190), 13, 3) - 1) ** 0.6
+        skin.height[near] -= 0.00024 * w * np.abs(2 * cloud(skin.p[near] * (60, 60, 190), 13, 3) - 1) ** 0.6
 
 
 def lip_colour(p):
@@ -363,19 +404,6 @@ def _occlusion():
         open_[v] = 1 - lost / count
     open_ = np.minimum(open_, open_[m.mirror])
     return human.smooth(open_, 2)
-
-
-def _relief():
-    """The hollows (+1) and crests (-1) between the muscles of a well-built wrestler, per vertex: how far
-    the skin lies under or over a smoothed copy of itself."""
-    base, shapes = physique.base(), physique.shapes()
-    co = shapes["muscle"] + shapes["abdominal_definition"] - base
-    n = human.normals(co)
-    fine, broad = human.smooth(co, 10, 0.6), human.smooth(co, 70, 0.6)
-    depth = ((fine - co) * n).sum(1) / 0.0011 + ((broad - co) * n).sum(1) / 0.0062
-    head, hands, feet = physique._parts()
-    depth *= (1 - 0.75 * head) * (1 - 0.7 * hands) * (1 - 0.7 * feet)
-    return np.tanh(human.smooth(depth, 2) * 0.8)
 
 
 def _blood(skin):
@@ -549,9 +577,23 @@ def build_body_maps():
     skin.height += 0.00010 * (texture - 0.5) * 0.85 / np.maximum(skin.scale, 0.5)
     brows = _brows()
     skin.height += 0.00018 * brows[skin.done]
-    added = _tilt(raster.bleed(skin.picture(skin.height), skin.done)[..., 0], raster.bleed(skin.picture(skin.scale), skin.done)[..., 0])
+    added = _tilt(skin, skin.height)
+    # the stomach and the legs are drawn from their shapes: the sculpts' are plain, and the mesh is too coarse for more
+    stomach = np.stack([physique.stomach(skin.p, crisp) for crisp in (True, False)])
+    wall = _on_sculpt("male", physique.abdomen(physique.base()))
+    leg, between = physique.legs(skin.p, True)
+    drawn = STOMACH @ stomach + leg - physique.legs(skin.p)[0]
+    blocks = _tilt(skin, drawn)
+    hollows = {}
     for sex in ("male", "female"):
-        xy, done = sculpt_normals(sex)
+        fine, muscles = _sculpt(sex)[0], _muscles(sex) * (1 - 0.85 * wall)
+        depth = -(muscles * human.normals(fine, _sculpt(sex)[1])).sum(1)
+        xy, cut, hollows[sex], done = _seen(sex, (fine, fine + DEFINITION * muscles), depth)
+        plain, cut = (v / np.sqrt(np.maximum(1 - (v * v).sum(-1, keepdims=True), 0.05)) for v in (xy, cut))
+        lines = cut - plain + blocks
+        lines = np.clip(lines, -0.98, 0.98)
+        lines = raster.bleed(lines, done).reshape(SIZE // 2, 2, SIZE // 2, 2, 2).mean((1, 3))
+        raster.write_png(FOLDER / f"body_definition_{sex[0]}.png", np.concatenate([lines * 0.5 + 0.5, np.ones((SIZE // 2, SIZE // 2, 1))], 2))
         xy = np.clip(xy, -0.6, 0.6) + added * (1.0 if sex == "male" else 0.45)
         long = np.linalg.norm(xy, axis=-1, keepdims=True)
         xy *= np.minimum(1, 0.9 / np.maximum(long, 1e-9))
@@ -566,14 +608,13 @@ def build_body_maps():
     raster.write_png(FOLDER / "body_mask.png", raster.bleed(mask, skin.done))
     grease = np.clip(ball(p, (0, -0.10, 1.845), (0.034, 0.03, 0.020)) + ball(p, (0, -0.115, 1.765), (0.012, 0.03, 0.016)) + 0.5 * ball(p, (0, -0.1, 1.693), (0.014, 0.02, 0.010))
                      + 0.8 * _nails(p, n), 0, 1)
-    folds = _folds(skin)
-    flat = lambda v: raster.bleed(skin.picture(v), skin.done)[..., 0]               # noqa: E731
-    lie = np.clip(_tilt(flat(0.0045 * folds), flat(skin.scale)), -0.8, 0.8)
+    lie = raster.bleed(np.clip(_tilt(skin, 0.0045 * _folds(skin)), -0.8, 0.8), skin.done)
     raster.write_png(FOLDER / "cloth_folds.png", np.concatenate([lie * 0.5 + 0.5, np.ones((SIZE, SIZE, 1))], 2)[::2, ::2])
-    relief = paint(_relief())[0][..., 0][skin.done]
-    # the stomach's blocks are finer than the mesh: drawn straight from their shape
-    wall = physique._abdomen(p)
-    relief = 0.5 + 0.5 * np.clip(relief + wall * (1.15 * (0.50 - physique._six_pack(p)) - 0.6 * relief), -1, 1)
+    relief = np.tanh(raster.bleed(hollows["male"], hollows["male"] != 0)[..., 0][skin.done] / 0.0045)
+    relief *= 1 - 0.65 * ball(p, limb("shin", 0.0, 0), (0.07, 0.12, 0.05))       # light alone shows the kneecap
+    wall = physique.abdomen(p)
+    within = ramp((physique.stomach_edge(p[:, 2]) - 0.002 - np.abs(p[:, 0])) / 0.016)
+    relief = 0.5 + 0.5 * np.clip(relief * (1 - 0.6 * wall) + wall * within * (0.6 - stomach[0]) + 0.6 * between ** 2, -1, 1)
     second = np.stack([skin.picture(c) for c in (relief, hairline(p), beard(p), grease)], -1)
     raster.write_png(FOLDER / "body_mask2.png", raster.bleed(second, skin.done))
 

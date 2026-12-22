@@ -100,6 +100,7 @@ def refine(values):
     return out
 
 
+@cache
 def edges():
     """Every edge of the cage, once."""
     f = load().faces

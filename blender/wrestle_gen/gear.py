@@ -17,8 +17,12 @@ from .physique import ramp, span
 
 FINISH = {"leather": 0, "cloth": 1, "rubber": 2, "cord": 3, "metal": 4, "lining": 5, "collar": 6, "button": 7}
 FITTED = ("heavy", "slim", "muscle", "fem")         # the builds that change arms and legs
-BOOT_TOP = 0.40                                     # as modelled; blend shapes take it from LOW to HIGH
-BOOT_LOW, BOOT_HIGH = 0.18, 0.50
+BOOT_TOP = 0.40                                     # as modelled; blend shapes take it from 0.18 to 0.50
+BOOT_HIGH = 0.50
+TOPS = {"boot_low": 0.18, "boot_short": 0.34, "boot_tall": 0.45, "boot_high": BOOT_HIGH}       # closest round the calf's bulge
+# A shorter or taller shaft lies round another part of the calf, to which these builds add another amount. Such shapes
+# hold the difference; the game gives them the product of the two weights.
+CROSSED = {f"{build}_{top}": (build, top) for build in ("heavy", "muscle") for top in TOPS}
 BOOT_BEND = 0.13                                    # the shaft above this stretches, the foot doesn't
 
 
@@ -70,7 +74,7 @@ class Rings:
     """Rings of rays round a left limb. Each ring has a centre and two directions, `out` (away from the
     other limb) and `front`; its angles run from the back, over the outer side, to the front and on."""
 
-    def __init__(self, centre, out, front, columns, far=0.13, crowd=0.0):
+    def __init__(self, centre, out, front, columns, far=0.16, crowd=0.0):       # `far`: where the rays start, outside any limb
         self.centre, self.out, self.front = (np.asarray(v, np.float64) for v in (centre, out, front))
         self.rows, self.columns, self.far = len(self.centre), columns, far
         # -pi..pi from the front; `crowd` moves columns towards it
@@ -132,10 +136,14 @@ class Garment:
     def add(self, co, shapes, faces, uv, finish):
         """`uv` per vertex (N, 2) or per face corner (F, 4, 2)."""
         co = np.asarray(co, np.float64).reshape(-1, 3)
+        shapes = {k: np.asarray(v, np.float64).reshape(-1, 3) for k, v in shapes.items()}
+        for name in CROSSED.keys() & shapes.keys():
+            build, top = CROSSED[name]
+            shapes[name] = shapes[name] - (shapes[build] - co) - (shapes[top] - co)
         faces = np.asarray(faces, np.int64)
         uv = np.asarray(uv, np.float64)
         corner = uv if uv.ndim == 3 else uv[faces]
-        self.pieces.append((co, {k: np.asarray(v).reshape(-1, 3) for k, v in shapes.items()}, faces + self.count, corner, FINISH[finish]))
+        self.pieces.append((co, shapes, faces + self.count, corner, FINISH[finish]))
         self.count += len(co)
 
     def tube(self, make, finish, rows, columns, along=0.0, flip=False):
@@ -160,7 +168,7 @@ class Garment:
         self.add(p, {k: make(k) for k in self.shapes()}, faces, corner, finish)
 
     def shapes(self):
-        return FITTED + (("boot_low", "boot_high") if self.part == "boots" else ())
+        return FITTED + ((*TOPS, *CROSSED) if self.part == "boots" else ())
 
     def build(self, armature, name=None):
         co = np.concatenate([p[0] for p in self.pieces])
@@ -274,21 +282,23 @@ def _boot_rings(top):
     rows = len(F)
     centre = np.stack([cx, mid[:, 0], mid[:, 1]], 1)
     front3 = np.stack([np.zeros(rows), way[:, 0], way[:, 1]], 1)
-    return Rings(centre, np.tile((1.0, 0, 0), (rows, 1)), front3, BOOT_COLUMNS, 0.14, 0.38)
+    return Rings(centre, np.tile((1.0, 0, 0), (rows, 1)), front3, BOOT_COLUMNS, crowd=0.38)
 
 
 @cache
 def _boot_skin(shape, top):
     """The boot's upper from its top edge to the tip of the toes: (rows, columns, 3)."""
     rings = _boot_rings(top)
-    r = rings.measure(shape)
-    r = _ease(r, 3)
+    calf = rings.measure(shape)
+    r = _ease(calf, 3)
     r = _ease(r, 2, 1, True)
     a = np.abs(rings.angle)
     row = np.arange(rings.rows)[:, None]
+    # smoothing takes off the fullest part of a calf, which has to go through the top
+    r = np.maximum(r, calf - 0.001 - 0.004 * ramp((row - 3) / 4))
     foot = np.clip((row - SHAFT_ROWS) / (rings.rows - SHAFT_ROWS), 0, 1)
     # leather, a padded roll at the top, and room above the toes
-    thick = 0.0050 + 0.0030 * np.exp(-0.5 * ((row - 1.6) / 1.1) ** 2)
+    thick = 0.0054 + 0.0036 * np.exp(-0.5 * ((row - 1.6) / 1.1) ** 2)
     thick = thick + 0.0180 * ramp((foot - 0.30) / 0.70) * np.cos(np.clip(a, 0, np.pi / 2)) ** 1.2
     # it creases where the ankle bends
     bend = np.exp(-0.5 * ((row - SHAFT_ROWS - 1.2) / 3.4) ** 2) * ramp((1.9 - a) / 1.0)
@@ -312,12 +322,17 @@ def _boot_skin(shape, top):
     return _ease(p, 1)
 
 
+def _fit(shape):
+    """The build and the height that a boot's blend shape stands for, None where it has neither."""
+    return CROSSED.get(shape) or ((None, shape) if shape in TOPS else (shape, None))
+
+
 def _boots(low):
     g = Garment("boots", low)
-    tops = {"boot_low": BOOT_LOW, "boot_high": BOOT_HIGH}
 
     def upper(shape):
-        return _boot_skin(None, tops[shape]) if shape in tops else _boot_skin(shape, BOOT_TOP)
+        build, top = _fit(shape)
+        return _boot_skin(build, TOPS.get(top, BOOT_TOP))
 
     def collar(shape):
         """The top edge turned over and down the inside."""
@@ -406,7 +421,7 @@ def _laces(g, upper):
         d = np.interp(r, row, stops)
         tall = np.interp(r, row, above.astype(float)) > 0
         out, normal = np.empty((len(r), 3)), np.empty((len(r), 3))
-        for on, q in ((~tall, upper(shape)), (tall, high if shape in ("boot_low", "boot_high", None) else _boot_skin(shape, BOOT_HIGH))):
+        for on, q in ((~tall, upper(shape)), (tall, _boot_skin(_fit(shape)[0], BOOT_HIGH))):
             if not on.any():
                 continue
             i = np.clip(rows_of(q, d[on]), 0, len(q) - 1.001)
@@ -486,7 +501,7 @@ def _kneepads(low):
     x = np.interp(z, at, (0.139, 0.132, 0.123, 0.114, 0.112))
     y = np.interp(z, at, (0.022, 0.001, -0.011, -0.026, -0.030))
     n = len(z)
-    rings = Rings(np.stack([x, y, z], 1), np.tile((1.0, 0, 0), (n, 1)), np.tile((0, -1.0, 0), (n, 1)), 40, 0.16, 0.25)
+    rings = Rings(np.stack([x, y, z], 1), np.tile((1.0, 0, 0), (n, 1)), np.tile((0, -1.0, 0), (n, 1)), 40, crowd=0.25)
 
     def thick(t, a):
         h = (0.5 - t) * 0.157
@@ -516,7 +531,7 @@ def _arm_rings(s, columns):
     out = np.array((0.6424, 0.0, 0.7648))
     front = np.cross(ARM_AXIS, out)
     front *= -np.sign(front[1])
-    return Rings(centre, np.tile(out, (n, 1)), np.tile(front, (n, 1)), columns, 0.10)
+    return Rings(centre, np.tile(out, (n, 1)), np.tile(front, (n, 1)), columns)
 
 
 def _elbowpads(low):
@@ -530,7 +545,7 @@ def _elbowpads(low):
         w = 1 - ramp((((off / 1.15) ** 4 + (np.abs(h) / 0.054) ** 4) ** 0.25 - 0.45) / 0.55)
         inner = ramp((1.0 - np.abs(np.angle(np.exp(1j * (a - np.radians(-30)))))) / 0.5) * np.exp(-0.5 * (h / 0.026) ** 2)
         fold = 0.0020 * inner * np.cos(h / 0.0125 * np.pi + 0.8 * np.cos(2 * a))
-        return 0.0042 + 0.0085 * w + fold + _hems(t, 0.0018)
+        return 0.0070 + 0.0080 * w + fold + _hems(t, 0.0026)
 
     return _sleeve("elbowpads", rings, thick, low)
 

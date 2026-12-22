@@ -81,9 +81,10 @@ def rigid(count, bone="head"):
 # ------------------------------------------------------------------ skinning and paint coordinates
 
 def limit(weights, count=MAX_BONES):
-    """(N, B) weights cut down to each vertex's strongest few."""
-    cut = np.partition(weights, -count, axis=1)[:, -count][:, None]
-    out = np.where(weights >= cut, weights, 0)
+    """(N, B) weights cut down to each vertex's strongest few. They all lose what the strongest of the others
+    had: that way a bone fades out before it is dropped, and the skin doesn't tear along a line."""
+    others = np.partition(weights, -count - 1, axis=1)[:, -count - 1][:, None]
+    out = np.maximum(weights - others, 0)
     return out / out.sum(1, keepdims=True)
 
 

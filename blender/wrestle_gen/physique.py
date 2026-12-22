@@ -159,25 +159,129 @@ def _relief(co, passes):
     return co - smooth(co, passes, 0.6)
 
 
-def _abdomen(co):
+def abdomen(co):
+    """1 on the front of the waist, between the chest and the trunks."""
     x, y, z = np.abs(co[:, 0]), co[:, 1], co[:, 2]
     return ramp((0.155 - x) / 0.05) * span(z, 1.04, 1.34, 0.04) * ramp(-(y + 0.01) / 0.05)
 
 
-def _six_pack(co):
-    """Height of the stomach muscles above the wall they lie in: four rows of blocks, cut by the line down
-    the middle and by the tendons across, and the flat edge that runs down either side."""
-    x, z = np.abs(co[:, 0]), co[:, 2]
-    rows = (1.335, 1.268, 1.205, 1.142, 1.045)
-    height = np.zeros(len(co))
-    for hi, lo in zip(rows, rows[1:]):
-        mid, half = (hi + lo) / 2, (hi - lo) / 2
-        across = np.clip((x - 0.031) / 0.031, -1, 1)
-        up = np.clip((z - mid) / half, -1, 1)
-        height = np.maximum(height, (1 - across ** 4) * (1 - np.abs(up) ** 2.6))
-    linea = 0.6 * np.exp(-0.5 * (x / 0.0055) ** 2) * span(z, 1.13, 1.36, 0.03)
-    side = np.exp(-0.5 * ((x - 0.071 - 0.10 * (z - 1.18)) / 0.008) ** 2) * span(z, 1.06, 1.32, 0.03)
-    return height - 0.55 * linea - 0.6 * side
+# The stomach muscles from the ribs down: the top and bottom of each row, and how far it stands out
+ROWS = ((1.340, 1.274, 1.0), (1.274, 1.210, 1.0), (1.210, 1.148, 0.9), (1.148, 1.040, 0.55))
+STOMACH = 0.0030            # how far (m) the mesh raises them on the hardest body
+
+
+def stomach_edge(z):
+    """How far the stomach muscles reach to either side at a height."""
+    return 0.040 + 0.044 * (1 - (1 - np.clip((z - 1.02) / 0.33, 0, 1)) ** 1.8)
+
+
+def stomach(co, crisp=False):
+    """Height (0..1) of the stomach muscles over the wall they lie in: a long muscle down either side of the
+    middle, soft at its outer edge and cut across by tendons into rows, the lowest one long and flat. The mesh,
+    with a vertex every 16 mm, can only carry rounded ones; textures.py draws the narrow cuts of `crisp` ones."""
+    x, y, z = np.abs(co[:, 0]), co[:, 1], co[:, 2]
+    outer = stomach_edge(z)
+    across = np.clip((x - 0.0015) / (outer - 0.0015) * 2 - 1, -1, 1)
+    up = z - 0.007 * x / outer          # the tendons rise a little outwards
+    rows = np.zeros(len(co))
+    for top, bottom, stands in ROWS:
+        along = np.clip(np.abs((2 * up - top - bottom) / (top - bottom)), 0, 1)
+        rows = np.maximum(rows, stands * (1 - (0.78 * along ** 3.4 if crisp else 0.5 * along ** 2)))
+    side = np.where(across < 0, 1 - np.abs(across) ** 4, 1 - np.abs(across) ** 3) if crisp else (1 - across ** 2) ** 1.5
+    return rows * side * ramp(-(y + 0.01) / 0.05) * ramp((ROWS[0][0] + 0.006 - z) / 0.02) * ramp((z - ROWS[-1][1] + 0.01) / 0.03)
+
+
+# The muscles of the legs, which the sculpts hardly have, as places on the thigh and the shin: how far down the bone
+# (0..1) and the angle round it, in degrees from the front, outwards. First where each is fullest, with its reach both
+# ways and its share of the height; then the lines between them, with their share of the depth.
+LEGS = {
+    "thigh": (((0.44, 60, 0.20, 27, 1.0), (0.40, -1, 0.20, 15, 0.7), (0.76, -46, 0.10, 20, 1.0), (0.73, 40, 0.09, 14, 0.7),
+               (0.50, 153, 0.20, 18, 0.8), (0.50, -152, 0.20, 18, 0.8)),
+              ((1.0, ((0.16, 15), (0.35, 25), (0.55, 25), (0.75, 16), (0.90, 10))),                     # front | outer
+               (1.0, ((0.40, -28), (0.58, -26), (0.75, -17), (0.90, -12))),                            # front | the drop above the knee
+               (0.8, ((0.02, 8), (0.15, -22), (0.35, -50), (0.55, -68), (0.75, -84), (0.92, -92))),    # the strap across to the inner knee
+               (0.8, ((0.15, 100), (0.50, 106), (0.92, 102))),                                         # outer | back
+               (0.6, ((0.32, 180), (0.92, 180))), (0.5, ((0.30, -127), (0.92, -121))))),
+    "shin": (((0.26, -147, 0.12, 24, 0.9), (0.23, 149, 0.11, 22, 0.8), (0.52, 122, 0.12, 18, 0.4), (0.54, -118, 0.12, 18, 0.4)),
+             ((0.9, ((0.04, 180), (0.20, 181), (0.385, 184))),                                         # between the calf's two heads
+              (0.6, ((0.08, -101), (0.24, -104), (0.38, -113), (0.455, -132), (0.465, -152), (0.43, -168), (0.385, -178))),      # their lower edges
+              (0.5, ((0.08, 101), (0.22, 104), (0.34, 113), (0.405, 131), (0.415, 150), (0.40, 168), (0.385, 180))))),
+}
+LEG = 0.0070, 0.0035, 0.0085        # metres the muscles rise, the mesh's lines between them sink, and the drawn ones
+
+
+def _curve(points, count=48):
+    """A smooth curve through points."""
+    p = np.array(points, np.float64)
+    p = np.concatenate([2 * p[:1] - p[1:2], p, 2 * p[-1:] - p[-2:-1]])
+    t = np.linspace(0, len(points) - 1.0001, count)
+    i, f = t.astype(int), (t % 1)[:, None]
+    a, b, c, d = (p[i + k] for k in range(4))
+    return 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f ** 2 + (3 * b - a - 3 * c + d) * f ** 3)
+
+
+def legs(co, crisp=False):
+    """How far (m) the muscles of the legs stand out at each point, and (0..1) how deep it lies in a line between two
+    of them. As with the stomach, the narrow lines are for textures.py."""
+    height, lines = np.zeros(len(co)), np.zeros(len(co))
+    for bone, (bellies, paths) in LEGS.items():
+        a, b = np.array(rig.head(f"{bone}.L")), np.array(rig.tail(f"{bone}.L"))
+        p = np.stack([np.abs(co[:, 0]), co[:, 1], co[:, 2]], 1) - a
+        t = p @ (b - a) / ((b - a) @ (b - a))
+        away = p - t[:, None] * (b - a)
+        r = np.linalg.norm(away, axis=1)
+        on = np.nonzero((r < 0.20) & (t > 0) & (t < 1))[0]
+        t, r, angle = t[on], r[on], np.degrees(np.arctan2(away[on, 0], -away[on, 1]))
+        around = lambda to: (angle - to + 180) % 360 - 180                                          # noqa: E731
+        belly = sum(k * np.exp(-0.5 * (((t - at) / long) ** 2 + (around(to) / wide) ** 2)) for at, to, long, wide, k in bellies)
+        line = np.zeros(len(on))
+        for deep, path in paths:
+            way = _curve(path)
+            middle = way[:, 1].mean()
+            turn = around(middle) + middle
+            # the distance over the skin, which is unrolled round the bone
+            near, share = np.full(len(on), 1.0), np.zeros(len(on))
+            for i, (c, d) in enumerate(zip(way, way[1:])):
+                e = np.stack([np.full(len(on), (d[0] - c[0]) * np.linalg.norm(b - a)), np.radians(d[1] - c[1]) * r])
+                q = np.stack([(t - c[0]) * np.linalg.norm(b - a), np.radians(turn - c[1]) * r])
+                f = np.clip((q * e).sum(0) / (e * e).sum(0), 0, 1)
+                far = np.hypot(*(q - f * e))
+                share = np.where(far < near, (i + f) / (len(way) - 1), share)
+                near = np.minimum(near, far)
+            # two bellies meet in a V; the mesh gets a round valley
+            sunk = np.exp(-np.hypot(near, 0.0012) / 0.0110) if crisp else np.exp(-0.5 * (near / 0.0120) ** 2)
+            line = np.maximum(line, deep * ramp(share / 0.16) * ramp((1 - share) / 0.12) * sunk)
+        here = ramp((0.20 - r) / 0.04) * ramp(t / 0.10) * ramp((1 - t) / 0.10)
+        height[on] += (LEG[0] * belly - LEG[2 if crisp else 1] * line) * here
+        lines[on] += line * here
+    return height, lines
+
+
+def _bellies(co, **limbs):
+    """The change when the muscles of the limbs fill out between their joints: the skin moves away from the
+    bone, by `amount` of its distance at `peak` (0..1 along the bone) and less towards either end. `lean` puts
+    more of it on the front (-1) or the back (1)."""
+    column, w = human.pose_weights()
+    out = np.zeros_like(co)
+    for bone, (amount, peak, before, after, lean) in limbs.items():
+        for side in rig.SIDES:
+            a, b = np.array(rig.head(f"{bone}.{side}")), np.array(rig.tail(f"{bone}.{side}"))
+            t = (co - a) @ (b - a) / ((b - a) @ (b - a))
+            away = co - a - t[:, None] * (b - a)
+            k = np.exp(-0.5 * ((t - peak) / np.where(t < peak, before, after)) ** 2) * w[:, column[f"{bone}.{side}"]]
+            k *= 1 + lean * away[:, 1] / np.maximum(np.linalg.norm(away, axis=1), 1e-9)
+            out += (amount * k)[:, None] * away
+    return out
+
+
+def _shoulders(co, n, caps, traps, lats):
+    """The change when the shoulders grow, each part by that many metres: round caps on the arms, the slope up
+    to the neck, and the sides of the back, which make the waist look narrow."""
+    head = _parts()[0]
+    out = (caps * ball(co, (0.255, 0.030, 1.505), (0.050, 0.060, 0.060)))[:, None] * n
+    out += (lats * ball(co, (0.185, 0.060, 1.375), (0.045, 0.060, 0.075)))[:, None] * n * (1.0, 0.7, 0.0)
+    out[:, 2] += traps * ball(co, (0.085, 0.035, 1.595), (0.055, 0.055, 0.050)) * (1 - head)
+    return out
 
 
 def _builds():
@@ -186,27 +290,40 @@ def _builds():
     head, hands, feet = _parts()
     x, y, z = np.abs(co[:, 0]), co[:, 1], co[:, 2]
     body = (1 - head) * (1 - hands) * (1 - feet)
-    abdomen = _abdomen(co)
+    wall = abdomen(co)
     pelvis = span(z, 0.86, 1.12, 0.07) * (x < 0.30)
     out = {}
 
-    # muscle: thicker limbs, chest and shoulders, with the sculpt's own muscles standing out further
-    grow = _girth(upper_arm=1.24, forearm=1.13, clavicle=1.14, chest=(1.07, 1.08), spine=(0.98, 0.98), neck=(1.15, 1.12),
-                  thigh=1.13, shin=1.11)
-    grow += (0.70 * body * (1 - abdomen) * (1 - 0.85 * pelvis))[:, None] * _relief(co, 60)
-    grow[:, 2] += 0.010 * ball(co, (0.10, 0.03, 1.59), (0.06, 0.06, 0.05)) * (1 - head)
+    # muscle: a hero's shoulders, chest and limbs over a narrow waist, with the sculpt's own muscles standing out further
+    grow = _girth(upper_arm=1.14, forearm=1.06, clavicle=1.20, chest=(1.18, 1.13), spine=(0.93, 0.96), hips=(0.95, 0.97),
+                  neck=(1.17, 1.14), thigh=1.07, shin=1.03)
+    grow += _bellies(co, upper_arm=(0.18, 0.50, 0.22, 0.20, 0.0), forearm=(0.20, 0.20, 0.16, 0.26, 0.0),
+                     thigh=(0.15, 0.46, 0.20, 0.20, -0.35), shin=(0.13, 0.28, 0.14, 0.18, 0.9))
+    grow += _shoulders(co, n, 0.017, 0.016, 0.024)
+    grow += legs(co)[0][:, None] * n
+    # The chest swells as a whole. Its edge is finer than the mesh, so the definition map draws that.
+    front = ramp((0.03 - y) / 0.07)
+    chest = front * span(z, 1.31, 1.55, 0.04) * ramp((0.23 - x) / 0.05)
+    grow += ((0.70 - 0.52 * chest) * body * (1 - wall) * (1 - 0.85 * pelvis))[:, None] * _relief(co, 60)
+    swell = ramp((1.12 - np.hypot((x - 0.100) / 0.092, (z - 1.425) / 0.086)) / 0.75) * front
+    grow += (0.011 * swell)[:, None] * n
     slope = np.maximum(ball(co, (0.065, 0.02, 1.61), (0.06, 0.07, 0.055)), ball(co, (0.0, 0.07, 1.55), (0.07, 0.05, 0.08)))
     out["muscle"] = co + smooth(smooth(grow, 2), 50, 0.7 * np.clip(1.4 * slope, 0, 1))
 
     # the stomach on its own, so that a belly can cover it without shrinking the shoulders
-    cut = smooth((abdomen * (0.0105 * _six_pack(co) - 0.0045))[:, None] * n, 1)
-    out["abdominal_definition"] = co + cut + (0.7 * abdomen)[:, None] * _relief(co, 24)
+    out["abdominal_definition"] = co + (STOMACH * wall * stomach(co))[:, None] * n
 
-    # heavy: thick all over, soft, fullest at the waist and hips
-    grow = _girth(hips=(1.27, 1.24), spine=(1.42, 1.46), chest=(1.19, 1.20), neck=(1.32, 1.24), clavicle=1.16, upper_arm=1.28,
-                  forearm=1.17, thigh=1.24, shin=1.16)
-    grow -= (0.55 * body)[:, None] * _relief(co, 40)
-    out["heavy"] = co + smooth(grow, 8)
+    # heavy: a strongman. The trunk is thick and soft, fullest at the waist and hips; the shoulders, arms and legs
+    # are as big and stay hard.
+    grow = _girth(hips=(1.17, 1.18), spine=(1.40, 1.44), chest=(1.24, 1.22), neck=(1.22, 1.18), clavicle=1.24, upper_arm=1.18,
+                  forearm=1.10, thigh=1.14, shin=1.08)
+    grow += _bellies(co, upper_arm=(0.14, 0.48, 0.24, 0.20, 0.0), forearm=(0.15, 0.20, 0.16, 0.26, 0.0),
+                     thigh=(0.09, 0.46, 0.20, 0.20, -0.3), shin=(0.09, 0.28, 0.14, 0.18, 0.9))
+    grow += _shoulders(co, n, 0.014, 0.010, 0.010)
+    column, w = human.pose_weights()
+    trunk = np.clip(sum(w[:, column[b]] for b in ("hips", "spine", "chest", "neck")), 0, 1)
+    grow += (body * (0.45 - 1.0 * trunk))[:, None] * _relief(co, 40)
+    out["heavy"] = co + smooth(grow, 4)
 
     grow = _girth(hips=(0.93, 0.92), spine=(0.90, 0.90), chest=(0.90, 0.89), neck=(0.86, 0.88), clavicle=0.9, upper_arm=0.84,
                   forearm=0.88, thigh=0.88, shin=0.9)
