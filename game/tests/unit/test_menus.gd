@@ -156,6 +156,45 @@ func test_loading_title_waits_then_fades_away() -> void:
 	assert_false(is_instance_valid(cover), "then fades out and goes")
 
 
+## The way of a stick to one side, as a gamepad reports it, partly within one frame.
+func _push_stick(axis: JoyAxis, side: float) -> void:
+	for way: Array in [[0.2, 0.45], [0.6, 0.8], [0.95], [1.0], [0.0]]:
+		for v: float in way:
+			var event := InputEventJoypadMotion.new()
+			event.axis = axis
+			event.axis_value = v * side
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+		await wait_process_frames(1)
+
+
+func test_one_push_of_a_stick_is_one_step() -> void:
+	var steps := []
+	var row := Button.new()               # like the rows of all menus, also those in the pause
+	row.process_mode = Node.PROCESS_MODE_ALWAYS
+	row.gui_input.connect(func(event: InputEvent) -> void:
+		for action: String in ["ui_left", "ui_right"]:
+			if event.is_action_pressed(action):
+				steps.append(action))
+	add_child_autofree(row)
+	row.grab_focus()
+	await _push_stick(JOY_AXIS_LEFT_X, 1.0)
+	await _push_stick(JOY_AXIS_LEFT_X, 1.0)
+	await _push_stick(JOY_AXIS_LEFT_X, -1.0)
+	assert_eq(steps, ["ui_right", "ui_right", "ui_left"])
+	steps.clear()
+	get_tree().paused = true
+	await _push_stick(JOY_AXIS_LEFT_X, 1.0)
+	get_tree().paused = false
+	assert_eq(steps, ["ui_right"], "while the game is paused")
+
+	var names := NameEntry.new()
+	add_child_autofree(names)
+	names.open("NAME", "", 10)
+	await _push_stick(JOY_AXIS_LEFT_Y, 1.0)
+	assert_eq(names._text, "A", "one letter on")
+
+
 func test_title_footer_shows_the_build_version() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	assert_ne(version, "")

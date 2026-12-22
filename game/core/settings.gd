@@ -77,6 +77,15 @@ func apply() -> void:
 	changed.emit()
 
 
+## The game ends, maybe while the engine still has shaders to compile, as for some seconds after the first
+## start. Godot 4.7 never gets to its end if more jobs of low priority are queued than it does at a time (about
+## a third of the processor's threads). That queue is first in, first out: it is empty as soon as it has got to
+## an empty job of ours.
+func _exit_tree() -> void:
+	WorkerThreadPool.wait_for_task_completion(
+		WorkerThreadPool.add_task(func() -> void: pass, false, "last in the queue"))
+
+
 ## The window mode the fullscreen option asks for, given the mode the window is in. Only
 ## going into or out of fullscreen changes it: a window the player maximized stays maximized
 ## when some other option is changed (apply() runs on every change).

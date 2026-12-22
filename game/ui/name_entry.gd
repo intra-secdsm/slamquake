@@ -68,7 +68,7 @@ func _gui_input(_event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or InputRouter.rest_of_push(event):
 		return
 	var handled := true
 	if event is InputEventKey and event.pressed and not event.echo and event.unicode >= 32 \
