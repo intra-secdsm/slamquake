@@ -1,11 +1,12 @@
 class_name WrestlerModel
 extends Node3D
 ## Visual wrestler: the generated skeleton and its animations (wrestler.glb), wearing the generated
-## body, face and hair (wrestler_body.glb) with a WrestlerLook applied. The AnimationPlayer's loop
-## flags come from the generated manifest.
+## body, face and hair (wrestler_body.glb, or its lighter twin on Low) with a WrestlerLook applied.
+## The AnimationPlayer's loop flags come from the generated manifest.
 
 const MODEL_SCENE := preload("res://assets/generated/wrestler.glb")
-const BODY_SCENE := preload("res://assets/generated/wrestler_body.glb")
+const BODY := "res://assets/generated/wrestler_body.glb"
+const BODY_LOW := "res://assets/generated/wrestler_body_low.glb"     ## the same with a quarter of the triangles, for Low graphics
 const MANIFEST_PATH := "res://assets/generated/wrestler.json"
 const BODY_SHADER := preload("res://fx/wrestler_body.gdshader")
 const GEAR_SHADER := preload("res://fx/wrestler_gear.gdshader")
@@ -57,6 +58,8 @@ static var _manifest: Dictionary = {}
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var pair_pose: PairPose
+static var _bodies: PackedScene     ## BODY or BODY_LOW, whichever was needed last
+
 var acting: WrestlerActing
 var contact_fall: ContactFall
 var hands: HandPose
@@ -136,7 +139,7 @@ func _ready() -> void:
 	for part: MeshInstance3D in [_hair, _beard]:
 		_mount_on_head(part)
 		part.material_override = _beard_mat if part == _beard else _hair_mat
-		part.lod_bias = 3.0
+		part.lod_bias = 3.0 if Settings.high_quality else 1.0
 		part.extra_cull_margin = 0.1
 	_setup_animations()
 	if look == null:
@@ -146,7 +149,10 @@ func _ready() -> void:
 
 ## The meshes come in their own file, made for the same skeleton. Move them over to this one.
 func _dress_skeleton() -> void:
-	var parts := BODY_SCENE.instantiate()
+	var path := BODY if Settings.high_quality else BODY_LOW
+	if _bodies == null or _bodies.resource_path != path:
+		_bodies = load(path)
+	var parts := _bodies.instantiate()
 	for mi in parts.find_children("*", "MeshInstance3D", true, false):
 		mi.owner = null
 		mi.get_parent().remove_child(mi)

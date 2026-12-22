@@ -375,7 +375,7 @@ def rosette():
     for side in (-1, 1):
         # parted down the middle, each half drawn into its bun
         strands.pull(hair.groom, 210, strands.onto_skull(np.array((side * .080, .021, 1.872))), .020,
-                     lambda q, side=side: q[:, 0] * side > .002)
+                     lambda q, side=side: q[:, 0] * side > .006, row=strands.parting(side))
         for i in range(16):
             a = tau * i / 16
             center = Vector((side * 99, 21, 1907))

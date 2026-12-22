@@ -28,6 +28,8 @@ func _ready() -> void:
 	if cfg.load(PATH) == OK:
 		for key in _keys():
 			set(key, cfg.get_value("options", key, get(key)))
+	if DevTools.has_arg("low"):
+		high_quality = false      # for this run only
 	# headless runs (tests, soak) never want entrances or replays slowing them down
 	if DisplayServer.get_name() == "headless":
 		entrances = false

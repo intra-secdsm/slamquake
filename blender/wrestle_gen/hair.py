@@ -500,9 +500,22 @@ def _mullet():
 TIE = np.array((0.0, 0.112, 1.868))
 
 
-def pull(g, count, knot, width=0.0105, where=None, streaks=0.0):
-    """Hair drawn tight over the head from every root into a tie at `knot`, `width` across."""
+def parting(side, count=64, beside=0.0024):
+    """Roots in a row along the middle of the head, from the hairline to the nape, on one side of a parting."""
+    a = np.linspace(np.radians(-88), np.radians(118), count)
+    way = np.stack([np.full(count, side * 0.02), np.sin(a), np.cos(a)], 1)
+    p, n, _ = nearest(outside(np.tile(CENTRE, (count, 1)), way, 0.0), ears=False)
+    p = p * (0, 1, 1) + (side * beside, 0, 0)
+    on = hairline(p) > 0.35
+    return p[on], n[on]
+
+
+def pull(g, count, knot, width=0.0105, where=None, streaks=0.0, row=None):
+    """Hair drawn tight over the head from every root into a tie at `knot`, `width` across. `row` adds roots, as
+    from parting()."""
     p, n = roots("scalp", count, where)
+    if row is not None:
+        p, n = np.concatenate([p, row[0]]), np.concatenate([n, row[1]])
     t = np.linspace(0, 1, 12)
     angle = np.arccos(np.clip(unit(p - CENTRE) @ unit(knot - CENTRE), -1, 1))[:, None]
     path = over(p, knot, 12, 0.0018 + 0.0062 * t * ramp((angle - 0.2) / 0.7))
@@ -580,10 +593,22 @@ def _mohawk():
     return g
 
 
+def rim(count, where):
+    """Roots in a row along the lower edge of the part of the scalp where `where(points)` is true."""
+    around, down = np.meshgrid(np.linspace(0, 2 * np.pi, count, endpoint=False), np.radians(np.arange(20, 110, 0.5)), indexing="ij")
+    way = np.stack([np.sin(down) * np.sin(around), -np.sin(down) * np.cos(around), np.cos(down)], -1)
+    p, n, _ = nearest(CENTRE + way * 0.105, ears=False)
+    on = where(p.reshape(-1, 3)).reshape(down.shape)
+    last = np.where(on.all(1), down.shape[1], on.argmin(1)) - 1             # the first gap, coming down from the crown
+    pick = np.arange(count), np.maximum(last, 0)
+    return p[pick], n[pick]
+
+
 def _flattop():
     """Straight up and cut level."""
     g = Groom(17)
-    p, n = roots("scalp", 760, lambda q: (q[:, 2] > 1.832) & (hairline(q) > 0.85))
+    top = lambda q: (q[:, 2] > 1.832) & (hairline(q) > 0.85)                # noqa: E731
+    p, n = (np.concatenate(v) for v in zip(roots("scalp", 760, top), rim(150, top)))
     x, y, z = _axes(p)
     lean = unit(_way(1.1 * x * ramp((np.abs(x) - 0.03) / 0.04), 0.5 * (y - 0.01), 1.0))
     level = 1.938 - 0.12 * (y + 0.02) * (y > -0.02) + g.rng.normal(0, 0.0012, len(p))

@@ -123,10 +123,11 @@ def _arc(p):
 # ------------------------------------------------------------------ collecting pieces
 
 class Garment:
-    """Pieces of one part on the left side, each given as positions on the neutral body and on the builds."""
+    """Pieces of one part on the left side, each given as positions on the neutral body and on the builds. A `low` one
+    is for slower hardware."""
 
-    def __init__(self, part):
-        self.part, self.pieces, self.count = part, [], 0
+    def __init__(self, part, low=False):
+        self.part, self.low, self.pieces, self.count = part, low, [], 0
 
     def add(self, co, shapes, faces, uv, finish):
         """`uv` per vertex (N, 2) or per face corner (F, 4, 2)."""
@@ -139,6 +140,12 @@ class Garment:
 
     def tube(self, make, finish, rows, columns, along=0.0, flip=False):
         """A closed grid of rings: `make(shape)` returns its positions (rows, columns, 3)."""
+        if self.low:
+            # every other ring and column; the rims stay as sharp as they are
+            r = np.unique([0, *range(1, rows - 1, 2), rows - 2, rows - 1]) if rows > 8 else np.arange(rows)
+            c, fine = np.arange(0, columns, 2), make
+            make = lambda shape: fine(shape)[r][:, c]                              # noqa: E731
+            rows, columns = len(r), len(c)
         p = make(None)
         s, t, last = _arc(p)
         i = np.arange(rows * columns).reshape(rows, columns)
@@ -227,7 +234,7 @@ def _tube_along(path, up, wide, thick, sides=6):
     side = np.cross(up, along)
     side /= np.linalg.norm(side, axis=1, keepdims=True)
     top = np.cross(along, side)
-    a = np.arange(sides) / sides * 2 * np.pi
+    a = np.arange(sides) / sides * 2 * np.pi + (np.pi / 2 if sides % 2 else 0)
     p = path[:, None] + side[:, None] * (wide * np.cos(a))[None, :, None] + top[:, None] * (thick * np.sin(a))[None, :, None]
     i = np.arange(len(path) * sides).reshape(len(path), sides)
     j = np.roll(i, -1, 1)
@@ -305,8 +312,8 @@ def _boot_skin(shape, top):
     return _ease(p, 1)
 
 
-def _boots():
-    g = Garment("boots")
+def _boots(low):
+    g = Garment("boots", low)
     tops = {"boot_low": BOOT_LOW, "boot_high": BOOT_HIGH}
 
     def upper(shape):
@@ -344,7 +351,7 @@ def _outline(p, columns=64):
 
 
 def _sole(g, upper):
-    columns = 64
+    columns = 32 if g.low else 64
 
     def make(shape):
         q, d = _outline(upper(shape), columns)
@@ -413,7 +420,10 @@ def _laces(g, upper):
         return out, normal
 
     height = surface(None, row, 0.0, 0.0)[0][:, 2]
-    rim = np.arange(10) / 10 * 2 * np.pi
+    # most of a boot's triangles are in here
+    sides = 6 if g.low else 10
+    rim = np.arange(sides) / sides * 2 * np.pi
+    profile = ((0.0036, 0.0002), (0.0021, 0.0011)) if g.low else ((0.0036, 0.0002), (0.0031, 0.0011), (0.0019, 0.0010), (0.0016, 0.0))
     for k in range(len(row)):
         r = np.full(1, row[k])
         for side in (-1, 1):
@@ -423,34 +433,34 @@ def _laces(g, upper):
                 u /= np.linalg.norm(u)
                 v = np.cross(n[0], u)
                 rings = [c[0] + n[0] * h + (u * np.cos(rim)[:, None] + v * np.sin(rim)[:, None]) * w
-                         for w, h in ((0.0036, 0.0002), (0.0031, 0.0011), (0.0019, 0.0010), (0.0016, 0.0))]
+                         for w, h in profile]
                 return np.stack(rings)
             q = eyelet(None)
-            i = np.arange(40).reshape(4, 10)
+            i = np.arange(len(profile) * sides).reshape(-1, sides)
             j = np.roll(i, -1, 1)
             faces = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4)
-            uv = np.stack([np.tile(rim, (4, 1)), np.full((4, 10), height[k])], -1).reshape(-1, 2)
+            uv = np.stack([np.tile(rim, (len(profile), 1)), np.full(i.shape, height[k])], -1).reshape(-1, 2)
             g.add(q, {s: eyelet(s) for s in g.shapes()}, faces, uv, "metal")
         if k + 1 == len(row):
             continue
         for side in (-1, 1):
-            t = np.linspace(0, 1, 9)
+            t, round_ = np.linspace(0, 1, 5 if g.low else 9), 3 if g.low else 6
 
             def cord(shape):
                 over = 0.0022 if side > 0 else 0.0004
                 lift = 0.0018 + (0.0012 + over) * np.sin(np.pi * t) ** 2 - 0.0016 * (ramp(1 - t / 0.10) + ramp(1 - (1 - t) / 0.10))
                 c, n = surface(shape, k + t, side * (half + 0.0045) * (1 - 2 * t), lift)
-                return _tube_along(c, n, 0.0024, 0.0011)
+                return _tube_along(c, n, 0.0024, 0.0011, round_)
             q, faces = cord(None)
-            uv = np.stack([np.repeat(t * 0.040, 6), np.full(len(q), height[k + 1])], 1)
+            uv = np.stack([np.repeat(t * 0.040, round_), np.full(len(q), height[k + 1])], 1)
             g.add(q, {s: cord(s)[0] for s in g.shapes()}, faces, uv, "cord")
 
 
 # ------------------------------------------------------------------ pads and bands
 
-def _sleeve(part, rings, thick):
+def _sleeve(part, rings, thick, low):
     """A stretch sleeve: `thick(row 0..1, angle)` in metres over the skin, hemmed and closed at both ends."""
-    g = Garment(part)
+    g = Garment(part, low)
     rows = rings.rows
 
     def outside(shape):
@@ -470,7 +480,7 @@ def _hems(t, edge, width=0.055):
     return edge * np.exp(-0.5 * ((d - width) / (0.55 * width)) ** 2) + edge * 0.4 * ramp(1 - d / (0.6 * width)) * ramp(d / 0.01)
 
 
-def _kneepads():
+def _kneepads(low):
     z = np.concatenate([[0.6205], np.linspace(0.6195, 0.4625, 21), [0.4615]])
     at = (0.45, 0.50, 0.54, 0.60, 0.63)
     x = np.interp(z, at, (0.139, 0.132, 0.123, 0.114, 0.112))
@@ -488,7 +498,7 @@ def _kneepads():
         fold = 0.0026 * back * np.cos(h / 0.0165 * 2 * np.pi / 2 + 0.9 * np.cos(3 * a))
         return 0.0052 + cushion + fold + _hems(t, 0.0022)
 
-    return _sleeve("kneepads", rings, thick)
+    return _sleeve("kneepads", rings, thick, low)
 
 
 ARM_AXIS = np.array((0.7648, -0.0476, -0.6424))
@@ -509,7 +519,7 @@ def _arm_rings(s, columns):
     return Rings(centre, np.tile(out, (n, 1)), np.tile(front, (n, 1)), columns, 0.10)
 
 
-def _elbowpads():
+def _elbowpads(low):
     s = np.concatenate([[0.2475], np.linspace(0.2485, 0.3815, 17), [0.3825]])
     rings = _arm_rings(s, 32)
 
@@ -522,10 +532,10 @@ def _elbowpads():
         fold = 0.0020 * inner * np.cos(h / 0.0125 * np.pi + 0.8 * np.cos(2 * a))
         return 0.0042 + 0.0085 * w + fold + _hems(t, 0.0018)
 
-    return _sleeve("elbowpads", rings, thick)
+    return _sleeve("elbowpads", rings, thick, low)
 
 
-def _wristbands(lo, hi):
+def _wristbands(low, lo, hi):
     count = max(int((hi - lo) / 0.0068), 8)
     s = np.concatenate([[lo - 0.0008], np.linspace(lo, hi, count), [hi + 0.0008]])
     rings = _arm_rings(s, 28)
@@ -534,12 +544,12 @@ def _wristbands(lo, hi):
     def thick(t, a):
         return 0.0044 + _hems(t, 0.0016, 0.007 / size)
 
-    return _sleeve("wristbands", rings, thick)
+    return _sleeve("wristbands", rings, thick, low)
 
 
-def build(armature):
+def build(armature, low=False):
     """Every garment. `guards` and `cuffs` replace the wristbands of the designs that reach further up the
     forearm."""
-    return [_boots().build(armature), _kneepads().build(armature), _elbowpads().build(armature),
-            _wristbands(0.508, 0.578).build(armature), _wristbands(0.452, 0.590).build(armature, "guards"),
-            _wristbands(0.417, 0.580).build(armature, "cuffs"), shirt.build(armature)]
+    return [_boots(low).build(armature), _kneepads(low).build(armature), _elbowpads(low).build(armature),
+            _wristbands(low, 0.508, 0.578).build(armature), _wristbands(low, 0.452, 0.590).build(armature, "guards"),
+            _wristbands(low, 0.417, 0.580).build(armature, "cuffs"), shirt.build(armature, low)]

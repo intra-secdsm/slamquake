@@ -90,6 +90,30 @@ func test_low_graphics_uses_smaller_fans() -> void:
 	assert_eq(triangles.call(), high)
 
 
+func test_low_graphics_dresses_wrestlers_in_lighter_meshes() -> void:
+	var triangles := func(parts: Dictionary) -> int:
+		return parts.values().reduce(func(sum: int, mesh: Mesh) -> int: return sum + mesh.surface_get_array_index_len(0) / 3, 0)
+	var worn: Array[Dictionary] = []
+	for high in [true, false]:
+		Settings.high_quality = high
+		var model := WrestlerModel.new()
+		add_child_autofree(model)
+		worn.append({})
+		for part: MeshInstance3D in model.skeleton.find_children("*", "MeshInstance3D", true, false):
+			if part.mesh and part.mesh.resource_path.begins_with(WrestlerModel.BODY.get_basename()):
+				worn[-1][String(part.name)] = part.mesh
+	Settings.high_quality = true
+	assert_eq(worn[0].keys(), worn[1].keys())
+	assert_lt(triangles.call(worn[1]), triangles.call(worn[0]) / 3)
+	for part: String in worn[0]:
+		var shapes := func(mesh: ArrayMesh) -> Array: return range(mesh.get_blend_shape_count()).map(mesh.get_blend_shape_name)
+		assert_eq(shapes.call(worn[0][part]), shapes.call(worn[1][part]), "%s takes the same builds and faces" % part)
+		var full: AABB = worn[0][part].get_aabb()
+		var light: AABB = worn[1][part].get_aabb()
+		if part != "lashes":
+			assert_lt((full.size - light.size).length(), 0.006, "%s has the same size" % part)
+
+
 func test_each_sign_has_a_fan_with_matching_motion() -> void:
 	var crowd := Crowd.new()
 	add_child_autofree(crowd)

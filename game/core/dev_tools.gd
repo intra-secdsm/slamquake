@@ -5,6 +5,7 @@ extends Node
 ##   --frames=N                 frames to wait before the screenshot (default 30)
 ##   --set=key:value            arbitrary values, readable via DevTools.get_arg()
 ##   --fps=SECONDS              print the average frame rate after this long, then quit
+##   --low                      Low graphics, whatever the player's settings say
 
 var _args: Dictionary = {}
 var _frames_left: int = -1

@@ -229,8 +229,8 @@ def _collar(q, faces, loop):
     return np.stack(rows, 1)
 
 
-def _grid(rows, columns, base):
-    i = np.arange(rows * columns).reshape(rows, columns) + base
+def _grid(i):
+    """The faces between the vertices of a grid (rows, columns)."""
     return np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
 
 
@@ -248,7 +248,8 @@ def _button(q, faces, z):
     return np.concatenate([np.array(hit) + ring * r * 0.001 + n * h * 0.001 for r, h in rows])
 
 
-def build(armature):
+def build(armature, low=False):
+    """The shirt. A `low` one leaves out the vertices of the last division, and half of what is sewn on."""
     from mathutils.kdtree import KDTree
     from .gear import ARM_AXIS, FINISH
     faces, uv, net, tri, share, arm = pattern()
@@ -285,6 +286,9 @@ def build(armature):
 
     base = whole(None)
     quads, corners, finish = [faces], [uv], [np.full(count, FINISH["cloth"])]
+    if low:
+        # _divide() starts each of its four faces with a corner of the one they came from
+        quads, corners = [faces.reshape(-1, 4, 4)[:, :, 0]], [uv.reshape(-1, 4, 4, 2)[:, :, 0]]
     at = count
     weights = body.skin_weights()
     names = list(weights)
@@ -296,12 +300,14 @@ def build(armature):
     for loop in ends:
         k = len(loop)
         rows = [loop, *(np.arange(k) + at + r * k for r in range(len(LINING)))]
+        kept = np.isin(loop, quads[0])
         for r, (a, b) in enumerate(zip(rows, rows[1:])):
+            a, b = a[kept], b[kept]
             quads.append(np.stack([a, b, np.roll(b, -1), np.roll(a, -1)], 1))
-            around = np.linspace(0, 0.4, k + 1)
-            low, high = 0.004 * r, 0.004 * (r + 1)
-            corners.append(np.stack([np.stack([around[:-1], np.full(k, low)], 1), np.stack([around[:-1], np.full(k, high)], 1),
-                                     np.stack([around[1:], np.full(k, high)], 1), np.stack([around[1:], np.full(k, low)], 1)], 1))
+            around = np.linspace(0, 0.4, len(a) + 1)
+            near, far = np.full(len(a), 0.004 * r), np.full(len(a), 0.004 * (r + 1))
+            corners.append(np.stack([np.stack([around[:-1], near], 1), np.stack([around[:-1], far], 1),
+                                     np.stack([around[1:], far], 1), np.stack([around[1:], near], 1)], 1))
             finish.append(np.full(k, FINISH["cloth"]))
             tables.append(table[loop])
             deep.append(np.full(k, min(0.3 + 0.35 * r, 1.0)))
@@ -313,10 +319,11 @@ def build(armature):
     cloth.balance()
     rows, columns = len(base[part]) // 81, 81
     collar = base[part].reshape(rows, columns, 3)
-    f = _grid(rows, columns, at)[:, ::-1]
+    every = 2 if low else 1
+    f = _grid((np.arange(rows * columns).reshape(rows, columns) + at)[:, ::every])[:, ::-1]
     across = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(collar, axis=0), axis=2).mean(1))])
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(collar[8], axis=0), axis=1))])
-    g = np.stack(np.meshgrid(along, across), -1)
+    g = np.stack(np.meshgrid(along[::every], across), -1)
     f_uv = np.stack([g[:-1, :-1], g[:-1, 1:], g[1:, 1:], g[1:, :-1]], 2).reshape(-1, 4, 2)[:, ::-1]
     quads.append(f)
     corners.append(f_uv)
@@ -333,6 +340,8 @@ def build(armature):
     for z, b in zip(BUTTONS, base[part + 1:]):
         rows = len(b) // 18
         i = np.arange(rows * 18).reshape(rows, 18) + at
+        if low:
+            i = i[1::2, ::3]
         f = np.stack([i[:-1], np.roll(i, -1, 1)[:-1], np.roll(i, -1, 1)[1:], i[1:]], -1).reshape(-1, 4)
         quads.append(f)
         corners.append(((b[f - at] - (0, 0, z))[..., [0, 2]]))
@@ -347,7 +356,11 @@ def build(armature):
     weights = {b: table[:, i] for i, b in enumerate(names) if (table[:, i] > 0).any()}
     uv0, uv1, region = body.paint_coordinates(co, weights)
     region[:, 1], region[:, 2] = np.concatenate(deep), 0.0
-    finish = np.concatenate(finish)
-    ob = body.make("shirt", co, np.concatenate(quads), armature, weights, {s: np.concatenate(whole(s)) for s in FITTED},
-                   [uv0, uv1, np.concatenate(corners).reshape(-1, 2), np.stack([np.full(len(co), body.PARTS["shirt"]), finish], 1)], region, "shirt")
-    return ob
+    part = np.stack([np.full(len(co), body.PARTS["shirt"]), np.concatenate(finish)], 1)
+    shapes = {s: np.concatenate(whole(s)) for s in FITTED}
+    quads, kept = np.concatenate(quads), np.arange(len(co))
+    if low:
+        kept, quads = np.unique(quads, return_inverse=True)
+        quads = quads.reshape(-1, 4)
+    return body.make("shirt", co[kept], quads, armature, {b: w[kept] for b, w in weights.items()}, {s: p[kept] for s, p in shapes.items()},
+                     [uv0[kept], uv1[kept], np.concatenate(corners).reshape(-1, 2), part[kept]], region[kept], "shirt")

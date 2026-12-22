@@ -143,11 +143,16 @@ def paint_coordinates(co, weights):
 
 # ------------------------------------------------------------------ builders
 
-def build_body(armature):
-    m, co, weights = human.load(), physique.base(), skin_weights()
+def build_body(armature, low=False):
+    """The body. A `low` one keeps only the vertices of the original mesh, which come first on the cage: a quarter
+    of the faces, with the same seams and the same shape at every vertex."""
+    m, co, weights, shapes = human.load(), physique.base(), skin_weights(), physique.shapes()
     uv0, uv1, region = paint_coordinates(co, weights)
-    return make("body", co, m.faces, armature, weights, physique.shapes(),
-                [uv0, uv1, m.uv.reshape(-1, 2), np.tile([PARTS["body"], 0], (len(co), 1))], region, "body")
+    faces, skin, n = m.faces, m.uv.reshape(-1, 2), len(co)
+    if low:
+        faces, skin, n = m.coarse_faces, m.uv[:, 0], m.coarse
+    return make("body", co[:n], faces, armature, {b: w[:n] for b, w in weights.items()}, {k: p[:n] for k, p in shapes.items()},
+                [uv0[:n], uv1[:n], skin, np.tile([PARTS["body"], 0], (n, 1))], region[:n], "body")
 
 
 def _rings(rows, columns, closed=True, base=0):
@@ -301,15 +306,18 @@ LASHES = (58, 34)       # above and below one eye
 LASH_POINTS = 5
 
 
-def _lash_line(co, upper):
+def _lash_line(co, upper, low=False):
     """The lashes along one pair of lids of a body at `co`, as tapered strips, and a dark line along their
-    roots: (positions, faces, distance from the root 0..1)."""
-    line = physique.lid_margin()[0 if upper else 1]
+    roots: (positions, faces, distance from the root 0..1). A `low` set is only the line, a bolder one on the edge
+    of the `low` body's lid: single hairs turn into dots without antialiasing."""
+    line = np.asarray(physique.lid_margin()[0 if upper else 1])
+    if low:
+        line = line[line < human.load().coarse]
     p = co[line] - EYE
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     s /= s[-1]
     rng = np.random.default_rng(3 if upper else 4)
-    count = LASHES[0 if upper else 1]
+    count = 0 if low else LASHES[0 if upper else 1]
     at = lambda t: np.stack([np.interp(t, s, p[:, k]) for k in range(3)], 1)         # noqa: E731
     lo, hi = (0.13, 0.985) if upper else (0.26, 0.97)
     t = lo + (hi - lo) * (np.arange(count) + rng.uniform(0.1, 0.9, count)) / count
@@ -335,20 +343,22 @@ def _lash_line(co, upper):
     edge = at(e)
     out = edge / np.linalg.norm(edge, axis=1, keepdims=True)
     up = np.stack([np.zeros(26), out[:, 2], -out[:, 1]], 1) * (1 if upper else -1)
-    wide = (0.00052 if upper else 0.00024) * np.sin(np.pi * (0.06 + 0.92 * np.linspace(0, 1, 26))) ** 0.6
-    strip = np.concatenate([edge + out * 0.00022 + up * (w * wide)[:, None] for w in (-0.35, 1.0)])
+    wide = (0.00052 if upper else 0.00024) * (2.2 if low else 1.0) * np.sin(np.pi * (0.06 + 0.92 * np.linspace(0, 1, 26))) ** 0.6
+    strip = np.concatenate([edge + out * 0.00022 + up * (w * wide)[:, None] for w in ((-0.8, 0.4) if low else (-0.35, 1.0))])
     j = len(hairs) + np.arange(26)
     faces = np.concatenate([faces, np.stack([j[:-1], j[1:], j[1:] + 26, j[:-1] + 26], -1)])
     return np.concatenate([hairs, strip]) + EYE, faces, np.concatenate([depth, np.zeros(52)])
 
 
-def build_lashes(armature):
+def build_lashes(armature, low=False):
     """Eyelashes, hair by hair, that follow the lids. UV0 = (0, root to tip), UV1.x = 1 on the upper lids."""
+    lids = (True,) if low else (True, False)
+
     def both(co):
-        parts = [_lash_line(co, upper)[0] for upper in (True, False)]
+        parts = [_lash_line(co, upper, low)[0] for upper in lids]
         return np.concatenate([q * (s, 1, 1) for s in (1, -1) for q in parts])
 
-    pieces = [_lash_line(physique.base(), upper) for upper in (True, False)]
+    pieces = [_lash_line(physique.base(), upper, low) for upper in lids]
     faces, depth, kind, base = [], [], [], 0
     for s in (1, -1):
         for upper, (p, f, d) in zip((1.0, 0.0), pieces):

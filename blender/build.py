@@ -35,12 +35,13 @@ def build_wrestler(quick):
 
 
 def build_body(quick):
-    """Everything a wrestler wears on that skeleton: body, face and garments."""
-    reset_scene()
-    armature = rig.build_armature()
-    objs = [armature, body.build_body(armature), body.build_eyes(armature), body.build_mouth(armature), body.build_lashes(armature)]
-    objs += gear.build(armature)
-    export_glb(GENERATED / "wrestler_body.glb", objs)
+    """Everything a wrestler wears on that skeleton: body, face and garments. Low graphics get a file of their own."""
+    for name, low in (("wrestler_body", False), ("wrestler_body_low", True)):
+        reset_scene()
+        armature = rig.build_armature()
+        objs = [armature, body.build_body(armature, low), body.build_eyes(armature), body.build_mouth(armature), body.build_lashes(armature, low)]
+        objs += gear.build(armature, low)
+        export_glb(GENERATED / f"{name}.glb", objs)
 
 
 def build_hair(quick):

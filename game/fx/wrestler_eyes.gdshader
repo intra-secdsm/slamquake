@@ -19,6 +19,11 @@ float rays(float a, float n, float seed) {
 	return mix(hash1(mod(i, n) + seed), hash1(mod(i + 1.0, n) + seed), smoothstep(0.0, 1.0, fract(x)));
 }
 
+// A shut eye draws back behind its lids, which lie closer on some faces than its cornea stands out.
+void vertex() {
+	VERTEX -= NORMAL * 0.0016 * smoothstep(0.3, 0.85, blink);
+}
+
 void fragment() {
 	vec2 seat = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
 	vec2 q = seat - sin(gaze) * vec2(UV2.y < 0.5 ? 1.0 : -1.0, 1.0);
