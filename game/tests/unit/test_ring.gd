@@ -95,7 +95,7 @@ func test_canvas_and_print_share_the_same_scale() -> void:
 
 
 func test_every_generated_material_has_a_finish() -> void:
-	for path in ["ring", "arena", "arena_gym", "arena_underground", "arena_beach", "arena_spectacular"]:
+	for path in ["ring", "props", "arena", "arena_gym", "arena_underground", "arena_beach", "arena_spectacular"]:
 		var scene: Node = load("res://assets/generated/%s.glb" % path).instantiate()
 		for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			for i in mesh.mesh.get_surface_count():

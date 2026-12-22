@@ -18,6 +18,7 @@ const GRILLE := preload("res://assets/generated/textures/grille_detail.png")
 const BRICK := preload("res://assets/generated/textures/brick_detail.png")
 const SAND := preload("res://assets/generated/textures/sand_detail.png")
 const SUITES := preload("res://assets/generated/textures/suites.png")
+const TABLE := preload("res://assets/generated/textures/table_print.png")
 
 ## Shader parameters of each kind of stuff. `tile` is how many metres one repeat of its picture covers.
 const STUFF := {
@@ -33,6 +34,8 @@ const STUFF := {
 	"enamel": {"detail": METAL, "tile": 0.5, "relief": 0.25, "tone": 0.10, "polish": 0.16, "variety": 0.10},
 	"polished": {"detail": CONCRETE, "tile": 2.4, "relief": 0.05, "tone": 0.35, "polish": 0.22, "variety": 0.05},
 	"court": {"detail": WOOD, "tile": 1.0, "relief": 0.18, "tone": 0.45, "polish": 0.14, "variety": 0.05},
+	"laminate": {"detail": WOOD, "tile": 1.0, "relief": 0.0, "tone": 0.0, "polish": 0.18, "variety": 0.0},
+	"chipboard": {"detail": SAND, "tile": 0.09, "relief": 1.0, "tone": 0.9, "polish": 0.10, "variety": 0.25, "specular": 0.25},
 	"brick": {"detail": BRICK, "tile": 1.0, "relief": 1.0, "tone": 1.1, "polish": 0.30, "variety": 0.05},
 	"sand": {"detail": SAND, "tile": 2.0, "relief": 1.0, "tone": 0.7, "polish": 0.10, "variety": 0.0},
 	"grille": {"detail": GRILLE, "tile": 0.06, "relief": 1.0, "tone": 1.7, "polish": 0.0, "variety": 0.10},
@@ -71,9 +74,13 @@ const MADE_OF := {
 	"bamboo": "wood", "bulb": "light", "canopy": "cloth", "canopy_pale": "cloth",
 	# the gala
 	"gilt": "steel", "velvet": "footlit", "carpet": "velvet", "crystal": "light",
+	# the chair and the table
+	"chair_metal": "steel", "chair_seat": "painted", "chair_print": "painted", "chair_rubber": "rubber",
+	"table_top": "laminate", "table_edge": "plastic", "table_under": "wood", "table_break": "chipboard", "table_legs": "painted",
 }
 const PRINTED := {"apron": APRON, "pad_print": SIGNS, "steps_print": SIGNS, "barricade_print": SIGNS, "banner": SIGNS, "exit_sign": SIGNS,
-	"desk_print": SIGNS, "case_print": SIGNS, "sign": SIGNS, "sign_lit": SIGNS, "window": SUITES}
+	"desk_print": SIGNS, "case_print": SIGNS, "sign": SIGNS, "sign_lit": SIGNS, "window": SUITES,
+	"chair_print": SIGNS, "table_top": TABLE}
 ## How brightly the pictures with a lamp behind them shine.
 const LIT := {"exit_sign": 2.2, "sign_lit": 1.3, "sign": 0.12, "banner": 0.10, "window": 1.5}
 ## Materials that move, each with a shader of its own. Arena keeps their clocks.

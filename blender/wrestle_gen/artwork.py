@@ -448,8 +448,11 @@ SIGNS = {
     "rules": (1664, 1208, 384, 160, 2.4, 1.0), "gym_a": (0, 1384, 304, 486, 1.5, 2.4), "gym_b": (320, 1384, 304, 486, 1.5, 2.4),
     "gym_c": (640, 1384, 304, 486, 1.5, 2.4), "scoreboard": (960, 1384, 640, 288, 3.2, 1.44), "welcome": (960, 1688, 1072, 168, 4.4, 0.69),
     "bash": (1616, 1384, 432, 288, 2.4, 1.6), "surf_a": (0, 1888, 640, 144, 2.2, 0.495), "surf_b": (656, 1888, 640, 144, 2.2, 0.495),
+    # on the back of the folding chair
+    "chair": (1312, 1888, 344, 148, 0.264, 0.114),
 }
 SIGNS_SIZE = 2048
+SEAT = (0.075, 0.085, 0.115)    # the folding chair's paint, as light
 
 
 def spot(name, u, v):
@@ -530,6 +533,20 @@ def _steps():
     for letter in letters:
         s.shape(letter, (0.82, 0.84, 0.90))
     s.shape([star(0.085, 0.036, at=(-0.36, -0.004))], (0.93, 0.10, 0.46))
+    return s
+
+
+def _chair():
+    """Stencilled on the pressed steel, and half worn off by the backs that have met it."""
+    paint = np.where(np.array(SEAT) < 0.0031308, np.array(SEAT) * 12.92, 1.055 * np.array(SEAT) ** (1 / 2.4) - 0.055)       # as in a picture
+    s = _sign("chair", paint)
+    white = (0.86, 0.87, 0.90)
+    _write(s, (("SLAMQUAKE!", 0.034, 0.012, 0.232),), white, 0.12)
+    s.shape([np.array([(-0.116, -0.021), (0.116, -0.021), (0.116, -0.0175), (-0.116, -0.0175)])], PINK)
+    _write(s, (("PLEASE REMAIN SEATED", 0.0125, -0.035, 0.200),), white)
+    y, x = s.y.shape
+    scratched = raster.noise((y, x), (10, 24), 71, 5, 0.70)
+    s.rgb += (paint - s.rgb) * ramp((scratched - 0.62) / 0.08)[..., None]
     return s
 
 
@@ -699,7 +716,7 @@ def signs():
     """Everything else that is printed, on one sheet."""
     atlas = np.zeros((SIGNS_SIZE, SIGNS_SIZE, 3))
     done = np.zeros((SIGNS_SIZE, SIGNS_SIZE), bool)
-    made = {"barrier_a": _barrier_a(), "barrier_b": _barrier_b(), "pad": _pad(), "desk": _desk(), "steps": _steps(), "exit": _exit(),
+    made = {"barrier_a": _barrier_a(), "barrier_b": _barrier_b(), "pad": _pad(), "desk": _desk(), "steps": _steps(), "exit": _exit(), "chair": _chair(),
             "banner_pink": _banner("banner_pink", (0.62, 0.02, 0.33), (0.22, 0.0, 0.22), (1.0, 0.98, 1.0), (0.45, 0.47, 0.72), YELLOW),
             "banner_blue": _banner("banner_blue", (0.02, 0.20, 0.52), (0.01, 0.03, 0.22), (1.0, 0.24, 0.62), (0.52, 0.0, 0.30), (0.10, 0.85, 1.0)),
             "banner_gold": _banner("banner_gold", (0.16, 0.03, 0.30), (0.04, 0.01, 0.12), (1.0, 0.86, 0.25), (0.62, 0.30, 0.02), PINK),
@@ -719,6 +736,42 @@ def signs():
         atlas[y:y + h, x:x + w] = np.clip(sheet.rgb, 0, 1)
         done[y:y + h, x:x + w] = True
     raster.write_png(FOLDER / "signs.png", raster.bleed(atlas, done))
+
+
+TABLE = (1.80, 0.75)        # metres
+
+
+def table_print(columns=2048, rows=856):
+    """The top of the ringside table: walnut laminate, the house's star, and a warning along both sides that nobody has
+    ever heeded."""
+    s = Sheet(*TABLE, columns, rows, (0.0, 0.0, 0.0))
+    # Rings cut lengthwise: contours of a field that is stretched along the table, over a finer grain
+    field = raster.noise((rows, columns), (5, 2), 81, 4, 0.5)
+    rings = np.sin(2 * math.pi * (field * 9 + s.y * 2.2))
+    fine = raster.noise((rows, columns), (150, 6), 82, 3)
+    tone = np.clip(0.5 + 0.20 * rings + 0.55 * (fine - 0.5) + 0.35 * (raster.noise((rows, columns), (3, 3), 83, 3) - 0.5), 0, 1)[..., None]
+    s.rgb = np.array((0.36, 0.205, 0.115)) * (1 - tone) + np.array((0.66, 0.43, 0.255)) * tone
+    wood = s.rgb.copy()
+    # the emblem, with the name running out of it on both sides
+    band = np.abs(s.y) - 0.150
+    s.paint(np.s_[:, :], s.cover(band - 0.016), YELLOW)
+    s.paint(np.s_[:, :], s.cover(band), (0.085, 0.045, 0.20))
+    s.ring(0.0, 0.232, INK)
+    s.ring(0.0, 0.220, YELLOW)
+    s.ring(0.0, 0.204, (0.72, 0.03, 0.36))
+    facets(s, 0.190, 0.078, (0.0, -0.004), (1.0, 0.98, 1.0), (0.52, 0.50, 0.74))
+    for side in (-1, 1):
+        for letter in lettering("SLAM" if side < 0 else "QUAKE!", 0.165, (side * 0.550, 0.0), slant=0.10, width=0.56):
+            s.shape(letter, PINK, grow=0.013)
+            s.shape(letter, PAPER)
+    # one line for each side of the table
+    for way in (1, -1):
+        for letter in lettering("NOT RATED FOR SUPLEXES", 0.058, (0.0, -0.262), slant=0.0, width=1.12):
+            s.shape([p * way for p in letter], (0.95, 0.92, 0.84))
+    # Trays, elbows and one or two wrestlers have been over it
+    lost = ramp((raster.noise((rows, columns), (14, 30), 84, 5, 0.72) - 0.655) / 0.06)[..., None]
+    s.rgb += (wood - s.rgb) * 0.85 * lost
+    raster.write_png(FOLDER / "table_print.png", np.clip(s.rgb, 0, 1))
 
 
 # ------------------------------------------------------------------ what the fans wear and hold up
@@ -985,4 +1038,4 @@ def suite(k):
     return ((i + 0.01) / across, 1 - (j + 0.99) / down, (i + 0.99) / across, 1 - (j + 0.01) / down)
 
 
-JOBS = (ring_print, apron_print, signs, shirt_prints, placards, boards, suites)
+JOBS = (ring_print, apron_print, signs, table_print, shirt_prints, placards, boards, suites)

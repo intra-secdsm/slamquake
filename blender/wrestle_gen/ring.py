@@ -36,6 +36,7 @@ MATS.update({
 })
 
 UP = Vector((0, 0, 1))
+MATS_TOP = 0.012            # how far the mats round the ring stand out of the floor
 
 
 def cushion(size, bevel, bulge, cuts=8, both=True):
@@ -97,7 +98,7 @@ def _round_square(half, corner, per_side, per_corner=6):
 def _skirt(b, s):
     """The printed cloth that hangs from the edge of the ring to the mats."""
     ch, mh, ct = s["canvas_half"], s["mat_height"], s["canvas_thickness"]
-    top, foot, half = mh - ct + 0.02, 0.034, ch - 0.040
+    top, foot, half = mh - ct + 0.02, MATS_TOP + 0.002, ch - 0.040
     at, away, side, along = _round_square(half, 0.07, 130)
     at, away, side, along = (np.concatenate([v, v[:1]]) for v in (at, away, side, along))
     run = side * 2 * half + along
@@ -224,9 +225,10 @@ def _steps(s):
 
 
 def _floor_mats(b, s):
-    """Vinyl mats round the ring, laid edge to edge."""
+    """Vinyl mats round the ring, laid edge to edge. Whoever is outside stands on the arena's floor at 0, so the mats
+    reach below it and only their tops stand out: thicker ones would swallow boots and the pieces of a broken table."""
     ch, outer = s["canvas_half"], s["canvas_half"] + s["floor_mat_width"]
-    b.box("floor_seam", (0, 0, 0.006), (2 * outer - 0.02, 2 * outer - 0.02, 0.012))
+    b.box("floor_seam", (0, 0, 0.0), (2 * outer - 0.02, 2 * outer - 0.02, 0.012))
     n = 6
     tile = 2 * outer / n
     rng = np.random.default_rng(9)
@@ -236,7 +238,7 @@ def _floor_mats(b, s):
             if max(abs(x), abs(y)) < ch - tile / 2 + 0.01:
                 continue                 # under the ring
             tilt = Matrix.Rotation(rng.normal(0, 0.0012), 4, "Z")
-            b.box("floor_mat", (x, y, 0.0165 + rng.uniform(-0.0008, 0.0008)), (tile - 0.007, tile - 0.007, 0.033), basis=tilt, bevel=0.011, segments=4,
+            b.box("floor_mat", (x, y, MATS_TOP - 0.0165 + rng.uniform(-0.0008, 0.0008)), (tile - 0.007, tile - 0.007, 0.033), basis=tilt, bevel=0.011, segments=4,
                   cuts=(4, 4, 1))
 
 
