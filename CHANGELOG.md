@@ -30,7 +30,7 @@ carry over as they are.
 
 ### Performance
 - **Graphics: Low** also uses lighter wrestlers and simpler fans.
-- The game is a bigger download: about 255 MB in place of 110 MB.
+- The game is a bigger download: about 190 MB in place of 75 MB.
 
 ### For developers
 - `tools/build_assets.sh` has the new targets `body`, `hair`, `textures` and `crowd`. It refuses names it doesn't
