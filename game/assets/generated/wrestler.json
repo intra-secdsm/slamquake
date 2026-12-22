@@ -5278,10 +5278,9 @@
     "heavy",
     "slim",
     "muscle",
+    "abdominal_definition",
     "gut",
-    "kneepads",
     "fem",
-    "barefoot",
     "belted",
     "face_jaw",
     "face_chin",
@@ -5290,8 +5289,10 @@
     "face_cheeks",
     "face_eyes",
     "face_lips",
-    "abdominal_definition",
-    "shout"
+    "shout",
+    "blink",
+    "frown",
+    "grimace"
   ],
   "facial_hair": [
     "moustache",

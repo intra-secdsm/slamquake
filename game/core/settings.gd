@@ -6,6 +6,9 @@ const PATH := "user://settings.cfg"
 ## project name; they're copied across once (the old folder is left as it was).
 const OLD_USER_DIR := "app_userdata/Wrestle (working title)"
 const OLD_SAVES := ["settings.cfg", "created_wrestlers.json", "unlocks.json", "career.json"]
+## Marks a settings file whose graphics quality was picked to suit the graphics chip. Versions up to 1.09
+## didn't do that: they wrote down High for everyone, whichever option was changed.
+const QUALITY_PICKED := "quality_picked"
 
 var music_volume := 0.8
 var sfx_volume := 1.0
@@ -17,22 +20,37 @@ var replays := true         ## instant replay of the finish
 var ragdoll_falls := true    ## sampled once when each match creates its wrestlers
 var reduce_shake := false
 var reduce_flashes := false
-var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution
+var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution (see read())
+
+var _started := false
+var _shadows: int = ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality")
 
 signal changed
 
 
 func _ready() -> void:
+	start()
+	apply()
+
+
+## Reads the options, and settles those that the engine's shaders depend on. ShaderWarmup calls this long before
+## _ready(), because no shader may be made before that.
+func start() -> void:
+	if _started:
+		return
+	_started = true
 	_copy_old_saves()
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) == OK:
-		for key in _keys():
-			set(key, cfg.get_value("options", key, get(key)))
+	if cfg.load(PATH) != OK:
+		cfg.clear()
+	read(cfg, RenderingServer.get_video_adapter_type())
+	if DevTools.has_arg("low"):
+		high_quality = false      # for this run only
 	# headless runs (tests, soak) never want entrances or replays slowing them down
 	if DisplayServer.get_name() == "headless":
 		entrances = false
 		replays = false
-	apply()
+	_apply_to_shaders()
 
 
 func _copy_old_saves() -> void:
@@ -54,10 +72,31 @@ static func copy_old_saves(old_dir: String, new_dir: String) -> void:
 
 
 func save() -> void:
+	written().save(PATH)
+
+
+## The options as a settings file.
+func written() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	for key in _keys():
 		cfg.set_value("options", key, get(key))
-	cfg.save(PATH)
+	cfg.set_value("options", QUALITY_PICKED, true)
+	return cfg
+
+
+## Take over the options in a settings file; what isn't in there keeps its default. On a chip that is too
+## slow for High, the graphics are Low until a file says that the player has seen that and wants High.
+func read(cfg: ConfigFile, chip: RenderingDevice.DeviceType) -> void:
+	for key in _keys():
+		set(key, cfg.get_value("options", key, get(key)))
+	if not cfg.get_value("options", QUALITY_PICKED, false) and not runs_high(chip):
+		high_quality = false
+
+
+## High needs a graphics card. A chip built into the processor shares its memory and its power, and a
+## virtual or software one is slower still. OTHER means that the driver doesn't say (or no window).
+static func runs_high(chip: RenderingDevice.DeviceType) -> bool:
+	return chip in [RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_OTHER]
 
 
 func apply() -> void:
@@ -74,16 +113,26 @@ func apply() -> void:
 		root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
 		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else Viewport.SCALING_3D_MODE_FSR
 		root.scaling_3d_scale = 1.0 if high_quality else 0.75
+		_apply_to_shaders()
 	changed.emit()
 
 
-## The game ends, maybe while the engine still has shaders to compile, as for some seconds after the first
-## start. Godot 4.7 never gets to its end if more jobs of low priority are queued than it does at a time (about
-## a third of the processor's threads). That queue is first in, first out: it is empty as soon as it has got to
-## an empty job of ours.
-func _exit_tree() -> void:
-	WorkerThreadPool.wait_for_task_completion(
-		WorkerThreadPool.add_task(func() -> void: pass, false, "last in the queue"))
+## The part of the graphics quality that shaders and pipelines are made for. Changing it later throws away what has been
+## compiled, and the picture stops while that is made again.
+func _apply_to_shaders() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# the engine prepares its pipelines for the level in the project settings, whatever the window really uses: where
+	# they differ, everything is compiled again at the moment it is first seen
+	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d",
+		Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED)
+	var shadows := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if high_quality else RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	if shadows != _shadows:      # setting it throws all finished pipelines away, even when nothing changes
+		_shadows = shadows
+		RenderingServer.positional_soft_shadow_filter_set_quality(shadows)
+	# light that shines through the skin takes passes of its own over the whole picture
+	RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW if high_quality
+		else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
 
 
 ## The window mode the fullscreen option asks for, given the mode the window is in. Only

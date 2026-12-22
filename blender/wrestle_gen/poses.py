@@ -215,6 +215,8 @@ def bake(armature, anim):
             r = _rest_quat(armature, "hips")
             hips.location = hips.location + r.inverted() @ Vector((0, 0, -dz))
         for pb in armature.pose.bones:
+            if pb.name in rig.FOLLOWERS:
+                continue
             q = pb.rotation_quaternion.copy()
             if pb.name in prev and prev[pb.name].dot(q) < 0:
                 q.negate()

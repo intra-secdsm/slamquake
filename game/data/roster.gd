@@ -3,7 +3,7 @@ class_name Roster
 ## then any created wrestlers (CawStore). All characters are original.
 ##   id: stable key (saves, career)   moves: Movesets slot -> move id   stats: see Stats
 ##   theme: music track   pyro: entrance pyrotechnics style   motif: titantron graphic
-##   style: how the CPU fights them (CpuController.STYLES)
+##   style: how the CPU fights them (Stats.STYLES)
 
 ## "champion" is earned in career mode (Unlocks "pyro_champion")
 const PYRO_STYLES := ["classic", "fireworks", "flames", "sparks", "none", "champion"]
@@ -482,7 +482,7 @@ static func _otis() -> WrestlerLook:
 	_face(l, 0.52, -0.18, 0.61, 0.74, 0.52, 0.35, -0.22)
 	l.mass = 0.88
 	l.gut = 0.84
-	l.muscle = 0.22
+	l.muscle = 0.5
 	l.skin_color = Color("d39474")
 	l.hair_style = "stringy"
 	l.facial_hair = "beard"

@@ -149,8 +149,10 @@ vec3 ring_boot(vec3 p, float px, out float foil) {
 		base = mix(base, MIDNIGHT, fill(edge, px));
 		foil = max(foil, stroke(edge, 0.003, px));
 		base = mix(base, pattern_color, stroke(edge + 0.012, 0.003, px));
-	} else if (z > 0.108 && cuff > 0.032) {
-		base = laces(vec2(arc, z), px, base, foil);
+	} else {
+		// the tongue under the laces
+		float tongue = max(arc - 0.0135, max(-0.122 - p.y, 0.032 - cuff));
+		base = mix(base, boots_color * 0.45, fill(tongue, px));
 	}
 	// Outside badges follow the shins as the legs bend.
 	if (arc > 0.046 && z > 0.122) {
@@ -176,7 +178,11 @@ float ring_wraps(vec3 p, float px, inout vec3 base, out float foil) {
 	float s = dot(q, vec3(0.765, -0.048, -0.642));
 	float wrist = abs(s - 0.522) - (pattern_style == SUPERNOVA ? 0.077 : 0.064);
 	float elbow = abs(s - 0.315) - 0.065;
-	float edge = min(wrist + 1.0 - wristbands, elbow + 1.0 - elbowpads);
+#ifdef GEAR
+	float edge = min(min(wrist, elbow), -0.002);
+#else
+	float edge = 1.0;       // painted on the skin: only Voltage's upper-arm band
+#endif
 	float rib = stroke(mod(s + q.y * 0.16, 0.017) - 0.0085, 0.0013, px);
 	base = mix(pads_color, pattern_color, fill(edge + 0.024, px));
 	base *= 1.0 - 0.26 * rib;
@@ -229,10 +235,10 @@ float apply_headliner_gear(vec3 p, float px, float arm, float lower, float shirt
 		gear = boot_m;
 	} else {
 		// Extend tights to the seat even where weights transition into the hips.
-		float legs = lower * tights * band(z, boot_top, trunks_bottom, w);
+		float legs = lower * tights_on(z, w);
 		gear = max(max(upper_m, top_m), legs) * (1.0 - shirt_m);
 		if (gear > 0.0) {
-			base = mix(base, tights_color, legs);
+			base = mix(base, tights_color, legs * (1.0 - upper_m));
 			if (pattern_style == STORM) {
 				storm_gear(p, px, base, metal);
 			} else if (pattern_style == VOLTAGE) {

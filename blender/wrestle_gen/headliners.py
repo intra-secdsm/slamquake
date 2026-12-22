@@ -1,27 +1,35 @@
 """Swept hairstyles and accessories for the roster.
 
-Coordinates are in mm in armature rest space. Each style exports one surface.
-Vertex colours encode local coordinates (RG) and the finish (B) for Godot.
+Coordinates are in mm in armature rest space, drawn round the first game's head and carried over to
+the new one by hair.onto_skull. The locks of a style fill a hair.Groom, which the `hair` target
+builds. What it wears in them (bands, ties, studs) and the visors and guards export one surface each
+in headliners.glb, with local coordinates (RG) and the finish (B) in their vertex colours for Godot.
 """
-from math import cos, pi, sin, tau
+from math import cos, pi, radians, sin, tau
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
-HAIR, STREAK, BAND, METAL, RUBBER, LENS, JEWEL, RIBBON = range(8)
+from . import hair as strands
+
+BAND, METAL, RUBBER, LENS, JEWEL, RIBBON = range(2, 8)
 
 
 class Style:
-    def __init__(self):
+    def __init__(self, seed=1):
+        self.groom = strands.Groom(seed)
+        self.fitted = []            # which vertices were made for the new head
         self.vertices = []
         self.faces = []
         self.colors = []
 
-    def row(self, points, finish, previous=None):
-        """Stitch a closed section to the previous one."""
+    def row(self, points, finish, previous=None, fitted=False):
+        """Stitch a closed section to the previous one. A `fitted` one was made for the new head."""
         start = len(self.vertices)
         for i, (point, u, v) in enumerate(points):
             self.vertices.append(point * .001)
+            self.fitted.append(fitted)
             self.colors.append((u, v, finish / 7, 1))
             if previous is not None:
                 j = (i + 1) % len(points)
@@ -29,28 +37,8 @@ class Style:
         return start
 
     def lock(self, points, width, depth, streak=False, tail=False):
-        """Cubic sweep with an elliptical section, carrying the frame along the curl."""
-        a, b, c, d = map(Vector, points)
-        previous = None
-        across = Vector((1, 0, 0))
-        for step in range(11):
-            t = step / 10
-            ab, bc, cd = a.lerp(b, t), b.lerp(c, t), c.lerp(d, t)
-            left, right = ab.lerp(bc, t), bc.lerp(cd, t)
-            center = left.lerp(right, t)
-            axis = (right - left).normalized()
-            up = axis.cross(across).normalized()
-            across = up.cross(axis)
-            size = .005 + (.6 + .58 * sin(pi * t)) * (1 - t**2)
-            if tail:
-                # Keep the gathered tail thick until the ends turn outwards.
-                size = .01 + (.44 + .6 * sin(pi * t)) * (1 - t**5)
-            ring = []
-            for i in range(10):
-                angle = tau * i / 10
-                v = center + size * (width * cos(angle) * across + depth * sin(angle) * up)
-                ring.append((v, t, .5 + .5 * cos(angle)))
-            previous = self.row(ring, STREAK if streak else HAIR, previous)
+        """A lock of hair along a cubic curve (hair.Groom.lock)."""
+        self.groom.lock(points, width, depth, streak, tail)
 
     def band(self, center, rx, ry, height, finish, dip=0):
         """A closed band with a rolled edge, dipping at the middle of the forehead."""
@@ -62,6 +50,19 @@ class Style:
                 co = Vector((scale * rx * sin(a), -scale * ry * cos(a), height * (v - .5) - dip * cos(a)))
                 ring.append((Vector(center) + co, abs(sin(a / 2)), v))
             previous = self.row(ring, finish, previous)
+
+    def headband(self, height, tall, finish, dip=0, thick=5.0, gap=0.5):
+        """A band that lies on the head all round, `tall` mm high: at `height` over the ears, `dip` lower at
+        the front and higher at the back."""
+        a = np.arange(72) / 72 * tau
+        way = np.stack([np.sin(a), -np.cos(a), 0 * a], 1)
+        rows = [(gap, -.44), (gap + .7 * thick, -.5), (gap + thick, -.36), (gap + 1.08 * thick, 0), (gap + thick, .36), (gap + .7 * thick, .5), (gap, .44)]
+        previous = None
+        for out, v in rows + rows[:1]:
+            z = height - dip * np.cos(a) + tall * v
+            axis = np.stack([0 * z, 0 * z + .012, z * .001], 1)
+            ring = strands.outside(axis, way, out * .001) * 1000
+            previous = self.row([(Vector(p), abs(sin(b / 2)), v + .5) for p, b in zip(ring, a)], finish, previous, True)
 
     def stud(self, side):
         """Bevelled star ear studs aligned to the ear lobes."""
@@ -75,8 +76,13 @@ class Style:
             prev = self.row(ring, JEWEL, prev)
 
     def object(self, name):
+        """The solid parts as an object, or None."""
+        if not self.vertices:
+            return None
         mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata(self.vertices, [], self.faces)
+        co = np.array(self.vertices)
+        co = np.where(np.array(self.fitted)[:, None], co, strands.onto_skull(co))
+        mesh.from_pydata(co.tolist(), [], self.faces)
         colors = mesh.color_attributes.new(name="finish", type="FLOAT_COLOR", domain="POINT")
         for v, rgba in zip(colors.data, self.colors):
             v.color = rgba
@@ -112,7 +118,7 @@ def tempest():
             hair.lock([(x * .85, 36, 1858), (x * 1.34, 135 + 24 * layer, 1845),
                        (x * 1.09, 101 + 37 * layer, end + 27), (x * 1.45, 134 + 36 * layer, end)],
                       20, 31, (i + layer) % 4 == 0)
-    hair.band((0, 3, 1843), 94, 102, 31, BAND, 1)
+    hair.headband(1843, 30, BAND, 3, 6, 2)
     # Two narrow headband ends tied above the nape. The knot is fixed.
     prev = None
     for z, size in [(1818, .02), (1824, .84), (1840, 1), (1856, .84), (1862, .02)]:
@@ -127,7 +133,7 @@ def tempest():
             ring = [(centre + Vector((u, v + .45*u*sin(t*5), side*.35*u)), t, (u+15)/30)
                     for u, v in [(-15, -2), (-15, 2), (15, 2), (15, -2)]]
             prev = hair.row(ring, RIBBON, prev)
-    return hair.object("tempest")
+    return hair
 
 
 def dynamo():
@@ -141,7 +147,7 @@ def dynamo():
             tip = root + (77 + 35 * cos(angle) + 10 * sin(i * 3.5) - 46 * abs(row)) * axis
             tip += Vector((13 * row + 6 * sin(i * 3), 39, 18))
             hair.lock([root, root + axis * 50, tip - Vector((0, 42, 16)), tip], 11, 20, row != 0)
-    return hair.object("dynamo")
+    return hair
 
 
 def flare():
@@ -154,26 +160,19 @@ def flare():
         hair.lock([(x * 15, 65 + y * 16, 1905), (x * 68, 91 + y * 46, 2038 + y * 37),
                    (x * 62, 150 + y * 40, 1780), (x * 62 + 21 * sin(2*a), 186 + 39 * y, end)],
                   21, 24, i % 6 == 1, tail=True)
-    # Pull the front locks tight from the temples into the high hair tie.
-    for i in range(-6, 7):
-        x = i * 12
-        hair.lock([(x * .82, -52 + .008 * x*x, 1825 - .005 * x*x),
-                   (x * 1.38, -86 + .008 * x*x, 1890 - .004 * x*x),
-                   (x * .66, 22, 1921), (x * .34, 72, 1909)], 12, 15)
+    # Everything else is pulled tight from the hairline and the nape into the high hair tie.
+    strands.pull(hair.groom, 380, strands.onto_skull(np.array((0, .066, 1.900))), .027, streaks=.05)
     for side in (-1, 1):
         # Short swoops cross the hairline and taper down in front of the ears.
         for i in range(4):
             hair.lock([(side * 2, -42, 1850), (side * 76, -97 + i * 14, 1912 - i * 5),
                        (side * 98, -29, 1824), (side * (71 + 5*i), -47 + i * 6, 1746 + 18*i)],
                       11, 16, i == 1)
-        for i in range(5):
-            hair.lock([(side * 64, -31 + i * 14, 1796), (side * 104, -30 + i * 15, 1854),
-                       (side * 77, 60 + i * 6, 1888), (side * 14, 65, 1909)], 13, 10)
         hair.stud(side)
     hair.band((0, 65, 1902), 37, 41, 45, BAND)
     for z in (1886, 1918):
         hair.band((0, 65, z), 39, 43, 6, JEWEL)
-    return hair.object("flare")
+    return hair
 
 
 def visor():
@@ -192,26 +191,25 @@ def visor():
                 y = -(115 + offset + depth) * cos(a)
                 ring.append((Vector((x, y, z + v * half)), i / 40, .5 + v * .5))
             prev = frame.row(ring, finish, prev)
-    frame.band((0, 13, 1812), 96, 112, 16, RUBBER)
+    frame.headband(1813, 15, RUBBER, 2, 4)
     for side in (-1, 1):
         frame.band((side * 95, -4, 1814), 11, 14, 15, METAL)
-    return frame.object("visor")
+    return frame
 
 
 def headguard():
     """Twin straps, a padded headband and vented hard shells over the ears."""
     gear = Style()
-    gear.band((0, 10, 1826), 90, 104, 24, RUBBER, -18)
-    gear.band((0, 10, 1826), 92, 106, 15, BAND, -18)
+    gear.headband(1826, 25, RUBBER, -18, 7)
+    gear.headband(1826, 15, BAND, -18, 9)
+    a = np.linspace(-pi / 2, pi / 2, 41)
+    way = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
     for y in (-21, 38):
+        section = [strands.outside(np.broadcast_to((0, (y + dy) * .001, 1.795), way.shape), way, out * .001) * 1000
+                   for dy, out in [(-10, .5), (10, .5), (10, 7), (8, 9), (-8, 9), (-10, 7)]]
         prev = None
-        for i in range(33):
-            a = pi * (i / 32 - .5)
-            ring = []
-            for dy, depth in [(-10, -8), (10, -8), (10, 0), (8, 2), (-8, 2), (-10, 0)]:
-                r = 86 + depth
-                ring.append((Vector((r * sin(a), y + dy, 1799 + (r + 15) * cos(a))), i / 32, dy / 20 + .5))
-            prev = gear.row(ring, RUBBER, prev)
+        for i in range(41):
+            prev = gear.row([(Vector(edge[i]), i / 40, j % 3 / 2) for j, edge in enumerate(section)], RUBBER, prev, True)
     for side in (-1, 1):
         def disk(y, z, radius, profile, finish):
             prev = None
@@ -229,7 +227,7 @@ def headguard():
         for i in range(6):
             a = tau * i / 6
             disk(4 + 19 * cos(a), 1778 + 21 * sin(a), 5, [(109, 1), (113, .94), (113, .01)], RUBBER)
-    return gear.object("headguard")
+    return gear
 
 
 def gambit():
@@ -242,11 +240,7 @@ def gambit():
                    (72, y - 21, peak + 7), (80, y + 25, 1809)], 20, 19, i in (2, 9))
         hair.lock([(-44, y, 1844), (-62, y - 7, peak - 38),
                    (-88, y + 5, 1856), (-77, y + 30, 1792)], 13, 11, i % 4 == 0)
-    for side in (-1, 1):
-        for i in range(5):
-            z = 1800 + 9 * i
-            hair.lock([(side * 56, -31, z + 6), (side * 93, -20, z + 27),
-                       (side * 89, 73, z - 10), (side * 31, 109, 1754 + 9 * i)], 12, 14, i < 2)
+    strands.comb_sides(hair.groom, 230, .12)        # silver at the temples
     # Lower wave over the hairline, and a short taper down the nape.
     for i in range(9):
         z = 1831 + i * 4
@@ -256,7 +250,7 @@ def gambit():
         x = 13 * i
         hair.lock([(x * .75, 27, 1869), (x * 1.1, 72, 1927 - .01 * x*x),
                    (x * 1.26, 128, 1867 - .01 * x*x), (x, 109 - .006 * x*x, 1761)], 14, 15)
-    return hair.object("gambit")
+    return hair
 
 
 def breaker():
@@ -286,7 +280,7 @@ def breaker():
         hair.lock([(-3, -58, 1861), (-41, -95, 1893 - 6 * i),
                    (-71, -75, 1840 - 5 * i), (-76 - i * 4, -37, 1752 + i * 12)],
                   14, 18, i == 3)
-    return hair.object("breaker")
+    return hair
 
 
 def stringy():
@@ -325,7 +319,7 @@ def stringy():
                                                         1770 - 30 * i + 17 * side)],
                       5 + i, 7, tail=True)
     hair.lock([(8, -53, 1860), (-21, -112, 1916), (21, -127, 1852), (-9, -132, 1798)], 5, 6)
-    return hair.object("stringy")
+    return hair
 
 
 def riot():
@@ -347,7 +341,7 @@ def riot():
     for side in (-1, 1):
         for i in range(3):
             hair.band((side * (85 + i), 0, 1747 + 14 * i), 12, 19, 7, JEWEL)
-    return hair.object("riot")
+    return hair
 
 
 def raven():
@@ -366,23 +360,22 @@ def raven():
             y = -64 + 14 * i
             hair.lock([(side * 59, y, 1857), (side * 138, y + 18, 1812),
                        (side * 83, y + 47, 1670), (side * (134 + 13 * cos(i)), y + 74, 1549 + 36 * sin(i))],
-                      14, 20, i == 1, tail=True)
+                      14, 20, tail=True)
         # The silver temple locks carry the swept front down over the ears.
         for i in range(5):
             hair.lock([(side * 45, -55, 1854), (side * 94, -80, 1915 - i * 9),
                        (side * 98, -54 + i * 13, 1844), (side * 86, -32 + i * 9, 1763)],
-                      11, 15, i == 1, tail=True)
-    return hair.object("raven")
+                      11, 15, i == 0, tail=True)
+    return hair
 
 
 def rosette():
     """Two coiled buns wrapped in gold, with curled cheek pieces."""
     hair = Style()
     for side in (-1, 1):
-        for i in range(13):
-            y = -70 + 12 * i
-            hair.lock([(0, y, 1850), (side * 18, y * 1.6, 1911),
-                       (side * 89, y * .9, 1893), (side * 89, 24, 1877)], 17, 23)
+        # parted down the middle, each half drawn into its bun
+        strands.pull(hair.groom, 210, strands.onto_skull(np.array((side * .080, .021, 1.872))), .020,
+                     lambda q, side=side: q[:, 0] * side > .006, row=strands.parting(side))
         for i in range(16):
             a = tau * i / 16
             center = Vector((side * 99, 21, 1907))
@@ -396,7 +389,7 @@ def rosette():
             hair.lock([(side * 49, -54, 1853), (side * 126, -106, 1846 - i * 8),
                        (side * 56, -85, 1742), (side * 115, -63 + 11 * i, 1735 - 22 * i)], 10, 14)
         hair.stud(side)
-    return hair.object("rosette")
+    return hair
 
 
 def hotrod():
@@ -410,48 +403,44 @@ def hotrod():
                   16, 32, i in (-4, -3), tail=True)
         hair.lock([(x, -24, 1858), (x * 1.36, -18, 1940 - .009 * x*x),
                    (x, 97, 1930), (x * .87, 114, 1796)], 16, 22)
-    for side in (-1, 1):
-        for i in range(5):
-            z = 1812 + 12 * i
-            hair.lock([(side * 61, -49, z), (side * 112, -60, z + 23),
-                       (side * 108, 76, z), (side * 38, 110, z - 43)], 11, 13)
-    return hair.object("hotrod")
+    # The front edge: small locks all along the hairline, from temple to temple, swept up into the wave.
+    edge = strands.rim(180, lambda q: strands.hairline(q) > .6)[0] * 1000
+    edge = edge[(edge[:, 1] < -8) & (edge[:, 2] > 1828)]
+    for k, (x, y, z) in enumerate(edge[np.argsort(edge[:, 0])][::2]):
+        rise = 1 - .45 * (abs(x) / 80) ** 2
+        streak = -44 < x < -27
+        hair.groom.lock([(x, y, z), (x * 1.20, y - 62 * rise, z + 34 * rise), (x * 1.22, y - 30 * rise, z + 92 * rise),
+                         (x * 1.02 + 6, y + 34, z + 62 * rise)], 8, 10, streak, old=False, loose=.15)
+    strands.comb_sides(hair.groom, 330, top=1.915)
+    return hair
 
 
 def crucible():
     """Cornrows into a high spray of twisted copper ropes."""
-    hair = Style()
-    for i in range(-6, 7):
-        x = i * 12
-        hair.lock([(x, -76 + i*i, 1848), (x * 1.4, -102, 1908 - i*i),
-                   (x * 1.2, 13, 1917), (x * .3, 46, 1910)], 11, 16)
-    # Gather the roots into the bronze cuff at the crown.
-    for i in range(-5, 6):
-        x = i * 13
-        hair.lock([(x, 47, 1823), (x, 122, 1841), (x, 96, 1888),
-                   (x * .34, 42, 1922)], 16, 19, tail=True)
-    hair.band((0, 42, 1912), 48, 48, 21, METAL)
-    for i in range(15):
-        a = tau * i / 15
+    hair = Style(41)
+    knot = np.array((0, .046, 1.905))
+    # Plaits all round the hairline, drawn together under the bronze cuff at the crown.
+    for i in range(17):
+        a = radians(-150 + 300 * i / 16)
+        z = 1.858 - .070 * abs(sin(a / 2)) ** 1.6
+        hair.groom.plait(strands.over((.09 * sin(a), .008 - .10 * cos(a), z), knot, 24, .003),
+                         np.interp(np.linspace(0, 1, 24), (0, .15, .85, 1), (.0035, .0062, .0052, .0030)), streak=float(i % 5 == 2), loose=0)
+    hair.band((0, 42, 1908), 34, 34, 22, METAL)
+    t = np.linspace(0, 1, 30)
+    for i in range(16):
+        a = tau * i / 16
         x, y = cos(a), sin(a)
-        for strand in (-1, 1):
-            prev = None
-            for j in range(25):
-                t = j / 24
-                r = 25 + 94 * t
-                twist = 7 * pi * t + a
-                center = Vector((r*x + strand*4*cos(twist), 42 + r*y + 88*t + strand*4*sin(twist),
-                                 1893 + 118*sin(t*pi) - (78 + 56*cos(4*a))*t*t))
-                # Keep the cross section perpendicular to the arch on the way down.
-                tangent = Vector((94*x, 94*y + 88, 118*pi*cos(t*pi) - 78 - 56*cos(4*a))).normalized()
-                across = Vector((-y, x, 0))
-                up = tangent.cross(across).normalized()
-                across = up.cross(tangent)
-                size = 8.5 * (1 - t**12) + .1
-                ring = [(center + size * (cos(b)*across + sin(b)*up), t, .5 + .5*cos(b))
-                        for b in (tau*k/8 for k in range(8))]
-                prev = hair.row(ring, STREAK if i % 4 == 1 else HAIR, prev)
-    return hair.object("crucible")
+        r = 12 + 104 * t
+        line = np.stack([r * x, 42 + r * y + 88 * t, 1893 + 118 * np.sin(t * pi) - (78 + 56 * cos(4 * a)) * t * t], 1)
+        ahead = strands.unit(np.gradient(line, axis=0))
+        across = strands.unit(np.cross(ahead, (x, y, .3)))
+        up = np.cross(across, ahead)
+        twist = 11 * pi * t[:, None] + np.array((0, pi)).reshape(2, 1, 1) + a
+        ropes = line + 4.4 * (np.cos(twist) * across + np.sin(twist) * up) * (1 - .55 * t[:, None] ** 6)
+        hair.groom.tubes(strands.onto_skull(ropes * .001), .0056 * (1 - .75 * t ** 9), .5 + .12 * sin(5 * i), float(i % 4 == 1), 8, .9)
+        # a few loose hairs at the end of each rope
+        hair.lock([line[-4], line[-3], line[-2] - (0, 0, 6), line[-1] - (0, 0, 26)], 5, 5, i % 4 == 1)
+    return hair
 
 
 def glacier():
@@ -467,13 +456,13 @@ def glacier():
                    (74, -106, 1871 - i*8), (61 + 9*i, -90 + i*10, 1762 + i*7)],
                   13, 18, i == 1)
     hair.stud(-1)
-    return hair.object("glacier")
+    return hair
 
 
 def eclipse():
     """A pair of ridged crescents cradling a faceted jewel on the forehead."""
     crown = Style()
-    crown.band((0, 12, 1842), 84, 97, 13, JEWEL, 4)
+    crown.headband(1842, 13, JEWEL, 4, 5)
     for side in (-1, 1):
         prev = None
         for i in range(29):
@@ -493,9 +482,13 @@ def eclipse():
         ring = [(Vector((x * size, y, 1852 + z * size)), 0, size)
                 for x, z in [(16, 0), (0, 32), (-16, 0), (0, -32)]]
         prev = crown.row(ring, METAL, prev)
-    return crown.object("eclipse")
+    return crown
+
+
+STYLES = {f.__name__: f for f in (tempest, dynamo, flare, visor, headguard, gambit, breaker, riot, eclipse, stringy, raven,
+                                  rosette, hotrod, crucible, glacier)}
+LOCKS = {name: (lambda make=make: make().groom) for name, make in STYLES.items() if name not in ("visor", "headguard", "eclipse")}
 
 
 def build():
-    return [tempest(), dynamo(), flare(), visor(), headguard(), gambit(), breaker(), riot(), eclipse(), stringy(),
-            raven(), rosette(), hotrod(), crucible(), glacier()]
+    return [ob for ob in (make().object(name) for name, make in STYLES.items()) if ob]

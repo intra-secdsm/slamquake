@@ -6,7 +6,7 @@ extends Node3D
 ## press() (kinematic: a wrestler leaning into the ropes for a rebound).
 
 const SEGMENTS := 24
-const RADIAL := 8
+const RADIAL := 12
 const FREQUENCY := 2.6       # Hz, rope wobble
 const DAMPING_RATIO := 0.14
 const SAG := 0.012
@@ -55,11 +55,10 @@ func setup(spec: Dictionary) -> void:
 	var corners := [Vector2(e, e), Vector2(-e, e), Vector2(-e, -e), Vector2(e, -e)]
 	var heights: Array = spec["rope_heights"]
 	for level in heights.size():
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = LEVEL_COLORS[level % LEVEL_COLORS.size()]
-		mat.roughness = 0.45
-		mat.rim_enabled = true
-		mat.rim = 0.3
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://ring/rope.gdshader")
+		mat.set_shader_parameter("color", LEVEL_COLORS[level % LEVEL_COLORS.size()])
+		mat.set_shader_parameter("scuffs", Surfaces.LEATHER)
 		for side in 4:
 			var r := Rope.new()
 			r.level = level
@@ -194,34 +193,40 @@ func show_pose(pose: PackedVector4Array) -> void:
 func _update_vertices(r: Rope) -> void:
 	for i in SEGMENTS + 1:
 		var centre := r.point(float(i) / SEGMENTS)
-		for j in RADIAL:
-			r.vertices[i * RADIAL + j] = centre + r.cross_section[j]
+		for j in RADIAL + 1:
+			r.vertices[i * (RADIAL + 1) + j] = centre + r.cross_section[j]
 
 
 func _build_mesh(r: Rope) -> void:
 	var normals := PackedVector3Array()
+	var tangents := PackedFloat32Array()
+	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var along := (r.b - r.a).normalized()
+	var length := r.a.distance_to(r.b)
 	var side := along.cross(Vector3.UP).normalized()
-	var section_normals := PackedVector3Array()
-	for j in RADIAL:
+	var ring := RADIAL + 1          # the tape's seam needs its first column of vertices twice
+	for j in ring:
 		var ang := TAU * j / RADIAL
 		var n := Vector3.UP * cos(ang) + side * sin(ang)
 		r.cross_section.append(n * _radius)
-		section_normals.append(n)
 	for i in SEGMENTS + 1:
-		normals.append_array(section_normals)
-	r.vertices.resize((SEGMENTS + 1) * RADIAL)
+		for j in ring:
+			normals.append(r.cross_section[j] / _radius)
+			tangents.append_array([along.x, along.y, along.z, 1.0])
+			uvs.append(Vector2(length * i / SEGMENTS, float(j) / RADIAL))
+	r.vertices.resize((SEGMENTS + 1) * ring)
 	_update_vertices(r)
 	for i in SEGMENTS:
 		for j in RADIAL:
-			var a := i * RADIAL + j
-			var b := i * RADIAL + (j + 1) % RADIAL
-			indices.append_array([a, a + RADIAL, b, b, a + RADIAL, b + RADIAL])
+			var a := i * ring + j
+			indices.append_array([a, a + ring, a + 1, a + 1, a + ring, a + ring + 1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = r.vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	r.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 	r.mesh.custom_aabb = r.mesh.get_aabb().grow(MAX_DEFLECTION)

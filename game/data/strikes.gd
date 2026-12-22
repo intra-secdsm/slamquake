@@ -41,7 +41,7 @@ const ALL := {
 static func get_move(id: String) -> Dictionary:
 	var m: Dictionary = ALL[id].duplicate()
 	m["id"] = id
-	var events: Dictionary = WrestlerModel.manifest()["animations"][m["anim"]]["events"]
+	var events: Dictionary = WrestlerManifest.data()["animations"][m["anim"]]["events"]
 	m["hit_time"] = float(events.get("hit", 0.2))
-	m["length"] = float(WrestlerModel.manifest()["animations"][m["anim"]]["length"])
+	m["length"] = float(WrestlerManifest.data()["animations"][m["anim"]]["length"])
 	return m

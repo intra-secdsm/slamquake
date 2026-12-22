@@ -1,0 +1,209 @@
+[gd_resource type="Resource" script_class="ShaderList" format=3]
+
+[ext_resource type="Script" path="res://fx/shader_list.gd" id="script"]
+[ext_resource type="Shader" path="res://arena/crowd.gdshader" id="crowd"]
+[ext_resource type="Shader" path="res://arena/flame.gdshader" id="flame"]
+[ext_resource type="Shader" path="res://arena/house_light.gdshader" id="house_light"]
+[ext_resource type="Shader" path="res://arena/lamp_beam.gdshader" id="lamp_beam"]
+[ext_resource type="Shader" path="res://arena/lamp_flare.gdshader" id="lamp_flare"]
+[ext_resource type="Shader" path="res://arena/led_board.gdshader" id="led_board"]
+[ext_resource type="Shader" path="res://arena/led_meter.gdshader" id="led_meter"]
+[ext_resource type="Shader" path="res://arena/sign.gdshader" id="sign"]
+[ext_resource type="Shader" path="res://arena/sunset.gdshader" id="sunset"]
+[ext_resource type="Shader" path="res://arena/surface.gdshader" id="surface"]
+[ext_resource type="Shader" path="res://arena/titantron.gdshader" id="titantron"]
+[ext_resource type="Shader" path="res://arena/water.gdshader" id="water"]
+[ext_resource type="Shader" path="res://fx/crt.gdshader" id="crt"]
+[ext_resource type="Shader" path="res://fx/headliners.gdshader" id="headliners"]
+[ext_resource type="Shader" path="res://fx/impact.gdshader" id="impact"]
+[ext_resource type="Shader" path="res://fx/overclock_optic.gdshader" id="overclock_optic"]
+[ext_resource type="Shader" path="res://fx/quetzal_crest.gdshader" id="quetzal_crest"]
+[ext_resource type="Shader" path="res://fx/shockwave.gdshader" id="shockwave"]
+[ext_resource type="Shader" path="res://fx/title_belt.gdshader" id="title_belt"]
+[ext_resource type="Shader" path="res://fx/vhs.gdshader" id="vhs"]
+[ext_resource type="Shader" path="res://fx/wrestler_body.gdshader" id="wrestler_body"]
+[ext_resource type="Shader" path="res://fx/wrestler_body_low.gdshader" id="wrestler_body_low"]
+[ext_resource type="Shader" path="res://fx/wrestler_eyes.gdshader" id="wrestler_eyes"]
+[ext_resource type="Shader" path="res://fx/wrestler_gear.gdshader" id="wrestler_gear"]
+[ext_resource type="Shader" path="res://fx/wrestler_gear_low.gdshader" id="wrestler_gear_low"]
+[ext_resource type="Shader" path="res://fx/wrestler_hair.gdshader" id="wrestler_hair"]
+[ext_resource type="Shader" path="res://fx/wrestler_lashes.gdshader" id="wrestler_lashes"]
+[ext_resource type="Shader" path="res://fx/wrestler_mouth.gdshader" id="wrestler_mouth"]
+[ext_resource type="Shader" path="res://ring/canvas.gdshader" id="canvas"]
+[ext_resource type="Shader" path="res://ring/rope.gdshader" id="rope"]
+
+[sub_resource type="ShaderMaterial" id="crowd"]
+shader = ExtResource("crowd")
+
+[sub_resource type="ShaderMaterial" id="flame"]
+shader = ExtResource("flame")
+
+[sub_resource type="ShaderMaterial" id="house_light"]
+shader = ExtResource("house_light")
+
+[sub_resource type="ShaderMaterial" id="lamp_beam"]
+shader = ExtResource("lamp_beam")
+
+[sub_resource type="ShaderMaterial" id="lamp_flare"]
+shader = ExtResource("lamp_flare")
+
+[sub_resource type="ShaderMaterial" id="led_board"]
+shader = ExtResource("led_board")
+
+[sub_resource type="ShaderMaterial" id="led_meter"]
+shader = ExtResource("led_meter")
+
+[sub_resource type="ShaderMaterial" id="sign"]
+shader = ExtResource("sign")
+
+[sub_resource type="ShaderMaterial" id="sunset"]
+shader = ExtResource("sunset")
+
+[sub_resource type="ShaderMaterial" id="surface"]
+shader = ExtResource("surface")
+
+[sub_resource type="ShaderMaterial" id="titantron"]
+shader = ExtResource("titantron")
+
+[sub_resource type="ShaderMaterial" id="water"]
+shader = ExtResource("water")
+
+[sub_resource type="ShaderMaterial" id="crt"]
+shader = ExtResource("crt")
+
+[sub_resource type="ShaderMaterial" id="headliners"]
+shader = ExtResource("headliners")
+
+[sub_resource type="ShaderMaterial" id="impact"]
+shader = ExtResource("impact")
+
+[sub_resource type="ShaderMaterial" id="overclock_optic"]
+shader = ExtResource("overclock_optic")
+
+[sub_resource type="ShaderMaterial" id="quetzal_crest"]
+shader = ExtResource("quetzal_crest")
+
+[sub_resource type="ShaderMaterial" id="shockwave"]
+shader = ExtResource("shockwave")
+
+[sub_resource type="ShaderMaterial" id="title_belt"]
+shader = ExtResource("title_belt")
+
+[sub_resource type="ShaderMaterial" id="vhs"]
+shader = ExtResource("vhs")
+
+[sub_resource type="ShaderMaterial" id="wrestler_body"]
+shader = ExtResource("wrestler_body")
+
+[sub_resource type="ShaderMaterial" id="wrestler_body_low"]
+shader = ExtResource("wrestler_body_low")
+
+[sub_resource type="ShaderMaterial" id="wrestler_eyes"]
+shader = ExtResource("wrestler_eyes")
+
+[sub_resource type="ShaderMaterial" id="wrestler_gear"]
+shader = ExtResource("wrestler_gear")
+
+[sub_resource type="ShaderMaterial" id="wrestler_gear_low"]
+shader = ExtResource("wrestler_gear_low")
+
+[sub_resource type="ShaderMaterial" id="wrestler_hair"]
+shader = ExtResource("wrestler_hair")
+
+[sub_resource type="ShaderMaterial" id="wrestler_lashes"]
+shader = ExtResource("wrestler_lashes")
+
+[sub_resource type="ShaderMaterial" id="wrestler_mouth"]
+shader = ExtResource("wrestler_mouth")
+
+[sub_resource type="ShaderMaterial" id="canvas"]
+shader = ExtResource("canvas")
+
+[sub_resource type="ShaderMaterial" id="rope"]
+shader = ExtResource("rope")
+
+[sub_resource type="CurveTexture" id="curve"]
+
+[sub_resource type="GradientTexture1D" id="ramp"]
+
+[sub_resource type="StandardMaterial3D" id="screen"]
+resource_name = "Titantron.screen_material"
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="camera_flash"]
+resource_name = "Crowd._build_flashes"
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+disable_fog = true
+billboard_mode = 3
+
+[sub_resource type="StandardMaterial3D" id="dust"]
+resource_name = "HitFx._make_shared: dust"
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+
+[sub_resource type="StandardMaterial3D" id="sweat"]
+resource_name = "HitFx._make_shared: sweat"
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="confetti"]
+resource_name = "ClosingShot._confetti"
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="pyro_spark"]
+resource_name = "Pyro._glow_material, facing the camera"
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+
+[sub_resource type="StandardMaterial3D" id="pyro_streak"]
+resource_name = "Pyro._glow_material, along its path"
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="ParticleProcessMaterial" id="camera_flashes"]
+resource_name = "Crowd._build_flashes"
+emission_shape = 3
+scale_curve = SubResource("curve")
+
+[sub_resource type="ParticleProcessMaterial" id="fountain"]
+resource_name = "Pyro._fountain, _burst, _shell and the glitter of _star_burst"
+color_ramp = SubResource("ramp")
+
+[sub_resource type="ParticleProcessMaterial" id="stars"]
+resource_name = "Pyro._star_burst"
+color_ramp = SubResource("ramp")
+sub_emitter_mode = 1
+sub_emitter_frequency = 4.0
+
+[sub_resource type="ParticleProcessMaterial" id="flames"]
+resource_name = "Pyro._flame_jet"
+emission_shape = 1
+scale_curve = SubResource("curve")
+color_ramp = SubResource("ramp")
+turbulence_enabled = true
+
+[sub_resource type="ParticleProcessMaterial" id="waterfall"]
+resource_name = "Pyro._sparks"
+emission_shape = 3
+color_ramp = SubResource("ramp")
+collision_mode = 1
+collision_friction = 0.0
+collision_bounce = 0.0
+
+[resource]
+script = ExtResource("script")
+materials = Array[Material]([SubResource("crowd"), SubResource("flame"), SubResource("house_light"), SubResource("lamp_beam"), SubResource("lamp_flare"), SubResource("led_board"), SubResource("led_meter"), SubResource("sign"), SubResource("sunset"), SubResource("surface"), SubResource("titantron"), SubResource("water"), SubResource("crt"), SubResource("headliners"), SubResource("impact"), SubResource("overclock_optic"), SubResource("quetzal_crest"), SubResource("shockwave"), SubResource("title_belt"), SubResource("vhs"), SubResource("wrestler_body"), SubResource("wrestler_body_low"), SubResource("wrestler_eyes"), SubResource("wrestler_gear"), SubResource("wrestler_gear_low"), SubResource("wrestler_hair"), SubResource("wrestler_lashes"), SubResource("wrestler_mouth"), SubResource("canvas"), SubResource("rope"), SubResource("screen"), SubResource("camera_flash"), SubResource("dust"), SubResource("sweat"), SubResource("confetti"), SubResource("pyro_spark"), SubResource("pyro_streak"), SubResource("camera_flashes"), SubResource("fountain"), SubResource("stars"), SubResource("flames"), SubResource("waterfall")])

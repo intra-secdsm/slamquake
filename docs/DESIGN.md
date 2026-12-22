@@ -7,7 +7,7 @@
 - **Visuals:** stylized modern. Bold, chunky "action-figure" characters, modern lighting, bloom, volumetric spotlights and pyro, and 90s attitude (neon, CRT/VHS-style menus and replays).
 - **Combat:** a grapple-system core (strikes, weak/strong grapples, reversals, positional moves). Specials and finishers are flashy and exaggerated, with hit-stop, camera zooms and particles.
 - **Players:** local 1–4 players with gamepad or keyboard. Any slot can be human or CPU. No online play.
-- **Assets:** procedural and scripted only. Blender Python generates the models, rigs and pose-based animations. Free CC0 audio is allowed, and licenses are tracked.
+- **Assets:** built by scripts, with no hand modelling. Blender Python generates the models, rigs and pose-based animations. The human bodies start from two CC0 sculpts by Blender Studio (`blender/sources/`). Free CC0 audio is allowed, and licenses are tracked.
 - **Modes:** an arcade 1v1 practice match, 2v2 tag team, and a career mode (ladder, belts and a light story).
 - **Roster:** about 8 original fictional wrestlers, plus create-a-wrestler (CAW). No real people or trademarks. This is an original game, not a remake of any existing title.
 - **Repo:** `intra-secdsm/slamquake` on GitHub, `main` branch, Git LFS for binary files.
@@ -25,19 +25,19 @@
 ```
 slamquake/
   game/                     Godot project (project.godot)
-    core/                   autoloads: GameState, InputRouter, AudioDirector, Settings, DevTools
+    core/                   autoloads: GameState, InputRouter, AudioDirector, Settings, ShaderWarmup, DevTools
     wrestler/               Wrestler (state machine, moves, damage), model/look, player + CPU controllers
     match/                  Match (rules: pin/count-out/DQ, tag), Referee, broadcast camera, entrances, replay
     ring/ props/            ring, ropes, steel steps; chair, folding table
     arena/                  arena, crowd, titantron
     data/                   moves (grapples.gd, strikes.gd, movesets.gd), roster, stats, career, stories, unlocks
     ui/                     boot/loading, menus, HUD, CAW, career, credits
-    fx/                     shaders (wrestler toon, CRT, VHS), hit effects, pyro
+    fx/                     shaders (skin, garments, hair, eyes, CRT, VHS), hit effects, pyro
     assets/generated/       .glb from Blender (LFS, committed)
     assets/audio/           synthesized CC0 audio (LFS) + licenses.json
     dev/                    soak runner, screenshot/lineup scenes, license printer
     tests/                  GUT unit tests (+ pre-run hook that redirects saves)
-  blender/                  bpy generators: rig, SDF bodies, attire, ring, arena, props, poses/animations
+  blender/                  bpy generators: rig, bodies, garments, hair, ring, arenas, crowd, props, textures, animations
   tools/                    setup.sh, test.sh, build_assets.sh, export.sh, screenshot.sh, synth_*.py
   docs/                     DESIGN.md, ART_PIPELINE.md, CREDITS.md, THIRD_PARTY_NOTICES.md, art/
   .github/workflows/        CI: tests + a soak on every push to main and every pull request
@@ -102,9 +102,9 @@ The generated `.glb` files are committed through LFS. That way the game opens in
 - Controls can be remapped and are saved.
 
 **Presentation and audio:**
-- Arena: a procedural venue with stands, an entrance ramp, a stage, and a "titantron" that shows procedural visuals rendered in a `SubViewport`.
-- Lighting: spotlights with volumetric fog, glow, SSAO, and baked lightmaps or SDFGI.
-- Crowd: low-poly fans drawn with `MultiMesh` and a GPU vertex-animation shader, waving signs and holding camera-flash particles. Their excitement follows the match's momentum.
+- Arena: five generated venues with stands, an entrance ramp, a stage, LED boards, and a "titantron" that shows procedural visuals rendered in a `SubViewport`.
+- Lighting: a bright ring in a dark house, on separate render layers. Spotlights with volumetric fog, glow, SSAO and screen-space reflections.
+- Crowd: a dozen dressed figures drawn thousands of times with `MultiMesh`. The shader bends them by a texture of bone movements. They wave signs and set off camera flashes. Their excitement follows the match's momentum.
 - Entrances: walk-out animation, pyro, lights and theme music.
 - `AudioDirector`:
   - layered impact SFX by type (strike, slam, table break, chair hit, ropes)
@@ -228,7 +228,18 @@ M3 is the key gate: the core grapple and animation approach must feel good there
     - sinking into the canvas
     - throws landing inside the barricade
   - **RC1 playtest fixes (v1.0-rc2):**
-    - Loading: a boot scene (`ui/boot.tscn`) shows the box art straight after the engine splash and loads the menu in the background. The title (`LoadingCover`) stays over the menu until frames run smoothly: at least 1.5 s, at most 8 s.
+    - Loading: a boot scene (`ui/boot.tscn`) shows the box art straight after the engine splash and loads the menu in the background. The title (`LoadingCover`) stays over the menu until frames run smoothly.
     - Music: front-end music starts at a fixed menu level (`AudioDirector.MENU_DB`, −9 dB), from the loading screen on.
     - Menus: clicking a "◀ value ▶" row steps toward the arrow you clicked (`ArrowClick`).
     - Referee: picks a spot a few paces from everyone, wherever the action is, rather than always behind it.
+- **Visual overhaul (after v1.09):** heroic, semi-real wrestlers in place of the smooth clay-like ones. The look aims for the box art. Everyone keeps their colours and costume design.
+  - **Bodies:** built from two CC0 sculpts (`blender/sources/`), refitted to the game's rig and builds by script. Boots, pads, wristbands and shirts are garments of their own, and hair is made of strands.
+  - **Ring, props and arenas:** real materials laid over every object in metres, printed artwork from one lettering, and lamps with visible beams.
+  - **Crowd:** dressed people with a skeleton's movements, stored in a texture.
+  - **Lighting:** the lamps over the ring leave the house dark, so the wrestlers stand out from the stands.
+  - **Graphics option:** Low also loads wrestlers with a quarter of the triangles and simpler fans. Laptops start on Low.
+  - **Loading:** the box art has a strip under it with a meter, the step that is going on and jokes in between
+    (`LoadingStrip`). The game loads one part per frame behind it, and the menu fades in when the graphics driver has
+    compiled everything (`ui/boot.gd`). On an RTX 4090 that takes 3.5 s on High and 2.7 s on Low (1.09: 5 s), and the
+    first time 11 s and 7 s (1.09: 10 s). With four processor threads the first time takes 19 s and 11 s.
+  - **Cost:** measured in a tag match at 1080p on an RTX 4090, the GPU averages 4.5–4.9 ms per frame on High (1.09: 5.0–5.2 ms) and 3.2–3.3 ms on Low. The exported game grew from 110 MB to 286 MB.

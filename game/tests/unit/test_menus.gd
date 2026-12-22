@@ -150,10 +150,23 @@ func test_loading_title_waits_then_fades_away() -> void:
 	await wait_seconds(0.5)
 	assert_true(is_instance_valid(cover), "stays up until the next scene has started")
 	cover.start()
-	await wait_seconds(LoadingCover.MIN_SHOW - 0.4)
-	assert_true(is_instance_valid(cover), "stays up a while even once frames are smooth")
+	await wait_process_frames(LoadingCover.SMOOTH_FRAMES - 2)
+	assert_eq(cover._root.modulate.a, 1.0, "stays up until a few frames came smoothly")
 	await wait_seconds(LoadingCover.FADE + 1.0)
 	assert_false(is_instance_valid(cover), "then fades out and goes")
+
+
+func test_keys_do_nothing_while_the_loading_title_is_up() -> void:
+	var cover := LoadingCover.new()
+	menu.get_viewport().add_child(cover)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	menu.get_viewport().push_input(key)
+	assert_true(menu._title_screen.visible, "the player hasn't seen the menu yet")
+	cover.free()
+	menu.get_viewport().push_input(key)
+	assert_false(menu._title_screen.visible, "now it is their turn")
 
 
 ## The way of a stick to one side, as a gamepad reports it, partly within one frame.
@@ -178,6 +191,11 @@ func test_one_push_of_a_stick_is_one_step() -> void:
 				steps.append(action))
 	add_child_autofree(row)
 	row.grab_focus()
+	var cover := LoadingCover.new()
+	add_child(cover)
+	await _push_stick(JOY_AXIS_LEFT_X, 1.0)
+	assert_eq(steps, [], "nothing moves while the loading title is up")
+	cover.free()
 	await _push_stick(JOY_AXIS_LEFT_X, 1.0)
 	await _push_stick(JOY_AXIS_LEFT_X, 1.0)
 	await _push_stick(JOY_AXIS_LEFT_X, -1.0)

@@ -572,7 +572,7 @@ func _place_props() -> void:
 	var ch := Ring.canvas_half()
 	var table := FoldingTable.new()
 	add_child(table)
-	table.global_position = Vector3(ch + 1.1, 0.03, 0.0)
+	table.global_position = Vector3(ch + 1.1, 0.012, 0.0)      # on the mats (MATS_TOP in ring.py)
 	table.rotation.y = PI / 2
 	tables.append(table)
 	var chair := Chair.new()

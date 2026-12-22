@@ -5,15 +5,19 @@ extends Node
 ##   --frames=N                 frames to wait before the screenshot (default 30)
 ##   --set=key:value            arbitrary values, readable via DevTools.get_arg()
 ##   --fps=SECONDS              print the average frame rate after this long, then quit
+##   --low                      Low graphics, whatever the player's settings say
 
 var _args: Dictionary = {}
 var _frames_left: int = -1
 var _shot_path: String = ""
 
-func _ready() -> void:
+func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		var kv := arg.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+
+
+func _ready() -> void:
 	if _args.has("scene"):
 		get_tree().change_scene_to_file.call_deferred(_args["scene"])
 	if _args.has("screenshot"):

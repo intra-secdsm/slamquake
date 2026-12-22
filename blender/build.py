@@ -1,31 +1,26 @@
 """Generate all game assets headlessly.
 
-    blender -b --factory-startup -P blender/build.py -- [targets...] [--quick]
+    blender -b --factory-startup -P blender/build.py -- [targets...]
 
-Targets: wrestler, crest, overclock, headliners, belts, ring, props, arena (default: all).
---quick uses coarse meshes for fast iteration.
+Targets: wrestler, body, hair, textures, crest, overclock, headliners, belts, ring, props, crowd, arena (default: all).
 Prefer tools/build_assets.sh, which wraps this.
 """
+import json
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wrestle_gen import anims, arena, belts, body, headliners, overclock, poses, props, quetzal, rig, ring, venues  # noqa: E402
+from wrestle_gen import anims, arena, belts, body, crowd, fans_motion, gear, hair, headliners, overclock, poses, props, quetzal, rig, ring, textures, venues  # noqa: E402
 from wrestle_gen.util import GENERATED, export_glb, reset_scene, write_json  # noqa: E402
 
 
-def build_wrestler(quick):
+def build_wrestler():
+    """The skeleton and every animation (the slow part). The meshes are build_body's."""
     reset_scene()
     armature = rig.build_armature()
-    objs = [armature, body.build_body(armature, quick)]
-    objs += [body.build_hair(armature, style, quick) for style in body.HAIR_STYLES]
-    objs += [body.build_facial_hair(armature, style, quick) for style in body.FACIAL_HAIR]
-    objs.append(body.build_eyes(armature))
-
-    manifest = {"blend_shapes": list(body.BLEND_SHAPES) + ["abdominal_definition", "shout"], "hair_styles": body.HAIR_STYLES,
-                "facial_hair": body.FACIAL_HAIR, "animations": {}}
+    manifest = {"blend_shapes": body.BLEND_SHAPES, "hair_styles": hair.HAIR_STYLES, "facial_hair": hair.FACIAL_HAIR, "animations": {}}
     for anim in anims.all_anims():
         poses.bake(armature, anim)
         manifest["animations"][anim.name] = {
@@ -34,59 +29,92 @@ def build_wrestler(quick):
             "root_end": poses.root_info(anim.keys[-1][1])}
         if anim.stride is not None:
             manifest["animations"][anim.name]["stride"] = anim.stride
-    export_glb(GENERATED / "wrestler.glb", objs, animations=True)
+    export_glb(GENERATED / "wrestler.glb", [armature], animations=True)
     write_json(GENERATED / "wrestler.json", manifest)
 
 
-def build_crest(quick):
+def build_body():
+    """Everything a wrestler wears on that skeleton: body, face and garments. Low graphics get a file of their own."""
+    for name, low in (("wrestler_body", False), ("wrestler_body_low", True)):
+        reset_scene()
+        armature = rig.build_armature()
+        objs = [armature, body.build_body(armature, low), body.build_eyes(armature), body.build_mouth(armature), body.build_lashes(armature, low)]
+        objs += gear.build(armature, low)
+        export_glb(GENERATED / f"{name}.glb", objs)
+
+
+def build_hair():
+    """Hair and beards, which hang from the head bone."""
+    reset_scene()
+    export_glb(GENERATED / "hair.glb", hair.build(), morph_normals=False)
+
+
+def build_textures():
+    reset_scene()
+    textures.build()
+
+
+def build_crest():
     reset_scene()
     export_glb(GENERATED / "quetzal_crest.glb", quetzal.build_crest())
 
 
-def build_overclock(quick):
+def build_overclock():
     reset_scene()
-    export_glb(GENERATED / "overclock.glb", [overclock.optic(), overclock.surge()])
+    export_glb(GENERATED / "overclock.glb", [overclock.optic()])
 
 
-def build_headliners(quick):
+def build_headliners():
     reset_scene()
     export_glb(GENERATED / "headliners.glb", headliners.build())
 
 
-def build_belts(quick):
+def build_belts():
     reset_scene()
     export_glb(GENERATED / "belts.glb", belts.build())
+    write_json(GENERATED / "belts.json", belts.waists())
 
 
-def build_ring(quick):
+def build_ring():
     reset_scene()
     export_glb(GENERATED / "ring.glb", ring.build_ring())
 
 
-def build_props(quick):
+def build_props():
     reset_scene()
     export_glb(GENERATED / "props.glb", props.build_props())
 
 
-def build_arena(quick):
+def build_crowd():
+    """The fans in the stands, their faces and the way they move."""
     reset_scene()
-    export_glb(GENERATED / "arena.glb", arena.build_arena())
-    for venue in ring.load_spec()["arena"]["venue_rows"]:
+    fans_motion.build()
+    crowd.build_faces()
+    export_glb(GENERATED / "crowd.glb", crowd.build())
+
+
+def build_arena():
+    """The five venues, and arena.json with the lamps of each: place, direction, colour (the venue's two or white),
+    size of the flare, length and width of the beam, swing and brightness."""
+    lamps = {}
+    for venue in ("tv", *ring.load_spec()["arena"]["venue_rows"]):
         reset_scene()
-        export_glb(GENERATED / f"arena_{venue}.glb", venues.build(venue))
+        objects, lamps[venue] = arena.build_arena() if venue == "tv" else venues.build(venue)
+        export_glb(GENERATED / ("arena.glb" if venue == "tv" else f"arena_{venue}.glb"), objects)
+    rows = [f'  "{venue}": [\n' + ",\n".join("    " + json.dumps(v) for v in lamps[venue]) + "\n  ]" for venue in sorted(lamps)]
+    (GENERATED / "arena.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
+    print("wrote arena.json")
 
 
-TARGETS = {"wrestler": build_wrestler, "crest": build_crest,
+TARGETS = {"wrestler": build_wrestler, "body": build_body, "hair": build_hair, "textures": build_textures, "crest": build_crest,
            "overclock": build_overclock, "headliners": build_headliners,
-           "belts": build_belts, "ring": build_ring, "props": build_props, "arena": build_arena}
+           "belts": build_belts, "ring": build_ring, "props": build_props, "crowd": build_crowd, "arena": build_arena}
 
 
 def main(argv):
-    quick = "--quick" in argv
-    targets = [a for a in argv if not a.startswith("--")] or list(TARGETS)
-    for t in targets:
+    for t in argv or TARGETS:
         start = time.time()
-        TARGETS[t](quick)
+        TARGETS[t]()
         print(f"[build] {t} done in {time.time() - start:.1f}s")
 
 

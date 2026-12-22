@@ -2,9 +2,12 @@ extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
 ##   --setup=stands [--venue=tv|gym|beach|underground|spectacular] [--roar]
+##     --ring adds the ring
+##   [--from=x,y,z --to=x,y,z --fov=DEGREES] places the camera in any setup, without the HUD
 ##   --setup=contact --contact-falls --contact=ropes|body|debris [--at=SECONDS]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
+##   [--venue=...] stages any setup in that arena
 ##   [--roster=A,B] picks the two wrestlers (Roster indices), e.g. for --setup=entrance
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 900 --setup=move --move=<id> [--at=SECONDS] [--cam=side|front|match]
 ##     performs any moveset move, finisher or taunt (see Movesets); --at pauses that long after the
@@ -48,11 +51,15 @@ func _ready() -> void:
 		arena.heat = 0.5
 		var camera := Camera3D.new()
 		add_child(camera)
-		camera.fov = 42
-		camera.look_at_from_position(Vector3(4, 2.15, -0.3), Vector3(9, 1.9, -1.6))
+		camera.fov = float(DevTools.get_arg("fov", "42"))
+		camera.look_at_from_position(_point("from", Vector3(4, 2.15, -0.3)), _point("to", Vector3(9, 1.9, -1.6)))
+		if DevTools.has_arg("ring"):
+			add_child(Ring.new())
 		if DevTools.has_arg("roar"):
 			arena.crowd.react(Crowd.Reaction.ROAR)
 		return
+	if Venues.NAMES.has(DevTools.get_arg("venue", "")):
+		GameState.exhibition_venue = DevTools.get_arg("venue")
 	GameState.rules = "nodq"
 	Settings.entrances = DevTools.get_arg("setup", "") == "entrance"
 	GameState.match_entrants = [
@@ -91,6 +98,9 @@ func _ready() -> void:
 		var t := DevTools.get_arg("chair_pos", "0,0,0").split_floats(",")
 		Chair.hold_offset = Transform3D(Basis.from_euler(Vector3(deg_to_rad(r[0]), deg_to_rad(r[1]), deg_to_rad(r[2]))),
 			Vector3(t[0], t[1], t[2]))
+	if DevTools.has_arg("from"):
+		m.hud.hide()
+		_fixed_cam(_point("from", Vector3(0, 4, 9)), _point("to", Vector3(0, 2, 0)), float(DevTools.get_arg("fov", "50")))
 	match DevTools.get_arg("setup", "chair"):
 		"contact":
 			seed(43)  # Repeat the same table break for comparisons.
@@ -366,9 +376,9 @@ func _stage_move(a: Wrestler, b: Wrestler, ca: Hold, id: String) -> void:
 
 
 ## A still camera at `from` looking at `to`.
-func _fixed_cam(from: Vector3, to: Vector3) -> void:
+func _fixed_cam(from: Vector3, to: Vector3, fov := 50.0) -> void:
 	var cam := Camera3D.new()   # not _cam, which _process keeps steering
-	cam.fov = 50
+	cam.fov = fov
 	add_child(cam)
 	cam.global_position = from
 	cam.look_at(to)
@@ -378,7 +388,7 @@ func _fixed_cam(from: Vector3, to: Vector3) -> void:
 ## A fixed-height dev camera inside the ropes that keeps these wrestlers in view
 ## ("side": profile view, "front": from behind the defender, "match": the broadcast camera).
 func _watch(subjects: Array[Wrestler], mode: String) -> void:
-	if mode == "match":
+	if mode == "match" or DevTools.has_arg("from"):
 		return
 	_cam_subjects = subjects
 	_cam_side = 1.0 if mode == "side" else -1.0
@@ -410,3 +420,8 @@ func _update_cam(weight: float) -> void:
 	_cam.global_transform = _cam.global_transform.interpolate_with(want, weight) if weight < 1.0 else want
 	_cam.current = true
 
+
+## A place given as --name=x,y,z.
+func _point(arg: String, fallback: Vector3) -> Vector3:
+	var parts := DevTools.get_arg(arg, "").split_floats(",")
+	return Vector3(parts[0], parts[1], parts[2]) if parts.size() == 3 else fallback

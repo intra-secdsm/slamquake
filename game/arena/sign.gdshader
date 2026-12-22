@@ -1,53 +1,56 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://arena/fan_motion.gdshaderinc"
+// Placards, lettered by hand in two colours of marker. The lettering is blender/wrestle_gen/artwork.py's.
+
+uniform sampler2D lettering : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float spill = 1.0;
+
+varying flat vec3 seat;
+const ivec2 SHEET = ivec2(4, 7);
 
 void vertex() {
 	custom = INSTANCE_CUSTOM;
-	tier_light = tier_brightness(MODEL_MATRIX[3].y);
-	cheer(VERTEX, NORMAL, custom.a, 0.0, true, MODEL_MATRIX[3].y);
+	seat = MODEL_MATRIX[3].xyz;
+	float rows[4];
+	float parts[4];
+	choose(custom.a, seat.y, rows, parts);
+	// cardboard sags a little between the hands
+	VERTEX.z += 0.10 * (VERTEX.x * VERTEX.x - 0.05);
+	bend(VERTEX, NORMAL, BOARD, BOARD, 0.0, rows, parts);
 }
 
 void fragment() {
-	vec2 p = (UV - 0.5) * vec2(1.71, 1.0);
-	float variant = hash(custom.a * 51.7);
-	float d;
-	if (variant < 0.20) {
-		// Three-point championship crown with a separate base.
-		float x = abs(p.x);
-		float peaks = min(1.8 * x - 0.31, 0.23 - 1.35 * x);
-		float crown = max(max(peaks - p.y, p.y - 0.135), x + 0.23 * p.y - 0.32);
-		d = min(crown, max(x - 0.285, abs(p.y - 0.225) - 0.045));
-	} else if (variant < 0.40) {
-		// Number one.
-		float stem = max(abs(p.x) - 0.067, abs(p.y) - 0.30);
-		float flag = max(abs(p.x + 0.12) - 0.12, abs(p.y + 0.25 + p.x * 0.44) - 0.060);
-		d = min(min(stem, flag), max(abs(p.x) - 0.23, abs(p.y - 0.25) - 0.05));
-	} else if (variant < 0.60) {
-		// Heart.
-		p.x = abs(p.x);
-		d = min(length(p - vec2(0.162, -0.13)) - 0.196, max(p.x * 0.83 + p.y * 0.74 - 0.28, -p.y));
-	} else if (variant < 0.80) {
-		// Double lightning.
-		p.x = p.x - 0.352 * sign(p.x) + p.y * 0.55;
-		d = max(abs(p.x - sign(p.y) * 0.069) - 0.144 + abs(p.y) * 0.32, abs(p.y) - 0.353);
-	} else {
-		// Star.
-		float a = mod(atan(p.x, -p.y) + PI / 5.0, TAU / 5.0) - PI / 5.0;
-		d = length(p) * (cos(a) + 2.1 * abs(sin(a))) - 0.38;
+	int text = int(hash(custom.a * 51.7) * 27.999);
+	vec2 cell = vec2(1.0 / float(SHEET.x), 146.0 / 1024.0);
+	vec2 at = clamp(UV, 0.004, 0.996);
+	vec4 ink = textureGrad(lettering, (at + vec2(float(text % SHEET.x), float(text / SHEET.x))) * cell, dFdx(UV) * cell, dFdy(UV) * cell);
+	float kind = hash(custom.a * 39.0);
+	vec3 bright = custom.rgb * custom.rgb;
+	vec3 board = kind < 0.45 ? vec3(0.78, 0.77, 0.72) : mix(bright, vec3(0.80), 0.18);
+	vec3 one = vec3(0.012, 0.010, 0.040);
+	// the second marker is one that shows up on the board
+	bool pale = dot(board, vec3(0.3, 0.6, 0.1)) > 0.30;
+	vec3 two = pale ? mix(vec3(0.62, 0.012, 0.050), vec3(0.012, 0.080, 0.45), step(0.5, hash(custom.a * 23.0))) : vec3(0.88);
+	if (kind > 0.82) {
+		board = vec3(0.020, 0.012, 0.045);
+		one = vec3(0.80);
+		two = mix(bright, vec3(1.0), 0.15);
 	}
-	float border = max(abs(UV.x - 0.5) * 1.71 - 0.768, abs(UV.y - 0.5) - 0.43);
-	vec3 board = mix(custom.rgb, vec3(1.0), 0.22);
-	// Gold placards for the champions.
-	board = mix(board, vec3(1.0, 0.69, 0.10), reaction.z);
-	float aa = max(fwidth(UV.y), fwidth(UV.x));
-	vec3 ink = vec3(0.015, 0.009, 0.05);
-	if (hash(custom.a * 39.0) > 0.55) {
-		ink = board;
-		board = vec3(0.028, 0.013, 0.065);
+	// gold placards for the champions
+	board = mix(board, vec3(0.90, 0.52, 0.06), reaction.z);
+	one = mix(one, vec3(0.012, 0.010, 0.040), reaction.z);
+	vec3 col = mix(mix(board, one, ink.r), two, ink.g);
+	if (!FRONT_FACING) {
+		col = vec3(0.36, 0.25, 0.14);
 	}
-	vec3 col = mix(ink, board, smoothstep(-aa, aa, min(d, abs(border) - 0.018)));
-	col *= tier_light;
+	float edge = min(min(UV.x, 1.0 - UV.x) * 1.71, min(UV.y, 1.0 - UV.y));
+	col *= 0.80 + 0.20 * smoothstep(0.0, 0.02, edge);
 	ALBEDO = col;
-	EMISSION = col * 0.14;
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.3;
+	vec3 normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 ring = vec3(0.0, 3.4, 0.0) - seat;
+	float falls = spill * 0.62 / (1.0 + pow(max(length(ring.xz) - 7.5, 0.0) / 6.5, 2.0));
+	EMISSION = col * vec3(1.0, 0.95, 0.88) * falls * max(0.0, (dot(normal, normalize(ring)) + 0.3) / 1.3);
 }

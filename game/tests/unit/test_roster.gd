@@ -171,6 +171,7 @@ func test_match_uses_the_wrestlers_moveset() -> void:
 
 
 func test_cpu_fights_in_character() -> void:
+	assert_eq(Stats.STYLES, CpuController.STYLES.keys(), "the same list, kept twice so that the menu needs no wrestlers")
 	for e in Roster.builtin():
 		assert_true(CpuController.STYLES.has(CpuController.style_for(e)), e["name"])
 	var flyer := CpuController.new(2, 1, "highflyer")

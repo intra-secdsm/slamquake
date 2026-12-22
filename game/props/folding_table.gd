@@ -6,6 +6,7 @@ signal broken(table: FoldingTable)
 
 const SIZE := Vector3(1.8, 0.76, 0.75)
 const PIECES := 8
+const SLABS := 6          ## the first pieces are the top; the others are the legs
 
 var intact := true
 var _intact_mesh: MeshInstance3D
@@ -51,6 +52,8 @@ func smash(impact_from: Vector3 = Vector3.UP, collapse := false) -> void:
 		var aabb := mesh.mesh.get_aabb()
 		var shape := BoxShape3D.new()
 		shape.size = aabb.size.max(Vector3.ONE * 0.03)
+		if i < SLABS:
+			shape.size.y += 0.03           # Jolt lets bodies sink 2 cm into the floor, more than half of a slab
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
 		cs.position = aabb.get_center()
@@ -65,5 +68,11 @@ func smash(impact_from: Vector3 = Vector3.UP, collapse := false) -> void:
 		if collapse:
 			piece.linear_velocity.y = -4.8
 		piece.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+		if collapse and i >= SLABS:
+			# whoever comes through pushes the legs over, away from the middle and round their outer feet
+			var spin := Vector3.UP.cross(out.normalized()) * randf_range(3.5, 4.5)
+			var foot := global_transform.basis.x * signf((global_transform.affine_inverse() * piece.global_position).x) * aabb.size.x / 2
+			piece.angular_velocity = spin
+			piece.linear_velocity = spin.cross(Vector3.UP * aabb.size.y / 2 - foot)
 	AudioDirector.play("table_crash", global_position + Vector3.UP * 0.6, 2.0)
 	broken.emit(self)

@@ -80,10 +80,10 @@ static func start(you_id: String, level: int, seed_value: int = 0) -> Career:
 		c.losses[id] = 0
 	c.champion = c.roster[0]
 	# a partner whose style differs from yours if possible, never the champion
-	var my_style := CpuController.style_for(c.entry(you_id))
+	var my_style := Stats.style_for(c.entry(you_id))
 	c.partner = c.roster[1]
 	for id in c.roster.slice(1):
-		if CpuController.style_for(c.entry(id)) != my_style:
+		if Stats.style_for(c.entry(id)) != my_style:
 			c.partner = id
 			break
 	var free: Array = c.roster.filter(func(id: String) -> bool: return id != c.partner)

@@ -14,8 +14,13 @@ var _cam: Camera3D
 var _card_distance := 0.0
 var _t := 0.0
 var arena: Arena
+## Set this before the stage joins the tree to put everything in step by step, with light(), open(), put_up_ring() and
+## hire(). As long as it is set the camera looks into the void: nothing that the graphics driver is still compiling may be
+## in the picture, or the picture stops until it's ready.
+var in_steps := false
 var _lighting: ArenaLighting
 var preview_venue := false
+var _venues := {}                # the models of the arenas shown so far, so that browsing doesn't stutter
 # create-a-wrestler preview
 var _pivot: Node3D
 var _hero: WrestlerModel
@@ -32,12 +37,20 @@ var _pyro_id := 0                # instance id of the pyro going off now
 
 
 func _ready() -> void:
-	set_venue("tv")
-	add_child(Ring.new())
 	_cam = Camera3D.new()
 	_cam.fov = 45
 	add_child(_cam)
 	_cam.current = true
+	if not in_steps:
+		light("tv")
+		open("tv")
+		put_up_ring()
+
+
+## Everything is in place: the camera comes back from the void. Views that it would glide to begin where they end.
+func reveal() -> void:
+	in_steps = false
+	_process(0.2)
 
 
 ## Keep the lineup and ring in place while the player browses venues.
@@ -47,8 +60,17 @@ func set_venue(id: String) -> void:
 			return
 		arena.free()
 		_lighting.free()
+	light(id)
+	open(id)
+
+
+func light(id: String) -> void:
 	_lighting = ArenaLighting.new(id)
 	add_child(_lighting)
+
+
+func open(id: String) -> void:
+	_venues[id] = Arena.scene(id)
 	arena = Arena.new(id)
 	add_child(arena)
 	arena.heat = 0.45
@@ -68,11 +90,7 @@ func show_lineup(looks: Array, belts: Array = [], entries: Array = []) -> void:
 	_lineup = looks.size()
 	var y := Ring.canvas_height()
 	while _models.size() < looks.size():
-		var m := WrestlerModel.new()
-		add_child(m)
-		m.play("idle", 0.0)
-		m.anim_player.seek(randf() * 2.0, true)
-		_models.append(m)
+		hire()
 	for i in _models.size():
 		var m := _models[i]
 		m.visible = i < looks.size()
@@ -86,6 +104,19 @@ func show_lineup(looks: Array, belts: Array = [], entries: Array = []) -> void:
 		m.position = Vector3(0.2 + (i - (n - 1) * 0.5) * 1.15, y, 0.6 - absf(i - (n - 1) * 0.5) * 0.35)
 		m.rotation.y = 0.25 - i * 0.12
 		m.set_belt(belts[i] if i < belts.size() else 0)
+
+
+func put_up_ring() -> void:
+	add_child(Ring.new())
+
+
+## One more body for the lineup.
+func hire() -> void:
+	var m := WrestlerModel.new()
+	add_child(m)
+	m.play("idle", 0.0)
+	m.anim_player.seek(randf() * 2.0, true)
+	_models.append(m)
 
 
 ## Place the two sides above their nameplates. Keep the lens inside the
@@ -219,6 +250,9 @@ func _start_move() -> void:
 
 
 func _process(delta: float) -> void:
+	if in_steps:
+		_cam.look_at_from_position(Vector3.DOWN * 500.0, Vector3(0, -500, -10))
+		return
 	_t += delta
 	var y := Ring.canvas_height()
 	if _focus == "card":

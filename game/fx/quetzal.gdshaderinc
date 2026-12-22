@@ -109,9 +109,8 @@ vec3 plumage_boot(vec3 p, float px, out float foil) {
 	float panel = u - 0.038 - 0.13 * cuff;
 	vec3 base = mix(boots_color, pattern_color * 0.65, fill(panel, px));
 	foil = max(stroke(panel, 0.003, px), stroke(cuff - 0.012, 0.007, px));
-	if (z > 0.105 && z < boot_top - 0.027) {
-		base = laces(vec2(u, z), px, base, foil);
-	}
+	// the tongue under the laces
+	base = mix(base, INK, fill(max(u - 0.0135, max(-0.122 - p.y, 0.027 - cuff)), px));
 	// Heel strap, contrasting toe box, welt and rubber outsole.
 	float strap = abs(z - 0.106) - 0.016;
 	float toe = p.y + 0.123;

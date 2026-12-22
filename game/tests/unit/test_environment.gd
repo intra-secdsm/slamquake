@@ -55,6 +55,9 @@ func before_each() -> void:
 		ref_tracks[name] = _root_track_of(ref.get_node("AnimationPlayer").get_animation(name))
 	assert_gte(ref_tracks["exit_ring"], 0, "reference has resolvable root tracks")
 	await wait_physics_frames(3)
+	# Loading takes longer than a frame. The engine then runs the physics steps it missed in one go, during which no
+	# animation advances. Start after that.
+	await wait_process_frames(2)
 
 
 func _place(w: Wrestler, at: Vector3, face: Vector3) -> void:
@@ -881,6 +884,29 @@ func test_ragdoll_floor_slam_reacts_only_on_a_confirmed_break() -> void:
 	assert_almost_eq(b.model.anim_player.current_animation_position, 0.98, 0.05)
 	assert_eq(b.model.anim_player.speed_scale, 0.0)
 	assert_true(await _wait_until(func() -> bool: return b.state == S.DOWN, 50))
+
+
+func test_a_broken_table_lies_on_the_mats() -> void:
+	# The mats were as thick as the table's top, which sank into them, and its legs stood through whoever fell.
+	var mats := -INF
+	for mesh: MeshInstance3D in m.ring.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var stuff := mesh.mesh.surface_get_material(i)
+			if stuff and stuff.resource_name == "floor_mat":
+				for point: Vector3 in mesh.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					mats = maxf(mats, (mesh.global_transform * point).y)
+	var table := m.tables[0]
+	assert_almost_eq(table.global_position.y, mats, 0.003, "it stands on the mats")
+	table.smash(Vector3.UP, true)
+	var pieces := m.get_children().slice(-FoldingTable.PIECES)
+	await wait_physics_frames(110)
+	for i in FoldingTable.PIECES:
+		var piece: RigidBody3D = pieces[i]
+		if i < FoldingTable.SLABS:
+			var bounds := piece.global_transform * (piece.get_child(0) as MeshInstance3D).mesh.get_aabb()
+			assert_gt(bounds.end.y, mats + 0.015, "piece %d shows" % i)
+		else:
+			assert_lt(absf(piece.global_basis.y.y), 0.5, "the legs have gone over")
 
 
 func test_another_landing_breaks_the_table_mid_flight() -> void:

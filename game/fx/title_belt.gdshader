@@ -2,22 +2,18 @@ shader_type spatial;
 
 // Packed by belts.py. RG is the unrolled strap, B selects the surface finish.
 uniform bool tag;
-uniform vec3 build; // body morphs: mass, gut, feminine
+// What the wearer's build adds to the waist that the belt is modelled round: how much further from the spine the strap
+// lies, and how much more for every metre up. Both are cosines of the angle round the waist (belts.json).
+uniform float reach[12];
+uniform float lean[12];
 
 void vertex() {
-	// Follow the waist cross-section at the spine pivot, including the flare
-	// over the hips. Leave room behind the medallion for the abdominal muscles.
-	float heavy = max(build.x, 0.0);
-	float slim = max(-build.x, 0.0);
-	float hip = clamp(0.17 - 11.0 * VERTEX.y, 0.0, 1.0);
-	float front = smoothstep(-0.12, 0.12, VERTEX.z);
-	float width = 0.032 * heavy - 0.021 * slim + 0.022 * build.y
-		- 0.018 * build.z + hip * (0.018 + 0.033 * build.z);
-	float depth = mix(0.010, 0.005, front) + mix(0.027, 0.017, front) * heavy - 0.014 * slim - 0.006 * build.z;
-	VERTEX.x *= 1.0 + width / 0.166;
-	VERTEX.z *= 1.0 + depth / 0.129;
-	VERTEX.z += 0.007 * front * smoothstep(0.025, 0.075, VERTEX.y);
-	VERTEX.z += build.y * (0.073 + 0.069 * cos((COLOR.r - 0.5) * TAU * 1.2));
+	float turn = atan(VERTEX.x / 166.0, VERTEX.z / 129.0);
+	float further = 0.0;
+	for (int i = 0; i < 12; i++) {
+		further += (reach[i] + lean[i] * VERTEX.y) * cos(float(i) * turn);
+	}
+	VERTEX.xz += further * normalize(VERTEX.xz);
 }
 
 void fragment() {

@@ -36,19 +36,110 @@ func test_crowd_fills_the_stands() -> void:
 	assert_eq(m.arena.heat, 1.0, "heat is clamped")
 
 
-func test_crowd_profiles_face_outward() -> void:
+func test_crowd_figures_face_outward() -> void:
 	var crowd := Crowd.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	crowd._profile(st, Vector3.ZERO, [Vector3(-0.3, 0.2, 0.1), Vector3(0.3, 0.2, 0.1)], 0.0)
-	st.generate_normals()
-	var arrays := st.commit_to_arrays()
-	crowd.free()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	assert_gt(verts.size(), 0)
-	for i in verts.size():
-		assert_gt(normals[i].dot(verts[i]), 0.0, "normal %d points out of the profile" % i)
+	add_child_autofree(crowd)
+	for who: String in Crowd.FIGURES:
+		for size in ["near", "mid", "far", "tiny"]:
+			var mesh: Mesh = Crowd._meshes["fan_%s_%s" % [who, size]]
+			var arrays := mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var total := 0.0
+			var wrong := 0.0
+			for i in range(0, index.size(), 3):
+				var a := verts[index[i]]
+				var area := (verts[index[i + 2]] - a).cross(verts[index[i + 1]] - a)
+				var shading := normals[index[i]] + normals[index[i + 1]] + normals[index[i + 2]]
+				total += area.length()
+				if area.dot(shading) < 0.0:
+					wrong += area.length()
+			assert_lt(wrong / total, 0.03, "%s %s is shaded on the side that shows" % [who, size])
+			var bounds := mesh.get_aabb()
+			assert_between(bounds.size.y, 1.7, 2.2, "%s %s is as tall as a person" % [who, size])
+			assert_almost_eq(bounds.position.y, 0.0, 0.03, "%s %s stands on the floor" % [who, size])
+
+
+func test_crowd_movements_fit_their_texture() -> void:
+	var moves: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Crowd.MOVES))
+	assert_eq(Crowd.MOTION.get_width(), moves.bones.size() * 3)
+	var rows := 0
+	for clip: Dictionary in moves.clips:
+		assert_eq(int(clip.start), rows, clip.name)
+		rows += int(clip.frames) + 1
+	assert_eq(Crowd.MOTION.get_height(), rows)
+	assert_lte(moves.clips.size(), 24, "the shader has room for the clips")
+
+
+func test_low_graphics_uses_smaller_fans() -> void:
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	var triangles := func() -> int:
+		var total := 0
+		for group: Dictionary in crowd._groups:
+			var mm: MultiMesh = group.node.multimesh
+			total += mm.instance_count * mm.mesh.surface_get_array_index_len(0) / 3
+		return total
+	var high: int = triangles.call()
+	Settings.high_quality = false
+	Settings.changed.emit()
+	assert_lt(triangles.call(), high / 3)
+	Settings.high_quality = true
+	Settings.changed.emit()
+	assert_eq(triangles.call(), high)
+
+
+func test_low_graphics_dresses_wrestlers_in_lighter_meshes() -> void:
+	var triangles := func(parts: Dictionary) -> int:
+		return parts.values().reduce(func(sum: int, mesh: Mesh) -> int: return sum + mesh.surface_get_array_index_len(0) / 3, 0)
+	var worn: Array[Dictionary] = []
+	for high in [true, false]:
+		Settings.high_quality = high
+		var model := WrestlerModel.new()
+		add_child_autofree(model)
+		worn.append({})
+		for part: MeshInstance3D in model.skeleton.find_children("*", "MeshInstance3D", true, false):
+			if part.mesh and part.mesh.resource_path.begins_with(WrestlerModel.BODY.get_basename()):
+				worn[-1][String(part.name)] = part.mesh
+	Settings.high_quality = true
+	assert_eq(worn[0].keys(), worn[1].keys())
+	assert_lt(triangles.call(worn[1]), triangles.call(worn[0]) / 3)
+	for part: String in worn[0]:
+		var shapes := func(mesh: ArrayMesh) -> Array: return range(mesh.get_blend_shape_count()).map(mesh.get_blend_shape_name)
+		assert_eq(shapes.call(worn[0][part]), shapes.call(worn[1][part]), "%s takes the same builds and faces" % part)
+		var full: AABB = worn[0][part].get_aabb()
+		var light: AABB = worn[1][part].get_aabb()
+		if part != "lashes":
+			assert_lt((full.size - light.size).length(), 0.006, "%s has the same size" % part)
+
+
+func test_wrestlers_change_meshes_with_the_graphics_option_and_nothing_else() -> void:
+	var model: WrestlerModel = add_child_autofree(WrestlerModel.new())
+	model.look = Roster.get_entry(Roster.find("otis_graves")).look
+	model.set_belt(1)
+	var pose := WrestlerActing.Sample.new()
+	pose.face = Vector3(0.7, 0.5, 0.8)
+	model.show_acting(pose)
+	model.set_physics_process(false)
+	var parts := model.skeleton.find_children("*", "MeshInstance3D", true, false)
+	var meshes := func() -> Array: return parts.map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+	var shapes := func() -> Array:
+		return parts.map(func(part: MeshInstance3D) -> Array:
+			return [part.name, part.visible] + range(part.get_blend_shape_count()).map(part.get_blend_shape_value))
+	var full: Array = meshes.call()
+	var shown: Array = shapes.call()
+	Settings.high_quality = false
+	Settings.changed.emit()
+	var light: Array = meshes.call()
+	assert_eq(shapes.call(), shown, "same build, face, clothes and expression")
+	for i in parts.size():
+		var from_body := (full[i] as Mesh).resource_path.begins_with(WrestlerModel.BODY.get_basename())
+		assert_eq(light[i] != full[i], from_body, parts[i].name)
+	Settings.high_quality = true
+	Settings.changed.emit()
+	assert_eq(meshes.call(), full)
+	assert_eq(shapes.call(), shown)
 
 
 func test_each_sign_has_a_fan_with_matching_motion() -> void:
@@ -75,13 +166,45 @@ func test_each_sign_has_a_fan_with_matching_motion() -> void:
 func test_low_graphics_drops_haze_and_ssao() -> void:
 	await _start_match()
 	var env: Environment = (m.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
-	assert_true(env.volumetric_fog_enabled and env.ssao_enabled)
+	assert_true(env.volumetric_fog_enabled and env.ssao_enabled and env.ssr_enabled)
 	Settings.high_quality = false
 	Settings.apply()
-	assert_false(env.volumetric_fog_enabled or env.ssao_enabled, "low quality turns them off at once")
+	assert_false(env.volumetric_fog_enabled or env.ssao_enabled or env.ssr_enabled, "low quality turns them off at once")
 	Settings.high_quality = true
 	Settings.apply()
-	assert_true(env.volumetric_fog_enabled and env.ssao_enabled)
+	assert_true(env.volumetric_fog_enabled and env.ssao_enabled and env.ssr_enabled)
+
+
+func test_the_lights_over_the_ring_leave_the_house_dark() -> void:
+	await _start_match()
+	var lights := m.lighting
+	for light: Light3D in [lights._key, lights._kick] + lights._rims:
+		assert_eq(light.light_cull_mask & Arena.HOUSE_LAYER, 0)
+		assert_ne(light.light_cull_mask & 1, 0)
+	assert_eq(lights._spill.light_cull_mask, Arena.HOUSE_LAYER)
+	for mesh: VisualInstance3D in m.arena.crowd.find_children("*", "MultiMeshInstance3D", true, false):
+		assert_eq(mesh.layers, Arena.HOUSE_LAYER, mesh.name)
+	for venue in Venues.NAMES:
+		var arena := Arena.new(venue)
+		add_child_autofree(arena)
+		assert_eq((arena.find_child("arena", true, false) as VisualInstance3D).layers, Arena.HOUSE_LAYER, venue)
+		assert_eq((arena.find_child("floor", true, false) as VisualInstance3D).layers, 1, venue)
+	for w in m.wrestlers:
+		for mesh: VisualInstance3D in w.find_children("*", "MeshInstance3D", true, false):
+			assert_eq(mesh.layers & 1, 1, mesh.name)
+
+
+func test_the_boards_turn_gold_for_the_winner_and_back() -> void:
+	var arena := Arena.new("tv")
+	add_child_autofree(arena)
+	var board: ShaderMaterial = arena._live.keys().filter(func(mat: ShaderMaterial) -> bool: return mat.resource_name == "led_board")[0]
+	assert_eq(board.get_shader_parameter("colour_a"), Venues.COLORS.tv[0])
+	arena.gold = 1.0
+	assert_true((board.get_shader_parameter("colour_a") as Color).is_equal_approx(Arena.GOLD))
+	assert_true((board.get_shader_parameter("colour_b") as Color).is_equal_approx(Arena.GOLD))
+	arena.gold = 0.0
+	assert_true((board.get_shader_parameter("colour_a") as Color).is_equal_approx(Venues.COLORS.tv[0]))
+	assert_true((board.get_shader_parameter("colour_b") as Color).is_equal_approx(Venues.COLORS.tv[1]))
 
 
 func test_hit_effects_share_their_meshes() -> void:
@@ -600,6 +723,11 @@ func test_replay_shows_intact_table_before_break_and_restores_live_ropes() -> vo
 	assert_eq(m.ring.canvas_pose[0], Vector4.ZERO)
 	var copies := m.replay._stage._copies
 	assert_eq(copies.size(), 2 + FoldingTable.PIECES)
+	for i in copies.size():
+		var prop: MeshInstance3D = m.replay._stage._sources[i]
+		for surface in prop.mesh.get_surface_count():
+			assert_not_null(prop.get_surface_override_material(surface))
+			assert_eq(copies[i].get_surface_override_material(surface), prop.get_surface_override_material(surface), "a copy looks like the prop")
 	assert_true(copies[1].visible, "intact tabletop")
 	assert_false(copies.back().visible, "no future fragments")
 	await wait_seconds(0.47)
@@ -744,6 +872,82 @@ func test_arena_structure_does_not_shadow_the_ring() -> void:
 			assert_eq(mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s %s" % [venue, mesh.name])
 
 
+## Walls that face away from the ring vanish, and their lettering reads backwards.
+func test_the_house_faces_the_ring() -> void:
+	for venue in Venues.NAMES:
+		var scene: Node = load("res://assets/generated/arena%s.glb" % ("" if venue == "tv" else "_" + venue)).instantiate()
+		for mesh: MeshInstance3D in scene.find_children("arena*", "MeshInstance3D", true, false) + scene.find_children("overhead", "MeshInstance3D", true, false):
+			for i in mesh.mesh.get_surface_count():
+				if mesh.mesh.surface_get_material(i).resource_name not in ["led_board", "wall", "seat_riser", "window", "exit_sign", "brick", "pane"]:
+					continue
+				var arrays := mesh.mesh.surface_get_arrays(i)
+				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+				var away := 0
+				for k in points.size():
+					if normals[k].dot(Vector3(-points[k].x, 0.0, -points[k].z)) < 0.0:
+						away += 1
+				assert_eq(away, 0, "%s %s" % [venue, mesh.mesh.surface_get_material(i).resource_name])
+		scene.free()
+
+
+func test_lamps_shine_in_every_venue_and_hold_still_without_flashes() -> void:
+	for venue in Venues.NAMES:
+		var arena := Arena.new(venue)
+		add_child_autofree(arena)
+		assert_gt(arena.lamps.flares.multimesh.instance_count, 20, venue)
+		assert_gt(arena._trim.size(), 0, venue)
+		var beams := arena.lamps.beams.multimesh.instance_count
+		assert_true(beams == 0 if venue == "gym" else beams > 0, "%s has %d beams" % [venue, beams])
+		arena._process(0.1)
+		Settings.reduce_flashes = true
+		arena.intensity = 1.85
+		var clock := arena.lamps.clock
+		var before := arena._live.keys().map(func(mat: ShaderMaterial) -> float: return mat.get_shader_parameter("clock"))
+		arena._process(0.5)
+		assert_eq(arena.lamps.level, 1.0)
+		assert_eq(arena.lamps.clock, clock)
+		var moving: Array[String] = []
+		for mat: ShaderMaterial in arena._live:
+			if mat.get_shader_parameter("clock") != before.pop_front():
+				moving.append(mat.resource_name)
+		moving.sort()
+		assert_eq(moving, {"beach": ["flame", "water"], "underground": ["flame"]}.get(venue, []), "fire and water go on in %s" % venue)
+		Settings.reduce_flashes = false
+		arena._process(0.5)
+		assert_eq(arena.lamps.level, 1.85)
+
+
+func test_the_rig_clears_the_view_from_above() -> void:
+	var arena := Arena.new("tv")
+	add_child_autofree(arena)
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.position = Vector3(0, 4, 8)
+	arena._clear_view(camera)
+	assert_true(arena._overhead.visible)
+	camera.position.y = 9.4
+	arena._clear_view(camera)
+	assert_false(arena._overhead.visible)
+
+
+func test_nobody_stands_on_the_stairs() -> void:
+	var a: Dictionary = Ring.spec()["arena"]
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	assert_eq(Crowd.stairs(2, 8.0), [] as Array[float], "no stairs through the stage")
+	for spot in crowd._seat_positions():
+		var at := spot.origin
+		var side := (0 if at.z > 0.0 else 2) if absf(at.z) > absf(at.x) else (1 if at.x > 0.0 else 3)
+		var local := at.rotated(Vector3.UP, -side * PI / 2.0)
+		var row := roundi(at.y / float(a["row_rise"])) - 1
+		for x in Crowd.stairs(side, float(a["stands_inner"]) + (row + 1) * float(a["row_depth"])):
+			if absf(local.x - x) < float(a["stairs_half"]):
+				fail_test("a fan stands on the stairs at %s" % at)
+				return
+	pass_test("the stairs are clear")
+
+
 func test_show_lights_follow_the_count_and_respect_reduce_flashes() -> void:
 	await _start_match()
 	var lights := m.lighting
@@ -849,3 +1053,61 @@ func test_venue_colours_change_shirts_without_moving_fans_or_signs() -> void:
 			return
 	assert_gt(float(changed), spots.size() * 0.1)
 	assert_lt(float(changed), spots.size() * 0.4)
+
+
+## Wherever the two are, in the ring or outside, what the house has under its roof stays out of the way.
+func test_nothing_in_the_house_hides_a_wrestler_from_the_match_camera() -> void:
+	var camera: BroadcastCamera = add_child_autofree(BroadcastCamera.new())
+	camera.set_process(false)
+	var pair: Array[Node3D] = [add_child_autofree(Node3D.new()), add_child_autofree(Node3D.new())]
+	camera.targets = pair
+	var places: Array[Vector3] = []
+	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		for z: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			places.append(Vector3(x, 0, z) * (Ring.canvas_half() - 0.8) + Vector3.UP * Ring.canvas_height())
+			if absf(x) == 1.0 or absf(z) == 1.0:
+				places.append(Vector3(x, 0, z) * (Ring.canvas_half() + 1.2))
+	for venue: String in Venues.NAMES:
+		var arena := Arena.new(venue)
+		add_child(arena)
+		arena.set_process(false)
+		var triangles := {}
+		var faces := {}
+		for part: MeshInstance3D in arena.get_child(0).find_children("*", "MeshInstance3D", true, false):
+			triangles[part] = part.mesh.generate_triangle_mesh()
+			faces[part] = triangles[part].get_faces()
+		assert_true(triangles.has(arena._overhead) or arena._overhead == null)
+		var hidden := {}
+		for i in places.size():
+			for j in i:
+				pair[0].position = places[i]
+				pair[1].position = places[j]
+				camera._snap()
+				arena._clear_view(camera)
+				for part: MeshInstance3D in triangles:
+					if not part.visible:
+						continue
+					for at: Vector3 in [places[i], places[j]]:
+						var covered := 0
+						for up: float in [0.9, 1.4, 1.75]:          # hips, chest and head
+							for across: float in [-0.25, 0.0, 0.25]:
+								covered += int(_blocks(triangles[part], faces[part], camera.position * part.global_transform,
+										(at + Vector3(across, up, 0)) * part.global_transform))
+						if covered > 2:
+							hidden["%s before %s, seen from %s" % [part.name, at.snappedf(0.1), camera.position.snappedf(0.1)]] = covered
+		assert_eq(hidden, {}, venue)
+		arena.free()
+
+
+## Whether anything is drawn between two points. Most of the house has only an inside.
+func _blocks(mesh: TriangleMesh, faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	var way := from.direction_to(to)
+	while true:
+		var hit := mesh.intersect_segment(from, to)
+		if hit.is_empty():
+			return false
+		var i: int = hit.face_index * 3
+		if (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).dot(way) < 0.0:
+			return true
+		from = hit.position + way * 0.005
+	return false

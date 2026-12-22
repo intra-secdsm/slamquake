@@ -1,10 +1,10 @@
-"""Overclock's right optic and swept hair, in millimetres in the shared rest pose."""
+"""Overclock's right optic, in millimetres in the shared rest pose, and his swept hair."""
 from math import cos, pi, sin
 
-import bpy
 from mathutils import Matrix, Vector
 
-from .ring import _Builder
+from . import hair as strands
+from .solids import Builder
 
 # Vertex colour channels select brushed metal, light strip and lens glass.
 BLACK = (0, 0, 0)
@@ -15,7 +15,7 @@ GLASS = (0, 0, 1)
 
 
 def optic():
-    b = _Builder("optic")
+    b = Builder("optic")
     # Local XY faces out of the eye socket, with the hinge wrapping back to the ear.
     front = Matrix.Rotation(pi / 2, 4, "X")
     side = Matrix.Rotation(-pi / 2, 4, "Z") @ front
@@ -44,28 +44,14 @@ def optic():
             angle = i * pi / 4
             p = centre + radius * .855 * (cos(angle) * u + sin(angle) * v)
             b.tube(BLACK, p + n * 5, p + n * 6.5, 1.4, segments=6)
-    # Pack the material IDs into one surface, recoloured by the wearer's paint palette.
-    mesh = bpy.data.meshes.new(b.name)
-    b.bm.to_mesh(mesh)
-    b.bm.free()
-    colors = mesh.color_attributes.new(name="finish", type="FLOAT_COLOR", domain="CORNER")
-    for f in mesh.polygons:
-        for i in f.loop_indices:
-            colors.data[i].color = (*b.mats[f.material_index], 1)
-        f.material_index = 0
-    return object_from_mesh(mesh)
-
-
-def object_from_mesh(mesh):
-    ob = bpy.data.objects.new(mesh.name, mesh)
-    bpy.context.scene.collection.objects.link(ob)
-    mesh.transform(Matrix.Scale(.001, 4))
+    ob = b.finish(paint=lambda finish: finish)
+    ob.data.transform(Matrix.Scale(.001, 4))
     return ob
 
 
 def surge():
-    """Layered, swept locks. R runs from root to tip, G round the lock, B marks violet streaks."""
-    verts, faces, weights = [], [], []
+    """Layered, swept locks with violet streaks (built by the `hair` target)."""
+    groom = strands.Groom(31)
     for row in range(6):
         for i in range(-4, 5):
             x = i * 19 + (row % 2) * 5
@@ -74,26 +60,5 @@ def surge():
             height = 142 - abs(i) * 14 - row * 11 + 17 * sin(i * 17 + row * 7)
             tip = root + Vector((x * .42 + 19 * sin(row + i), 22 + 11 * row, height))
             bend = root.lerp(tip, .48) + Vector((x * .16, -38 + 7 * sin(i * 7), 25))
-            prev = len(verts)
-            for t, radius in [(0, 17), (.22, 21), (.48, 18), (.72, 12), (.88, 6), (1, .15)]:
-                centre = root.lerp(bend, t).lerp(bend.lerp(tip, t), t)
-                axis = (bend - root).lerp(tip - bend, t).normalized()
-                y = axis.cross(Vector((1, 0, 0))).normalized()
-                across = y.cross(axis)
-                start = len(verts)
-                for j in range(10):
-                    a = j * pi / 5
-                    verts.append(centre + radius * (across * cos(a) + y * sin(a)))
-                    weights.append((t, .5 + .5 * cos(a), float(abs(i) == 3 and row % 2 == 0), 1))
-                    if t > 0:
-                        k = (j + 1) % 10
-                        faces.append((prev+j, prev+k, start+k, start+j))
-                prev = start
-    mesh = bpy.data.meshes.new("surge")
-    mesh.from_pydata(verts, [], faces)
-    colors = mesh.color_attributes.new(name="streaks", type="FLOAT_COLOR", domain="POINT")
-    for vertex, weight in zip(colors.data, weights):
-        vertex.color = weight
-    for f in mesh.polygons:
-        f.use_smooth = True
-    return object_from_mesh(mesh)
+            groom.lock([root, root.lerp(bend, 2 / 3), tip.lerp(bend, 2 / 3), tip], 18, 18, abs(i) == 3 and row % 2 == 0)
+    return groom
