@@ -45,6 +45,7 @@ carry over as they are.
 
 ### Fixes
 - **Esc and B no longer crash the game on the first page of the career.** They lead back to the main menu.
+- **One push of the analog stick is one step** in the menus. It could skip several rows or wrestlers.
 - **Quitting always works.** With eight processor threads or fewer the game could hang if you quit soon after its first
   start.
 
@@ -56,7 +57,7 @@ carry over as they are.
 - `tools/export.sh` compiles the shaders into the builds, which takes a desktop session or `xvfb`. A new shader has to be
   listed in two places (see `docs/ART_PIPELINE.md`), and tests tell you if you forget.
 - `--load_times` prints how long each step of the loading takes.
-- 31 more tests cover the garments, belts, materials, lighting, camera view, broken table, loading, Low graphics and who
+- 32 more tests cover the garments, belts, materials, lighting, camera view, broken table, loading, Low graphics and who
   starts on it.
 - `docs/ART_PIPELINE.md` describes how all of it is made.
 

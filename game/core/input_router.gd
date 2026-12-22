@@ -33,6 +33,7 @@ var _swallowed := {}
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS      # there is a menu in the pause, too
 	for slot in SLOTS:
 		for a in ACTIONS:
 			var action := action_name(slot, a)
@@ -58,6 +59,20 @@ func _ready() -> void:
 	# shoulder buttons flip between pages/tabs (create-a-wrestler)
 	_add_ui_button("ui_page_up", JOY_BUTTON_LEFT_SHOULDER)
 	_add_ui_button("ui_page_down", JOY_BUTTON_RIGHT_SHOULDER)
+
+
+## One push of a stick is one step in a menu, so the rest of its way goes no further than here. (The wrestlers don't go by
+## events.)
+func _input(event: InputEvent) -> void:
+	if rest_of_push(event):
+		get_viewport().set_input_as_handled()
+
+
+## A stick reports every bit of its way, and is_action_pressed() says yes to each one past the middle. True for all of them
+## but the first.
+static func rest_of_push(event: InputEvent) -> bool:
+	return event is InputEventJoypadMotion and not ["ui_left", "ui_right", "ui_up", "ui_down"].any(
+		func(action: String) -> bool: return Input.is_action_just_pressed_by_event(action, event))
 
 
 ## Any gamepad's button triggers this UI action.
