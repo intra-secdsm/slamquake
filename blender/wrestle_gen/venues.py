@@ -178,7 +178,7 @@ def _gym(b, over, ground, a):
             wall.box("varsity", (0, -far + 0.03, 0.075), (2 * far, 0.05, 0.15))
             wall.box("gym_wood", (0, -far + 0.05, 2.43), (2 * far, 0.09, 0.07), bevel=0.015, segments=1)
             for h, tall, mat in ((3.05, 0.95, "varsity"), (3.66, 0.12, "paint"), (2.72, 0.05, "paint")):
-                facing(wall, mat, -far, far, -far + 0.012, h - tall / 2, tall)
+                facing(wall, mat, -far, far, -far + (0.024 if mat == "paint" else 0.012), h - tall / 2, tall)
             # windows of glass blocks high up
             for x in (-12.6, -8.4, -4.2, 0.0, 4.2, 8.4, 12.6):
                 for i in range(7):
