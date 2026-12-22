@@ -4,7 +4,8 @@ extends Node3D
 ##   tools/screenshot.sh res://dev/look_lineup.tscn out.png 20 --looks=<look>|<look>|... \
 ##     [--cam=full|head|face|torso|hands|legs|feet] [--turn=DEGREES] [--anim=idle@0.0] [--ring=0] [--belt=1|2]
 ##     [--hide=body,lashes]
-##     [--venue=tv|gym|beach|underground|spectacular] [--face=0,1,1] [--effort=0,0.8,0.5]
+##     [--venue=tv|gym|beach|underground|spectacular] [--arena] [--labels=0] [--face=0,1,1] [--effort=0,0.8,0.5]
+## The venue sets the light. --arena builds it behind the ring too.
 ## Face sets blink, tension and open jaw. Effort sets breath, sweat and fatigue (all 0..1).
 ## A <look> is a roster id (e.g. quetzal_neon), "referee", "default", or property overrides separated
 ## by ";" applied to a default look or to a roster look: "zip_volta;mask=classic;mask_color=#ff0000"
@@ -12,7 +13,11 @@ extends Node3D
 
 func _ready() -> void:
 	var venue := DevTools.get_arg("venue", "tv")
-	add_child(ArenaLighting.new(venue if Venues.NAMES.has(venue) else "tv"))
+	if not Venues.NAMES.has(venue):
+		venue = "tv"
+	add_child(ArenaLighting.new(venue))
+	if DevTools.has_arg("arena"):
+		add_child(Arena.new(venue))
 	if DevTools.get_arg("ring", "1") == "1":
 		add_child(Ring.new())
 	var y := Ring.canvas_height()
@@ -44,6 +49,7 @@ func _ready() -> void:
 		label.position = Vector3(x0 + i * spacing, y + (2.02 if cam_mode == "head" else 2.2), 0)
 		label.pixel_size = 0.0016 if cam_mode == "head" else 0.003
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.visible = DevTools.get_arg("labels", "1") == "1"
 		add_child(label)
 	var cam := Camera3D.new()
 	add_child(cam)

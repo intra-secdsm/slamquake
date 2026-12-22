@@ -1,13 +1,13 @@
-"""Clay renders of the generated wrestler body, for judging its shape without the game.
+"""Clay renders of the generated wrestlers, for judging their shape without the game.
 
-    blender -b --factory-startup -P blender/preview.py -- <out_dir> [views...] [--quick]
-        [--h=0.004] [--tris=60000] [--hair=mullet] [--facial=beard] [key=value ...]
+    blender -b --factory-startup -P blender/preview.py -- <out_dir> [views...] [--low]
+        [--hair=mullet] [--facial=beard] [--gear=boots,kneepads] [--samples=24] [--w=900] [--ht=1100] [shape=value ...]
 
-Views: front, back, side, three (three-quarter), face, profile, hand, torso, legs (default: all).
-key=value pairs are body parameters (mass, muscle, gut, kneepads, fem, barefoot), e.g. muscle=1.
-Renders with Cycles so it needs no display. The mesh is unposed (rest A-pose).
+Views: front, back, side, three (three-quarter), face, profile, face3, hand, palm, hand_side, torso, torso_back, legs,
+feet (default: all). shape=value sets a blend shape (BLEND_SHAPES in wrestle_gen/body.py): muscle=1, fem=1, blink=0.5.
+--gear alone puts on every garment, and --low shows the lighter meshes that Low graphics use.
+Renders with Cycles so it needs no display. The body stands in its rest pose, in trunks and a top.
 """
-import math
 import sys
 import time
 from pathlib import Path
@@ -17,7 +17,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wrestle_gen import body, rig  # noqa: E402
+from wrestle_gen import body, gear, hair, rig  # noqa: E402
 from wrestle_gen.util import reset_scene  # noqa: E402
 
 # view: (camera position, look-at target, orthographic height in metres)
@@ -37,6 +37,8 @@ VIEWS = {
     "legs": ((1.0, -4, 0.7), (0, 0, 0.52), 1.15),
     "feet": ((1.2, -1.6, 0.9), (0.14, -0.04, 0.1), 0.45),
 }
+CLAY = {"skin": ((0.62, 0.5, 0.42), 0.55), "clothes": ((0.10, 0.12, 0.20), 0.6), "eyes": ((0.9, 0.9, 0.9), 0.2),
+        "gear": ((0.30, 0.10, 0.12), 0.45), "hair": ((0.12, 0.09, 0.07), 0.5)}
 
 
 def _look_at(ob, target):
@@ -44,45 +46,61 @@ def _look_at(ob, target):
     ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
 
 
+def _clay(name):
+    color, rough = CLAY[name]
+    mat = bpy.data.materials.new(f"clay_{name}")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    bsdf.inputs["Roughness"].default_value = rough
+    return mat
+
+
+def _dressed(center):
+    """The game paints clothes on the skin; here a plain pair of trunks and a top stand in for them."""
+    x, _, z = center
+    return abs(x) < 0.30 and (0.80 < z < 1.08 or (abs(x) < 0.20 and 1.20 < z < 1.46))
+
+
 def main(argv):
     out = Path(argv[0])
-    flags = {a.split("=")[0]: a.split("=")[1] if "=" in a else "1" for a in argv[1:] if a.startswith("--")}
-    params = {a.split("=")[0]: float(a.split("=")[1]) for a in argv[1:] if "=" in a and not a.startswith("--")}
+    flags = {a.split("=")[0]: a.split("=", 1)[1] if "=" in a else "" for a in argv[1:] if a.startswith("--")}
+    shapes = {a.split("=")[0]: float(a.split("=")[1]) for a in argv[1:] if "=" in a and not a.startswith("--")}
     views = [a for a in argv[1:] if "=" not in a and not a.startswith("--")] or list(VIEWS)
-    quick = "--quick" in flags
-    h = float(flags.get("--h", 0.012 if quick else 0.004))
-    tris = int(flags.get("--tris", 12000 if quick else 60000))
+    unknown = [n for n in shapes if n not in body.BLEND_SHAPES] + [v for v in views if v not in VIEWS]
+    if unknown:
+        sys.exit(f"[preview] unknown: {', '.join(unknown)}\nshapes: {', '.join(body.BLEND_SHAPES)}\nviews: {', '.join(VIEWS)}")
+    low = "--low" in flags
 
     reset_scene()
     start = time.time()
-    shape = body.body_shape(**{**body.BASE_PARAMS, **params})
-    regions = {"head": ((-0.14, -0.16, 1.5), (0.14, 0.14, 1.93)), "hand": ((0.6, -0.12, 0.95), (0.86, 0.08, 1.2)),
-               "feet": ((0.0, -0.3, -0.03), (0.3, 0.14, 0.35)), "torso": ((-0.4, -0.25, 0.85), (0.4, 0.25, 1.72))}
-    bounds = regions[flags["--region"]] if "--region" in flags else body.BODY_BOUNDS
-    ob = body._mesh_from_shape("body", shape, *bounds, h, tris)
-    objs = [ob]
+    mats = {name: _clay(name) for name in CLAY}
     armature = rig.build_armature()
-    objs.append(body.build_eyes(armature))
-    if "--hair" in flags:
-        objs.append(body.build_hair(armature, flags["--hair"], quick))
-    if "--facial" in flags:
-        objs.append(body.build_facial_hair(armature, flags["--facial"], quick))
-    print(f"[preview] meshed in {time.time() - start:.1f}s: {len(ob.data.polygons)} faces")
-
-    def clay(name, color, rough):
-        mat = bpy.data.materials.new(name)
-        mat.use_nodes = True
-        bsdf = mat.node_tree.nodes["Principled BSDF"]
-        bsdf.inputs["Base Color"].default_value = (*color, 1)
-        bsdf.inputs["Roughness"].default_value = rough
-        return mat
-
-    mats = {"body": clay("clay", (0.62, 0.5, 0.42), 0.55), "eyes": clay("eye", (0.9, 0.9, 0.9), 0.2),
-            "hair": clay("hairclay", (0.12, 0.09, 0.07), 0.5)}
-    for o in objs:
-        kind = "body" if o.name == "body" else "eyes" if o.name == "eyes" else "hair"
-        o.data.materials.clear()
-        o.data.materials.append(mats[kind])
+    skin = body.build_body(armature, low)
+    parts = [(skin, "skin"), (body.build_eyes(armature), "eyes"), (body.build_lashes(armature, low), "hair")]
+    if "--gear" in flags:
+        worn = flags["--gear"].split(",") if flags["--gear"] else None
+        for ob in gear.build(armature, low):
+            if worn is None or ob.name in worn:
+                parts.append((ob, "gear"))
+            else:
+                bpy.data.objects.remove(ob)
+    grown = [name for name in (flags.get("--hair"), flags.get("--facial") and f"facial_{flags['--facial']}") if name]
+    if grown:
+        parts += [(ob, "hair") for ob in hair.build(grown)]
+    for ob, kind in parts:
+        ob.data.materials.clear()
+        ob.data.materials.append(mats[kind])
+        ob.data.polygons.foreach_set("material_index", [0] * len(ob.data.polygons))
+        for name, value in shapes.items():
+            if ob.data.shape_keys and name in ob.data.shape_keys.key_blocks:
+                ob.data.shape_keys.key_blocks[name].slider_min = -1.0       # the face shapes run both ways
+                ob.data.shape_keys.key_blocks[name].value = value
+    skin.data.materials.append(mats["clothes"])
+    for p in skin.data.polygons:
+        p.material_index = int(_dressed(p.center))
+    faces = sum(len(ob.data.polygons) for ob, _ in parts)
+    print(f"[preview] built {len(parts)} meshes in {time.time() - start:.1f}s: {faces} faces")
 
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -122,4 +140,3 @@ def main(argv):
 
 
 main(sys.argv[sys.argv.index("--") + 1:])
-_ = math

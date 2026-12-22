@@ -1,9 +1,8 @@
 """Generate all game assets headlessly.
 
-    blender -b --factory-startup -P blender/build.py -- [targets...] [--quick]
+    blender -b --factory-startup -P blender/build.py -- [targets...]
 
 Targets: wrestler, body, hair, textures, crest, overclock, headliners, belts, ring, props, crowd, arena (default: all).
---quick uses coarse meshes for fast iteration.
 Prefer tools/build_assets.sh, which wraps this.
 """
 import json
@@ -17,7 +16,7 @@ from wrestle_gen import anims, arena, belts, body, crowd, fans_motion, gear, hai
 from wrestle_gen.util import GENERATED, export_glb, reset_scene, write_json  # noqa: E402
 
 
-def build_wrestler(quick):
+def build_wrestler():
     """The skeleton and every animation (the slow part). The meshes are build_body's."""
     reset_scene()
     armature = rig.build_armature()
@@ -34,7 +33,7 @@ def build_wrestler(quick):
     write_json(GENERATED / "wrestler.json", manifest)
 
 
-def build_body(quick):
+def build_body():
     """Everything a wrestler wears on that skeleton: body, face and garments. Low graphics get a file of their own."""
     for name, low in (("wrestler_body", False), ("wrestler_body_low", True)):
         reset_scene()
@@ -44,48 +43,48 @@ def build_body(quick):
         export_glb(GENERATED / f"{name}.glb", objs)
 
 
-def build_hair(quick):
+def build_hair():
     """Hair and beards, which hang from the head bone."""
     reset_scene()
     export_glb(GENERATED / "hair.glb", hair.build(), morph_normals=False)
 
 
-def build_textures(quick):
+def build_textures():
     reset_scene()
     textures.build()
 
 
-def build_crest(quick):
+def build_crest():
     reset_scene()
     export_glb(GENERATED / "quetzal_crest.glb", quetzal.build_crest())
 
 
-def build_overclock(quick):
+def build_overclock():
     reset_scene()
     export_glb(GENERATED / "overclock.glb", [overclock.optic()])
 
 
-def build_headliners(quick):
+def build_headliners():
     reset_scene()
     export_glb(GENERATED / "headliners.glb", headliners.build())
 
 
-def build_belts(quick):
+def build_belts():
     reset_scene()
     export_glb(GENERATED / "belts.glb", belts.build())
 
 
-def build_ring(quick):
+def build_ring():
     reset_scene()
     export_glb(GENERATED / "ring.glb", ring.build_ring())
 
 
-def build_props(quick):
+def build_props():
     reset_scene()
     export_glb(GENERATED / "props.glb", props.build_props())
 
 
-def build_crowd(quick):
+def build_crowd():
     """The fans in the stands, their faces and the way they move."""
     reset_scene()
     fans_motion.build()
@@ -93,7 +92,7 @@ def build_crowd(quick):
     export_glb(GENERATED / "crowd.glb", crowd.build())
 
 
-def build_arena(quick):
+def build_arena():
     """The five venues, and arena.json with the lamps of each: place, direction, colour (the venue's two or white),
     size of the flare, length and width of the beam, swing and brightness."""
     lamps = {}
@@ -112,11 +111,9 @@ TARGETS = {"wrestler": build_wrestler, "body": build_body, "hair": build_hair, "
 
 
 def main(argv):
-    quick = "--quick" in argv
-    targets = [a for a in argv if not a.startswith("--")] or list(TARGETS)
-    for t in targets:
+    for t in argv or TARGETS:
         start = time.time()
-        TARGETS[t](quick)
+        TARGETS[t]()
         print(f"[build] {t} done in {time.time() - start:.1f}s")
 
 

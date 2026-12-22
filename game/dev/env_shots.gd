@@ -2,7 +2,8 @@ extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
 ##   --setup=stands [--venue=tv|gym|beach|underground|spectacular] [--roar]
-##     [--from=x,y,z --to=x,y,z --fov=DEGREES] places the camera; --ring adds the ring
+##     --ring adds the ring
+##   [--from=x,y,z --to=x,y,z --fov=DEGREES] places the camera in any setup, without the HUD
 ##   --setup=contact --contact-falls --contact=ropes|body|debris [--at=SECONDS]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
@@ -97,6 +98,9 @@ func _ready() -> void:
 		var t := DevTools.get_arg("chair_pos", "0,0,0").split_floats(",")
 		Chair.hold_offset = Transform3D(Basis.from_euler(Vector3(deg_to_rad(r[0]), deg_to_rad(r[1]), deg_to_rad(r[2]))),
 			Vector3(t[0], t[1], t[2]))
+	if DevTools.has_arg("from"):
+		m.hud.hide()
+		_fixed_cam(_point("from", Vector3(0, 4, 9)), _point("to", Vector3(0, 2, 0)), float(DevTools.get_arg("fov", "50")))
 	match DevTools.get_arg("setup", "chair"):
 		"contact":
 			seed(43)  # Repeat the same table break for comparisons.
@@ -372,9 +376,9 @@ func _stage_move(a: Wrestler, b: Wrestler, ca: Hold, id: String) -> void:
 
 
 ## A still camera at `from` looking at `to`.
-func _fixed_cam(from: Vector3, to: Vector3) -> void:
+func _fixed_cam(from: Vector3, to: Vector3, fov := 50.0) -> void:
 	var cam := Camera3D.new()   # not _cam, which _process keeps steering
-	cam.fov = 50
+	cam.fov = fov
 	add_child(cam)
 	cam.global_position = from
 	cam.look_at(to)
@@ -384,7 +388,7 @@ func _fixed_cam(from: Vector3, to: Vector3) -> void:
 ## A fixed-height dev camera inside the ropes that keeps these wrestlers in view
 ## ("side": profile view, "front": from behind the defender, "match": the broadcast camera).
 func _watch(subjects: Array[Wrestler], mode: String) -> void:
-	if mode == "match":
+	if mode == "match" or DevTools.has_arg("from"):
 		return
 	_cam_subjects = subjects
 	_cam_side = 1.0 if mode == "side" else -1.0
