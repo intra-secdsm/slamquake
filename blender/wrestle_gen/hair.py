@@ -457,7 +457,8 @@ def _slick():
 def _long():
     """Parted in the middle and falling past the shoulders."""
     g = Groom(12)
-    p, n = roots("scalp", 560)
+    rows = [parting(side) for side in (-1, 1)]          # closes the gap along the middle of the crown
+    p, n = (np.concatenate([a, *(r[i][r[0][:, 2] > 1.835] for r in rows)]) for i, a in enumerate(roots("scalp", 560)))
     x, y, z = _axes(p)
     s = np.where(x < 0, -1.0, 1.0)
     layer = np.clip(ramp((z - 1.74) / 0.15) + g.rng.normal(0, 0.12, len(p)), 0, 1)
@@ -470,7 +471,8 @@ def _long():
     gap = lambda t: 0.0020 + 0.010 * layer * ramp(t / 0.2) + 0.003 * t                    # noqa: E731
     length = 0.245 + 1.05 * (z - 1.74) + 0.055 * ramp((0.05 - np.abs(x)) / 0.05) + g.rng.normal(0, 0.018, len(p))
     path, up = grow(p, n, flow, length, gap, steps=15, ears=True, guard=True, stiff=0.35, hold=0.004)
-    g.ribbons(path, up, g.rng.uniform(0.0105, 0.0150, len(p)), THICK + LOOSE, depth=0.35 + 0.65 * layer, loose=0.8, wave=0.0035)
+    first = 0.10 * ramp((0.022 - np.abs(x)) / 0.012)        # painted strands thin out over 5 % of their length at the root: too much here
+    g.ribbons(path, up, g.rng.uniform(0.0105, 0.0150, len(p)), THICK + LOOSE, depth=0.35 + 0.65 * layer, loose=0.8, ends=(first, 1.0), wave=0.0035)
     return g
 
 

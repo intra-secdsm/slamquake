@@ -403,7 +403,15 @@ def hotrod():
                   16, 32, i in (-4, -3), tail=True)
         hair.lock([(x, -24, 1858), (x * 1.36, -18, 1940 - .009 * x*x),
                    (x, 97, 1930), (x * .87, 114, 1796)], 16, 22)
-    strands.comb_sides(hair.groom, 230)
+    # The front edge: small locks all along the hairline, from temple to temple, swept up into the wave.
+    edge = strands.rim(180, lambda q: strands.hairline(q) > .6)[0] * 1000
+    edge = edge[(edge[:, 1] < -8) & (edge[:, 2] > 1828)]
+    for k, (x, y, z) in enumerate(edge[np.argsort(edge[:, 0])][::2]):
+        rise = 1 - .45 * (abs(x) / 80) ** 2
+        streak = -44 < x < -27
+        hair.groom.lock([(x, y, z), (x * 1.20, y - 62 * rise, z + 34 * rise), (x * 1.22, y - 30 * rise, z + 92 * rise),
+                         (x * 1.02 + 6, y + 34, z + 62 * rise)], 8, 10, streak, old=False, loose=.15)
+    strands.comb_sides(hair.groom, 330, top=1.915)
     return hair
 
 
