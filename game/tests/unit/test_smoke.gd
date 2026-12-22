@@ -15,11 +15,15 @@ func test_main_scene_loads() -> void:
 
 ## Godot 4.7 leaks a RefCounted load token at exit when a script compiled on a loader
 ## thread preloads something not yet cached, or when a threaded request is never
-## collected. Both happen on the way to the main menu if boot code regresses.
-func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters(["menu", "boot"])) -> void:
+## collected. Both happen on the way to the main menu if boot code regresses. And it never
+## comes to an end when many jobs of low priority are still waiting (see Settings).
+func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters(["menu", "boot", "busy"])) -> void:
 	var out := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-		"-s", "res://tests/exit_probe.gd", "--", how], out, true)
+	var command := [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"-s", "res://tests/exit_probe.gd", "--", how]
+	if OS.has_feature("linux"):
+		command = ["timeout", "120"] + command      # it may be the end that it never gets to; that gives 124
+	var code := OS.execute(command[0], command.slice(1), out, true)
 	var log := "\n".join(out)
 	assert_eq(code, 0, log)
 	assert_false(log.contains("exit_probe:"), log)
