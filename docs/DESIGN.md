@@ -7,7 +7,7 @@
 - **Visuals:** stylized modern. Bold, chunky "action-figure" characters, modern lighting, bloom, volumetric spotlights and pyro, and 90s attitude (neon, CRT/VHS-style menus and replays).
 - **Combat:** a grapple-system core (strikes, weak/strong grapples, reversals, positional moves). Specials and finishers are flashy and exaggerated, with hit-stop, camera zooms and particles.
 - **Players:** local 1–4 players with gamepad or keyboard. Any slot can be human or CPU. No online play.
-- **Assets:** procedural and scripted only. Blender Python generates the models, rigs and pose-based animations. Free CC0 audio is allowed, and licenses are tracked.
+- **Assets:** built by scripts, with no hand modelling. Blender Python generates the models, rigs and pose-based animations. The human bodies start from two CC0 sculpts by Blender Studio (`blender/sources/`). Free CC0 audio is allowed, and licenses are tracked.
 - **Modes:** an arcade 1v1 practice match, 2v2 tag team, and a career mode (ladder, belts and a light story).
 - **Roster:** about 8 original fictional wrestlers, plus create-a-wrestler (CAW). No real people or trademarks. This is an original game, not a remake of any existing title.
 - **Repo:** `intra-secdsm/slamquake` on GitHub, `main` branch, Git LFS for binary files.
