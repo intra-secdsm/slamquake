@@ -92,3 +92,35 @@ func test_recovery_only_finishes_a_complete_write() -> void:
 	assert_true(Career.has_save())
 	assert_eq(Career.load_saved().week, 6)
 	assert_false(FileAccess.file_exists(Career.path + ".tmp"))
+
+
+func _options(cfg: ConfigFile, chip: RenderingDevice.DeviceType) -> Node:
+	var options: Node = autofree(Settings.get_script().new())
+	options.read(cfg, chip)
+	return options
+
+
+func test_graphics_start_on_low_where_high_is_too_much() -> void:
+	var fresh := ConfigFile.new()
+	assert_true(_options(fresh, RenderingDevice.DEVICE_TYPE_DISCRETE_GPU).high_quality, "a graphics card")
+	assert_true(_options(fresh, RenderingDevice.DEVICE_TYPE_OTHER).high_quality, "the driver doesn't say")
+	for chip in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU,
+			RenderingDevice.DEVICE_TYPE_CPU]:
+		assert_false(_options(fresh, chip).high_quality, "kind of chip: %d" % chip)
+
+
+## 1.09 and older saved High for everyone, so on a built-in chip it says nothing about the player's wishes.
+func test_high_from_an_older_version_is_not_taken_for_a_choice() -> void:
+	var laptop := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	var old := ConfigFile.new()
+	old.set_value("options", "high_quality", true)
+	old.set_value("options", "music_volume", 0.3)
+	assert_true(_options(old, RenderingDevice.DEVICE_TYPE_DISCRETE_GPU).high_quality)
+	var options := _options(old, laptop)
+	assert_false(options.high_quality)
+	assert_eq(options.music_volume, 0.3, "the other options carry over")
+	assert_false(_options(options.written(), laptop).high_quality, "still Low after changing something else")
+	options.high_quality = true
+	assert_true(_options(options.written(), laptop).high_quality, "High if that is what the player wants")
+	old.set_value("options", "high_quality", false)
+	assert_false(_options(old, RenderingDevice.DEVICE_TYPE_DISCRETE_GPU).high_quality, "Low stays Low on any chip")

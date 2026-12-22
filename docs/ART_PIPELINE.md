@@ -426,7 +426,8 @@ the camera at both wrestlers all over the ring and the floor, in every arena, an
 - `MOODS` sets the shade, the spill, the haze and the far air for each venue.
 - Every lamp that the arena builder makes is listed in `arena.json`. `game/arena/lamps.gd` draws its flare and beam. They
   only look like light.
-- High adds volumetric haze, SSAO, screen-space reflections and 4x MSAA. Low turns all of them off.
+- High adds volumetric haze, SSAO, screen-space reflections, light shining through skin and 4x MSAA. Low turns all
+  of them off. `Settings.read()` starts the game on Low on a chip without memory of its own.
 
 ### Ring canvas
 

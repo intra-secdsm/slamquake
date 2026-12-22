@@ -31,6 +31,8 @@ carry over as they are.
 
 ### Performance
 - **Graphics: Low** also uses lighter wrestlers and simpler fans.
+- **Laptops start on Low.** High needs a graphics card now, so on built-in graphics the game picks Low by itself,
+  also when 1.09 had saved High. You can change it in Options.
 - The game is a bigger download: about 190 MB in place of 75 MB.
 
 ### For developers
@@ -38,7 +40,7 @@ carry over as they are.
   know, and `--quick` is gone.
 - `--low` starts any scene with Low graphics. `look_lineup.tscn` takes `--arena`, `--labels=0` and `--anim=rest`,
   and like `env_shots.tscn` in every setup, `--from`, `--to` and `--fov`.
-- 17 more tests cover the garments, belts, materials, lighting, camera view, broken table and Low graphics.
+- 19 more tests cover the garments, belts, materials, lighting, camera view, broken table, Low graphics and who starts on it.
 - `docs/ART_PIPELINE.md` describes how all of it is made.
 
 ## 1.09 (2026-12-18)

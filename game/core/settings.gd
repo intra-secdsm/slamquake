@@ -6,6 +6,9 @@ const PATH := "user://settings.cfg"
 ## project name; they're copied across once (the old folder is left as it was).
 const OLD_USER_DIR := "app_userdata/Wrestle (working title)"
 const OLD_SAVES := ["settings.cfg", "created_wrestlers.json", "unlocks.json", "career.json"]
+## Marks a settings file whose graphics quality was picked to suit the graphics chip. Versions up to 1.09
+## didn't do that: they wrote down High for everyone, whichever option was changed.
+const QUALITY_PICKED := "quality_picked"
 
 var music_volume := 0.8
 var sfx_volume := 1.0
@@ -17,7 +20,7 @@ var replays := true         ## instant replay of the finish
 var ragdoll_falls := true    ## sampled once when each match creates its wrestlers
 var reduce_shake := false
 var reduce_flashes := false
-var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution
+var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution (see read())
 
 signal changed
 
@@ -25,9 +28,9 @@ signal changed
 func _ready() -> void:
 	_copy_old_saves()
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) == OK:
-		for key in _keys():
-			set(key, cfg.get_value("options", key, get(key)))
+	if cfg.load(PATH) != OK:
+		cfg.clear()
+	read(cfg, RenderingServer.get_video_adapter_type())
 	if DevTools.has_arg("low"):
 		high_quality = false      # for this run only
 	# headless runs (tests, soak) never want entrances or replays slowing them down
@@ -56,10 +59,31 @@ static func copy_old_saves(old_dir: String, new_dir: String) -> void:
 
 
 func save() -> void:
+	written().save(PATH)
+
+
+## The options as a settings file.
+func written() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	for key in _keys():
 		cfg.set_value("options", key, get(key))
-	cfg.save(PATH)
+	cfg.set_value("options", QUALITY_PICKED, true)
+	return cfg
+
+
+## Take over the options in a settings file; what isn't in there keeps its default. On a chip that is too
+## slow for High, the graphics are Low until a file says that the player has seen that and wants High.
+func read(cfg: ConfigFile, chip: RenderingDevice.DeviceType) -> void:
+	for key in _keys():
+		set(key, cfg.get_value("options", key, get(key)))
+	if not cfg.get_value("options", QUALITY_PICKED, false) and not runs_high(chip):
+		high_quality = false
+
+
+## High needs a graphics card. A chip built into the processor shares its memory and its power, and a
+## virtual or software one is slower still. OTHER means that the driver doesn't say (or no window).
+static func runs_high(chip: RenderingDevice.DeviceType) -> bool:
+	return chip in [RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_OTHER]
 
 
 func apply() -> void:
@@ -78,6 +102,9 @@ func apply() -> void:
 		root.scaling_3d_scale = 1.0 if high_quality else 0.75
 		RenderingServer.positional_soft_shadow_filter_set_quality(
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if high_quality else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+		# light that shines through the skin takes passes of its own over the whole picture
+		RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW if high_quality
+			else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
 	changed.emit()
 
 

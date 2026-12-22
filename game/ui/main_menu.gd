@@ -318,7 +318,7 @@ const OPTION_HELP := {
 	"sfx_volume": "Adjust strikes, slams, rope sounds and the bell.",
 	"crowd_volume": "Adjust arena ambience, chants and crowd reactions.",
 	"fullscreen": "Switch between fullscreen and windowed play.",
-	"high_quality": "Try Low for faster rendering on slower hardware.",
+	"high_quality": "Low suits most laptops. High needs a graphics card.",
 	"crt": "Add a retro scanline effect to menus.",
 	"entrances": "Show the walkouts before the opening bell.",
 	"replays": "Show a slow-motion highlight after the match.",
