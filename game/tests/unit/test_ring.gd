@@ -95,12 +95,12 @@ func test_canvas_and_print_share_the_same_scale() -> void:
 
 
 func test_every_generated_material_has_a_finish() -> void:
-	for path in ["ring"]:
+	for path in ["ring", "arena", "arena_gym", "arena_underground", "arena_beach", "arena_spectacular"]:
 		var scene: Node = load("res://assets/generated/%s.glb" % path).instantiate()
 		for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			for i in mesh.mesh.get_surface_count():
 				var stuff := mesh.mesh.surface_get_material(i).resource_name
-				assert_true(stuff == "canvas" or Surfaces.MADE_OF.has(stuff), "%s uses the material %s" % [path, stuff])
+				assert_true(stuff == "canvas" or Surfaces.MADE_OF.has(stuff) or Surfaces.LIVE.has(stuff), "%s uses the material %s" % [path, stuff])
 		scene.free()
 
 

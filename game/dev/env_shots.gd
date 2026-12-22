@@ -2,6 +2,7 @@ extends Node
 ## Dev tool: stage environment situations for screenshots.
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 90 --setup=chair|perch|table|outside|dive|finisher|reversal [--move=iron_drop]
 ##   --setup=stands [--venue=tv|gym|beach|underground|spectacular] [--roar]
+##     [--from=x,y,z --to=x,y,z --fov=DEGREES] places the camera; --ring adds the ring
 ##   --setup=contact --contact-falls --contact=ropes|body|debris [--at=SECONDS]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
@@ -49,8 +50,10 @@ func _ready() -> void:
 		arena.heat = 0.5
 		var camera := Camera3D.new()
 		add_child(camera)
-		camera.fov = 42
-		camera.look_at_from_position(Vector3(4, 2.15, -0.3), Vector3(9, 1.9, -1.6))
+		camera.fov = float(DevTools.get_arg("fov", "42"))
+		camera.look_at_from_position(_point("from", Vector3(4, 2.15, -0.3)), _point("to", Vector3(9, 1.9, -1.6)))
+		if DevTools.has_arg("ring"):
+			add_child(Ring.new())
 		if DevTools.has_arg("roar"):
 			arena.crowd.react(Crowd.Reaction.ROAR)
 		return
@@ -413,3 +416,8 @@ func _update_cam(weight: float) -> void:
 	_cam.global_transform = _cam.global_transform.interpolate_with(want, weight) if weight < 1.0 else want
 	_cam.current = true
 
+
+## A place given as --name=x,y,z.
+func _point(arg: String, fallback: Vector3) -> Vector3:
+	var parts := DevTools.get_arg(arg, "").split_floats(",")
+	return Vector3(parts[0], parts[1], parts[2]) if parts.size() == 3 else fallback

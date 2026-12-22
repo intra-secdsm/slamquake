@@ -11,6 +11,7 @@ second set of coordinates.
 """
 import json
 import math
+from contextlib import contextmanager
 from functools import cache
 
 import bpy
@@ -273,16 +274,31 @@ def inset(outline, by):
 # ------------------------------------------------------------------ the builder
 
 class Builder:
-    """Collects shapes, by material, into one mesh object."""
+    """Collects shapes, by material, into one mesh object. `lamps` lists the lights among them, for the game to
+    switch on (see arena.lamp)."""
 
     def __init__(self, name):
         self.name = name
         self.parts = {}
         self.pieces = 0
+        self.lamps = []
+        self.frame = None
+
+    @contextmanager
+    def moved(self, frame):
+        """Everything added inside is moved by `frame` (a 4x4 matrix) on top of its own place."""
+        before = self.frame
+        self.frame = frame if before is None else before @ frame
+        try:
+            yield self
+        finally:
+            self.frame = before
 
     def add(self, mat, shape, place=None, art=None, shade=None, open_=None, uv_turn=False):
         """A shape (points, normals, coordinates, wear, faces) put in its `place` (a 4x4 matrix)."""
         p, n, uv, edge, faces = shape
+        if self.frame is not None:
+            place = self.frame if place is None else self.frame @ place
         if place is not None:
             m = np.array(place)
             rot = m[:3, :3]
@@ -348,6 +364,19 @@ class Builder:
             uv = np.stack([along(np.linalg.norm(np.diff(p, axis=0), axis=-1), 0), along(np.linalg.norm(np.diff(p, axis=1), axis=-1), 1)], -1)
         self.add(mat, (p.reshape(-1, 3), n.reshape(-1, 3), np.asarray(uv, float).reshape(-1, 2), np.zeros(p[..., 0].size), _grid(*p.shape[:2])), **options)
 
+    def panel(self, mat, corner, across, up, nu=1, nv=1, art=None, open_=None, **options):
+        """A flat rectangle seen from the side where across x up points at you. `art` = (u0, v0, u1, v1) is its place in
+        the second coordinates, and `open_` a number or a function of the place (0..1, 0..1) on it."""
+        o, u, v = (np.array(tuple(x), float) for x in (corner, across, up))
+        s, t = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing="ij")
+        n = np.cross(u, v)
+        uv = np.stack([s * np.linalg.norm(u), t * np.linalg.norm(v)], -1).reshape(-1, 2)
+        if art is not None:
+            art = np.stack([art[0] + s * (art[2] - art[0]), art[1] + t * (art[3] - art[1])], -1).reshape(-1, 2)
+        p = (o + s[..., None] * u + t[..., None] * v).reshape(-1, 3)
+        self.add(mat, (p, np.broadcast_to(n / np.linalg.norm(n), p.shape), uv, np.zeros(len(p)), _grid(nu + 1, nv + 1)), art=art,
+                 open_=open_(s, t).ravel() if callable(open_) else open_, **options)
+
     def polygon(self, mat, points, flip=False, **options):
         """A flat face through `points` (counter-clockwise seen from its front)."""
         p = np.array([tuple(q) for q in (reversed(points) if flip else points)], float)
@@ -389,13 +418,16 @@ class Builder:
             total += len(p)
         self.add(mat, tuple(np.concatenate(x) for x in zip(*out)), place, **options)
 
-    def text(self, mat, string, center, right, up, height, depth=0.01, slant=0.12, bevel=0.0, width=None):
-        """Raised capitals centred on `center`, running along `right`."""
+    def text(self, mat, string, center, right, up, height, depth=0.01, slant=0.12, bevel=0.0, width=None, grow=0.0, arch=None):
+        """Raised capitals centred on `center`, running along `right`. `grow` makes them that much fatter all round, for an
+        outline behind others; `arch` maps the place along the line (-1..1) to a factor on their height."""
         from .artwork import lettering
         right, up = Vector(right).normalized(), Vector(up).normalized()
         frame = Matrix((right, up, right.cross(up))).transposed().to_4x4()
-        for letter in lettering(string, height, slant=slant, width=width):
+        for letter in lettering(string, height, slant=slant, width=width, grow=arch):
             loops = [loop if _area(loop) > 0 else loop[::-1] for loop in letter]
+            if grow:
+                loops = [inset(loop, -grow if k == 0 or not _within(loops[0], loops[k][0]) else grow) for k, loop in enumerate(loops)]
             if len(loops) > 1 and not _within(loops[0], loops[1][0]):       # separate pieces, as in "!"
                 for loop in loops:
                     self.prism(mat, loop, center, frame, depth, bevel)

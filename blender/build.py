@@ -6,6 +6,7 @@ Targets: wrestler, body, hair, textures, crest, overclock, headliners, belts, ri
 --quick uses coarse meshes for fast iteration.
 Prefer tools/build_assets.sh, which wraps this.
 """
+import json
 import sys
 import time
 from pathlib import Path
@@ -92,11 +93,16 @@ def build_crowd(quick):
 
 
 def build_arena(quick):
-    reset_scene()
-    export_glb(GENERATED / "arena.glb", arena.build_arena())
-    for venue in ring.load_spec()["arena"]["venue_rows"]:
+    """The five venues, and arena.json with the lamps of each: place, direction, colour (the venue's two or white),
+    size of the flare, length and width of the beam, swing and brightness."""
+    lamps = {}
+    for venue in ("tv", *ring.load_spec()["arena"]["venue_rows"]):
         reset_scene()
-        export_glb(GENERATED / f"arena_{venue}.glb", venues.build(venue))
+        objects, lamps[venue] = arena.build_arena() if venue == "tv" else venues.build(venue)
+        export_glb(GENERATED / ("arena.glb" if venue == "tv" else f"arena_{venue}.glb"), objects)
+    rows = [f'  "{venue}": [\n' + ",\n".join("    " + json.dumps(v) for v in lamps[venue]) + "\n  ]" for venue in sorted(lamps)]
+    (GENERATED / "arena.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
+    print("wrote arena.json")
 
 
 TARGETS = {"wrestler": build_wrestler, "body": build_body, "hair": build_hair, "textures": build_textures, "crest": build_crest,

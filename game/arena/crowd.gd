@@ -10,6 +10,7 @@ extends Node3D
 enum Reaction { NONE, GASP, ROAR, TITLE }
 
 const FAN_SPACING := 0.56
+const STAIRS_CLEAR := 0.16      ## elbow room between the stairs and the nearest fan
 const SIGN_SHARE := 0.07
 const INSTANCE_STRIDE := 16
 const FOAM_SHARE := 0.03
@@ -275,6 +276,20 @@ func _process(delta: float) -> void:
 			excitement = excitement
 
 
+## Where the stairs cut through a row that reaches `half` metres either way. blender/wrestle_gen/arena.py builds them
+## by the same rule.
+static func stairs(side: int, half: float) -> Array[float]:
+	var a: Dictionary = Ring.spec()["arena"]
+	var wide := float(a["stairs_half"])
+	var inner := float(a["stage_half_width"]) + 1.2 if side == 2 else -1.0
+	var out: Array[float] = []
+	for i in range(-8, 8):
+		var x := (i + 0.5) * float(a["stairs_every"])
+		if absf(x) + wide < half - 0.7 and absf(x) - wide > inner:
+			out.append(x)
+	return out
+
+
 func _seat_positions() -> Array[Transform3D]:
 	var a: Dictionary = Ring.spec()["arena"]
 	var inner: float = a["stands_inner"]
@@ -291,12 +306,16 @@ func _seat_positions() -> Array[Transform3D]:
 		for side in 4:
 			# side 0: +z (behind the hard cam), 1: +x, 2: -z (stage end), 3: -x
 			var n := int(2.0 * half / FAN_SPACING)
+			var steps := stairs(side, half)
+			var clear := float(a["stairs_half"]) + STAIRS_CLEAR
 			for k in n:
 				var along := -half + (k + 0.5) * FAN_SPACING + rng.randf_range(-0.12, 0.12)
 				if side == 2 and absf(along) < gap:
 					continue
 				if rng.randf() < 0.07:
 					continue        # empty seat
+				if steps.any(func(x: float) -> bool: return absf(along - x) < clear):
+					continue
 				var local := Vector3(along, y, d + rng.randf_range(-0.12, 0.12))
 				var basis := Basis(Vector3.UP, side * PI / 2.0)
 				var pos := basis * local
@@ -316,16 +335,21 @@ func _build_flashes() -> void:
 	var inner: float = a["stands_inner"]
 	var span := rows * float(a["row_depth"])
 	var hgt := rows * float(a["row_rise"])
-	for side in 4:
+	var gap := float(a["stage_half_width"]) + 0.5
+	# the side with the stage has two blocks of seats: [side, middle, half its width, flashes]
+	var wing := (inner + span - gap) * 0.5
+	for block: Array in [[0, 0.0, inner + span, 60], [1, 0.0, inner + span, 60], [3, 0.0, inner + span, 60],
+			[2, -gap - wing, wing, 20], [2, gap + wing, wing, 20]]:
+		var side: int = block[0]
 		var p := GPUParticles3D.new()
-		p.amount = 60
+		p.amount = block[3]
 		p.lifetime = 1.4
 		p.explosiveness = 0.0
 		p.randomness = 1.0
 		p.local_coords = false
 		var pm := ParticleProcessMaterial.new()
 		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3(inner + span, hgt * 0.5, span * 0.5)
+		pm.emission_box_extents = Vector3(block[2], hgt * 0.5, span * 0.5)
 		pm.gravity = Vector3.ZERO
 		pm.direction = Vector3.UP
 		pm.initial_velocity_min = 0.0
@@ -339,17 +363,19 @@ func _build_flashes() -> void:
 		pm.scale_curve = ct
 		p.process_material = pm
 		var q := QuadMesh.new()
-		q.size = Vector2(0.18, 0.18)
+		q.size = Vector2(0.75, 0.75)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.albedo_color = Color(1.4, 1.4, 1.5)
+		mat.albedo_color = Color(3.2, 3.3, 3.6)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.disable_fog = true
 		mat.albedo_texture = _flash_texture()
 		q.material = mat
 		p.draw_pass_1 = q
 		var basis := Basis(Vector3.UP, side * PI / 2.0)
-		p.position = basis * Vector3(0, hgt * 0.5 + 1.6, inner + span * 0.5)
+		p.position = basis * Vector3(block[1], hgt * 0.5 + 1.6, inner + span * 0.5)
 		p.rotation.y = side * PI / 2.0
 		p.visibility_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
 		_cameras.add_child(p)
@@ -361,14 +387,15 @@ static var _flash_tex: Texture2D
 static func _flash_texture() -> Texture2D:
 	if _flash_tex == null:
 		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 1))
-		g.set_color(1, Color(1, 1, 1, 0))
+		# a hard spark in a wide glare
+		g.offsets = PackedFloat32Array([0.0, 0.10, 0.22, 0.55, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.03), Color(1, 1, 1, 0)])
 		var t := GradientTexture2D.new()
 		t.gradient = g
 		t.fill = GradientTexture2D.FILL_RADIAL
 		t.fill_from = Vector2(0.5, 0.5)
 		t.fill_to = Vector2(1.0, 0.5)
-		t.width = 32
-		t.height = 32
+		t.width = 64
+		t.height = 64
 		_flash_tex = t
 	return _flash_tex

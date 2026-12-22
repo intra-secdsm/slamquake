@@ -8,6 +8,9 @@ metres. RG is always a normal map and B the material's tone (0.5 = average):
   wood_detail      boards, 8 to a tile, running up the picture, A = how close the gap between two is
   folds_detail     creased cloth, for clothes seen from afar, A = how worn it is
   tread_detail     chequer plate, A = how high the bars stand
+  grille_detail    punched steel in front of a loudspeaker, A = 0 in the holes
+  brick_detail     a brick wall, B = the shade of each brick, A = 0 in the joints
+  sand_detail      sand with footprints blown soft, A = damp patches
 ring_canvas belongs to the ring alone, seen from above with the stage at the top:
   RG = normal of the folds and dents in the mat, B = scuffs and stains (1 = clean), A = how open it lies
 """
@@ -17,7 +20,7 @@ from . import raster
 from .physique import ramp
 from .textures import FOLDER, _cells
 
-METAL_TILE, CONCRETE_TILE, WEAVE_TILE, WOOD_TILE, TREAD_TILE, FOLDS_TILE = 0.5, 1.2, 0.03, 1.0, 0.16, 0.6     # metres one repeat covers
+METAL_TILE, CONCRETE_TILE, WEAVE_TILE, WOOD_TILE, TREAD_TILE, FOLDS_TILE, GRILLE_TILE, BRICK_TILE, SAND_TILE = 0.5, 1.2, 0.03, 1.0, 0.16, 0.6, 0.06, 1.0, 2.0     # metres one repeat covers
 CANVAS = 6.9
 
 
@@ -135,6 +138,48 @@ def build_folds(size=512):
     raster.write_png(FOLDER / "folds_detail.png", np.dstack([raster.slopes(0.030 * height, FOLDS_TILE), tone, raster.noise((size, size), 6, 79, 4)]))
 
 
+def build_grille(size=256):
+    y, x = np.mgrid[0:size, 0:size] / size * 8
+    x = x + 0.5 * (np.floor(y) % 2)
+    far = np.hypot(x % 1 - 0.5, y % 1 - 0.5)
+    steel = ramp((far - 0.33) / 0.10)
+    raster.write_png(FOLDER / "grille_detail.png", np.dstack([raster.slopes(0.0012 * steel, GRILLE_TILE), 0.08 + 0.62 * steel, steel]))
+
+
+def build_bricks(size=1024):
+    """Fourteen courses of four bricks to a metre."""
+    rng = np.random.default_rng(45)
+    y, x = np.mgrid[0:size, 0:size] / size
+    row = np.floor(y * 14).astype(int)
+    u = x * 4 + 0.5 * (row % 2)
+    brick = np.floor(u).astype(int) % 4 + row * 4
+    shade = rng.uniform(-0.13, 0.13, 56)[brick]
+    warp = (raster.noise((size, size), 48, 81, 3) - 0.5) * 0.006
+    dx, dy = np.minimum(u % 1, 1 - u % 1) * 0.25 + warp, np.minimum(y * 14 % 1, 1 - y * 14 % 1) / 14 + warp
+    face = ramp((np.minimum(dx, dy) - 0.0042) / 0.0045)
+    grit = raster.noise((size, size), 160, 82, 3)
+    height = 0.006 * face + 0.0016 * grit * face + 0.0010 * raster.noise((size, size), 30, 83, 3)
+    tone = np.clip(0.5 + shade + 0.30 * (grit - 0.5) - 0.25 * (1 - face), 0, 1)
+    raster.write_png(FOLDER / "brick_detail.png", np.dstack([raster.slopes(height, BRICK_TILE), tone, face]))
+
+
+def build_sand(size=1024):
+    rng = np.random.default_rng(46)
+    y, x = np.mgrid[0:size, 0:size] / size
+    drift = raster.noise((size, size), (7, 4), 91, 4)
+    ripples = np.sin(2 * np.pi * (14 * y + 1.6 * raster.noise((size, size), 5, 92, 3) + 2 * x)) * ramp((drift - 0.45) / 0.3)
+    prints = np.zeros((size, size))
+    for cx, cy, a in zip(rng.random(46), rng.random(46), rng.uniform(0, np.pi, 46)):
+        dx, dy = (x - cx + 0.5) % 1 - 0.5, (y - cy + 0.5) % 1 - 0.5
+        u, v = (dx * np.cos(a) + dy * np.sin(a)) / 0.062, (-dx * np.sin(a) + dy * np.cos(a)) / 0.024
+        r = np.sqrt(u ** 2 + v ** 2)
+        prints += -np.exp(-r ** 4) + 0.5 * np.exp(-((r - 1.25) / 0.25) ** 2)
+    grain = raster.noise((size, size), 300, 93, 2)
+    height = 0.035 * drift + 0.004 * ripples + 0.014 * np.clip(prints, -1, 0.6) + 0.0012 * grain
+    tone = np.clip(0.5 + 0.55 * (grain - 0.5) + 0.35 * (drift - 0.5) + 0.12 * np.clip(prints, -1, 1), 0, 1)
+    raster.write_png(FOLDER / "sand_detail.png", np.dstack([raster.slopes(height, SAND_TILE), tone, raster.noise((size, size), 3, 94, 5)]))
+
+
 def build_canvas(size=2048):
     """The mat of the ring: pulled tight and laced down round its edge, dented and scuffed in the middle."""
     rng = np.random.default_rng(44)
@@ -182,4 +227,4 @@ def build_canvas(size=2048):
     raster.write_png(FOLDER / "ring_canvas.png", np.dstack([normal, clean, np.clip(open_, 0, 1)]))
 
 
-JOBS = (build_metal, build_concrete, build_weave, build_wood, build_tread, build_folds, build_canvas)
+JOBS = (build_metal, build_concrete, build_weave, build_wood, build_tread, build_folds, build_grille, build_bricks, build_sand, build_canvas)

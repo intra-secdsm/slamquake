@@ -783,6 +783,74 @@ func test_arena_structure_does_not_shadow_the_ring() -> void:
 			assert_eq(mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s %s" % [venue, mesh.name])
 
 
+## Walls that face away from the ring vanish, and their lettering reads backwards.
+func test_the_house_faces_the_ring() -> void:
+	for venue in Venues.NAMES:
+		var scene: Node = load("res://assets/generated/arena%s.glb" % ("" if venue == "tv" else "_" + venue)).instantiate()
+		for mesh: MeshInstance3D in scene.find_children("arena*", "MeshInstance3D", true, false):
+			for i in mesh.mesh.get_surface_count():
+				if mesh.mesh.surface_get_material(i).resource_name not in ["led_board", "wall", "seat_riser", "window", "exit_sign", "brick", "pane"]:
+					continue
+				var arrays := mesh.mesh.surface_get_arrays(i)
+				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+				var away := 0
+				for k in points.size():
+					if normals[k].dot(Vector3(-points[k].x, 0.0, -points[k].z)) < 0.0:
+						away += 1
+				assert_eq(away, 0, "%s %s" % [venue, mesh.mesh.surface_get_material(i).resource_name])
+		scene.free()
+
+
+func test_lamps_shine_in_every_venue_and_hold_still_without_flashes() -> void:
+	for venue in Venues.NAMES:
+		var arena := Arena.new(venue)
+		add_child_autofree(arena)
+		assert_gt(arena.lamps.flares.multimesh.instance_count, 20, venue)
+		assert_gt(arena._trim.size(), 0, venue)
+		var beams := arena.lamps.beams.multimesh.instance_count
+		assert_true(beams == 0 if venue == "gym" else beams > 0, "%s has %d beams" % [venue, beams])
+		Settings.reduce_flashes = true
+		arena.intensity = 1.85
+		var clock := arena.lamps.clock
+		arena._process(0.5)
+		assert_eq(arena.lamps.level, 1.0)
+		assert_eq(arena.lamps.clock, clock)
+		Settings.reduce_flashes = false
+		arena._process(0.5)
+		assert_eq(arena.lamps.level, 1.85)
+
+
+func test_the_rig_clears_the_view_from_above() -> void:
+	var arena := Arena.new("tv")
+	add_child_autofree(arena)
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.position = Vector3(0, 4, 8)
+	arena._clear_view(camera)
+	assert_true(arena._overhead.visible)
+	camera.position.y = 9.4
+	arena._clear_view(camera)
+	assert_false(arena._overhead.visible)
+
+
+func test_nobody_stands_on_the_stairs() -> void:
+	var a: Dictionary = Ring.spec()["arena"]
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	assert_eq(Crowd.stairs(2, 8.0), [] as Array[float], "no stairs through the stage")
+	for spot in crowd._seat_positions():
+		var at := spot.origin
+		var side := (0 if at.z > 0.0 else 2) if absf(at.z) > absf(at.x) else (1 if at.x > 0.0 else 3)
+		var local := at.rotated(Vector3.UP, -side * PI / 2.0)
+		var row := roundi(at.y / float(a["row_rise"])) - 1
+		for x in Crowd.stairs(side, float(a["stands_inner"]) + (row + 1) * float(a["row_depth"])):
+			if absf(local.x - x) < float(a["stairs_half"]):
+				fail_test("a fan stands on the stairs at %s" % at)
+				return
+	pass_test("the stairs are clear")
+
+
 func test_show_lights_follow_the_count_and_respect_reduce_flashes() -> void:
 	await _start_match()
 	var lights := m.lighting

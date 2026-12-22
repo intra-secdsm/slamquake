@@ -10,6 +10,7 @@ uniform float metallic = 0.0;
 uniform float specular = 0.5;
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float glow = 0.0;
+uniform float uneven = 0.0;         // how much the glow differs from piece to piece, and across each
 
 uniform sampler2D detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec2 repeats = vec2(0.0);   // repeats of the detail per metre; 0 = none
@@ -23,11 +24,26 @@ uniform vec3 bare : source_color = vec3(0.55, 0.56, 0.58);
 
 uniform bool printed = false;       // UV2 is a place on this picture, which replaces the colour
 uniform sampler2D picture : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float lit = 0.0;            // how brightly the picture shines by itself
+
+// Cloth with a lamp at its foot for every whole step of UV2.x: one colour left of the ring, one right.
+uniform float uplight = 0.0;
+uniform vec3 uplight_left : source_color = vec3(1.0);
+uniform vec3 uplight_right : source_color = vec3(1.0);
+
+varying float across;
+
+void vertex() {
+	across = (MODEL_MATRIX * vec4(VERTEX, 1.0)).x;
+}
 
 void fragment() {
 	vec3 colour = albedo;
+	vec3 shine = emission * glow;
 	if (printed) {
-		colour *= texture(picture, UV2).rgb;
+		vec3 print = texture(picture, UV2).rgb;
+		colour *= print;
+		shine += print * lit;
 	}
 	colour *= 1.0 + variety * (COLOR.b - 0.5);
 	float rough = roughness;
@@ -35,6 +51,7 @@ void fragment() {
 	if (repeats.x > 0.0) {
 		vec4 d = texture(detail, UV * repeats);
 		float smudge = texture(detail, UV * repeats * 0.23 + 0.31).a;
+		shine *= mix(1.0, (0.12 + 1.5 * COLOR.b * COLOR.b) * (0.25 + 1.5 * d.b), uneven);
 		colour *= 1.0 + tone * (d.b - 0.5) + 0.5 * tone * (smudge - 0.5);
 		rough += polish * (smudge - 0.5) + 0.5 * polish * (0.5 - d.b);
 		vec2 n = (d.rg * 2.0 - 1.0) * relief;
@@ -52,5 +69,11 @@ void fragment() {
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	METALLIC = metal;
 	SPECULAR = specular;
-	EMISSION = emission * glow;
+	if (uplight > 0.0) {
+		float up = 1.0 - UV2.y;
+		float reach = (fract(UV2.x) - 0.5) / (0.16 + 0.42 * up);
+		float pool = exp(-reach * reach) * exp(-up * 2.1) * smoothstep(-0.02, 0.05, up);
+		shine += (colour + 0.012) * mix(uplight_left, uplight_right, step(0.0, across)) * pool * COLOR.r * uplight;
+	}
+	EMISSION = shine;
 }

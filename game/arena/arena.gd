@@ -1,16 +1,25 @@
 class_name Arena
 extends Node3D
 ## Everything around ringside: the generated arena (seating, stage, ramp, truss), the
-## crowd, the titantron and sweeping house lights. `heat` (0..1) drives the crowd's
-## excitement, their noise and how lively the lights are.
+## crowd, the titantron, the lamps with their beams and sweeping house lights. `heat` (0..1)
+## drives the crowd's excitement, their noise and how lively the lights are.
+
+## Lights in the building that brighten and dim with the show.
+const TRIM: Array[String] = ["led_pink", "led_cyan", "led_gold", "neon_pink", "neon_cyan", "logo_side", "logo_rim", "lens", "bulb"]
+const FAN_SPEED := 1.4
 
 var venue: String
-var _trim: Array[StandardMaterial3D] = []
+var _trim := {}                        # material: how brightly it glows by itself
+var _live: Array[ShaderMaterial] = []  # LED boards, flames and water, which follow the clock
+var _blades: Array[Node3D] = []
+var _overhead: Node3D                  # the rig over the ring
+var _picture: ShaderMaterial           # what the monitors show; kept as in Surfaces.dress()
 var _wash: Array[SpotLight3D] = []
 var intensity := 1.0
 
 var crowd: Crowd
 var titantron: Titantron
+var lamps: Lamps
 var heat := 0.3:
 	set(v):
 		heat = clampf(v, 0.0, 1.0)
@@ -33,7 +42,12 @@ func _ready() -> void:
 	# cast a lattice across the canvas. Only the ring and wrestlers cast shadows.
 	for mesh in house.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_colour_trim(mesh)
+		if mesh.name.begins_with("fan_blades"):
+			_blades.append(mesh)
+	_overhead = house.find_child("overhead", true, false)
+	_colour(Surfaces.dress(house))
+	lamps = Lamps.new(venue)
+	add_child(lamps)
 	crowd = Crowd.new()
 	crowd.venue = venue
 	var a: Dictionary = Ring.spec()["arena"]
@@ -53,6 +67,18 @@ func _ready() -> void:
 	mi.position = Vector3(0, (float(a["screen_bottom"]) + float(a["screen_top"])) / 2.0, -float(a["stage_back"]) + 0.36)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	# the commentators watch the same picture
+	var monitors := find_child("monitors", true, false) as MeshInstance3D
+	if monitors:
+		var picture := ShaderMaterial.new()
+		picture.shader = Surfaces.SHADER
+		picture.set_shader_parameter("albedo", Color.BLACK)
+		picture.set_shader_parameter("roughness", 0.2)
+		picture.set_shader_parameter("printed", true)
+		picture.set_shader_parameter("picture", titantron.get_texture())
+		picture.set_shader_parameter("lit", 1.1)
+		monitors.material_override = picture
+		_picture = picture
 	_build_lights()
 	heat = heat
 
@@ -76,18 +102,25 @@ static func path_height(z: float) -> float:
 	return float(a["stage_height"]) * clampf((-z - end) / (front - end), 0.0, 1.0)
 
 
-## Imported surfaces are shared by cached scenes. Only animate local overrides.
-func _colour_trim(mesh: MeshInstance3D) -> void:
-	for i in mesh.mesh.get_surface_count():
-		var src := mesh.mesh.surface_get_material(i) as StandardMaterial3D
-		if not src or src.resource_name not in ["led_pink", "led_cyan", "neon_pink", "neon_cyan"]:
-			continue
-		var mat := src.duplicate() as StandardMaterial3D
-		var color: Color = Venues.COLORS[venue][0 if src.resource_name.ends_with("pink") else 1]
-		mat.albedo_color = color
-		mat.emission = color
-		mesh.set_surface_override_material(i, mat)
-		_trim.append(mat)
+## The venue's two colours go on everything that glows, and on what lights up the drapes.
+func _colour(made: Dictionary) -> void:
+	var colours: Array = Venues.COLORS[venue]
+	for stuff: String in made:
+		var mat: ShaderMaterial = made[stuff]
+		if stuff.ends_with("_pink") or stuff == "logo_side":
+			mat.set_shader_parameter("emission", colours[0])
+			mat.set_shader_parameter("albedo", colours[0])
+		elif stuff.ends_with("_cyan"):
+			mat.set_shader_parameter("emission", colours[1])
+			mat.set_shader_parameter("albedo", colours[1])
+		if stuff in TRIM:
+			_trim[mat] = mat.get_shader_parameter("glow")
+		if Surfaces.LIVE.has(stuff):
+			mat.set_shader_parameter("colour_a", colours[0])
+			mat.set_shader_parameter("colour_b", colours[1])
+			_live.append(mat)
+		mat.set_shader_parameter("uplight_left", colours[0])
+		mat.set_shader_parameter("uplight_right", colours[1])
 
 
 func _build_lights() -> void:
@@ -121,14 +154,31 @@ func _process(delta: float) -> void:
 	if not Settings.reduce_flashes and venue != "gym":
 		_t += delta * (0.4 + heat * 1.2)
 	var level := 1.0 if Settings.reduce_flashes else intensity
-	for mat in _trim:
-		mat.emission_energy_multiplier = (4.0 if mat.resource_name.begins_with("neon") else 1.6) * level
+	for mat: ShaderMaterial in _trim:
+		mat.set_shader_parameter("glow", _trim[mat] * level)
+	for mat in _live:
+		mat.set_shader_parameter("clock", _t)
+		mat.set_shader_parameter("level", level)
+		mat.set_shader_parameter("heat", heat)
+	for blades in _blades:
+		if not Settings.reduce_flashes:
+			blades.rotate_object_local(Vector3.UP, delta * FAN_SPEED)
+	_clear_view(get_viewport().get_camera_3d())
+	lamps.clock = _t
+	lamps.level = level
 	crowd.house = level
 	for light in _wash:
 		light.light_energy = 6.0 * level
 	for i in _sweeps.size():
 		_sweeps[i].look_at(_sweep_target(i))
 		_sweeps[i].light_energy = (2.0 if venue == "gym" else 5.0) * level
+
+
+## The hard camera climbs above the rig to look down at the floor behind the ring. It looks down so steeply by then
+## that the rig is out of the picture when it goes.
+func _clear_view(camera: Camera3D) -> void:
+	if _overhead:
+		_overhead.visible = camera == null or camera.global_position.y < float(Ring.spec()["arena"]["truss_height"]) - 1.3
 
 
 ## Aim at seated rows on the square bowl. A circular path lights the empty
