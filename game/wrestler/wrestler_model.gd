@@ -7,9 +7,10 @@ extends Node3D
 const MODEL_SCENE := preload("res://assets/generated/wrestler.glb")
 const BODY := "res://assets/generated/wrestler_body.glb"
 const BODY_LOW := "res://assets/generated/wrestler_body_low.glb"     ## the same with a quarter of the triangles, for Low graphics
-const MANIFEST_PATH := "res://assets/generated/wrestler.json"
 const BODY_SHADER := preload("res://fx/wrestler_body.gdshader")
 const GEAR_SHADER := preload("res://fx/wrestler_gear.gdshader")
+const BODY_SHADER_LOW := preload("res://fx/wrestler_body_low.gdshader")
+const GEAR_SHADER_LOW := preload("res://fx/wrestler_gear_low.gdshader")
 const HAIR_SCENE := preload("res://assets/generated/hair.glb")
 const HAIR_SHADER := preload("res://fx/wrestler_hair.gdshader")
 const STRANDS := preload("res://assets/generated/textures/hair_strands.png")
@@ -56,7 +57,6 @@ const NORMALS_F := preload("res://assets/generated/textures/body_normal_f.png")
 const DEFINITION_M := preload("res://assets/generated/textures/body_definition_m.png")
 const DEFINITION_F := preload("res://assets/generated/textures/body_definition_f.png")
 
-static var _manifest: Dictionary = {}
 static var _waists: Dictionary = {}     # what each build adds to a belt
 
 @export var look: WrestlerLook:
@@ -117,8 +117,7 @@ func _ready() -> void:
 	skeleton.add_child(acting)
 	hands = HandPose.new()
 	skeleton.add_child(hands)
-	_body_mat.shader = BODY_SHADER
-	_gear_mat.shader = GEAR_SHADER
+	_choose_shaders()
 	for map: String in TEXTURES:
 		_paint(map, TEXTURES[map])
 	for mat: ShaderMaterial in [_hair_mat, _beard_mat]:
@@ -163,6 +162,11 @@ static func _hair_detail() -> float:
 	return 3.0 if Settings.high_quality else 1.0
 
 
+func _choose_shaders() -> void:
+	_body_mat.shader = BODY_SHADER if _high_quality else BODY_SHADER_LOW
+	_gear_mat.shader = GEAR_SHADER if _high_quality else GEAR_SHADER_LOW
+
+
 ## The meshes come in their own file, made for the same skeleton.
 func _load_parts() -> Node:
 	_high_quality = Settings.high_quality
@@ -184,6 +188,7 @@ func _apply_quality() -> void:
 		part.skin = mi.skin
 		_register_shapes(part)
 	parts.free()
+	_choose_shaders()
 	for part: MeshInstance3D in [_hair, _beard]:
 		part.lod_bias = _hair_detail()
 		_register_shapes(part)
@@ -537,9 +542,7 @@ func has_animation(anim_name: StringName) -> bool:
 
 
 static func manifest() -> Dictionary:
-	if _manifest.is_empty():
-		_manifest = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
-	return _manifest
+	return WrestlerManifest.data()
 
 
 ## Every part that has the shape follows: the lashes with the lids, a beard with the jaw.

@@ -108,7 +108,7 @@ static func options(slot_id: String) -> Array[String]:
 
 ## True when the move's animations are in the generated library.
 static func is_available(id: String) -> bool:
-	var anims: Dictionary = WrestlerModel.manifest()["animations"]
+	var anims: Dictionary = WrestlerManifest.data()["animations"]
 	if Grapples.ALL.has(id):
 		return anims.has(String(Grapples.ALL[id].get("anim", id)) + "_a")
 	if Strikes.ALL.has(id):

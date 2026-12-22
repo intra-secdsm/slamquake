@@ -32,6 +32,7 @@ static func heading(label: Label, width: float, px: int) -> void:
 	font.base_font = label.get_theme_default_font()
 	font.variation_embolden = 0.85
 	font.variation_transform = Transform2D(Vector2.RIGHT, Vector2(-0.13, 1), Vector2.ZERO)
+	Signs.lean(font)
 	label.add_theme_font_override("font", font)
 	label.add_theme_constant_override("outline_size", 0)
 	label.add_theme_color_override("font_color", Color.WHITE)

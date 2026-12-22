@@ -345,45 +345,51 @@ func _build_flashes() -> void:
 	for block: Array in [[0, 0.0, inner + span, 60], [1, 0.0, inner + span, 60], [3, 0.0, inner + span, 60],
 			[2, -gap - wing, wing, 20], [2, gap + wing, wing, 20]]:
 		var side: int = block[0]
-		var p := GPUParticles3D.new()
-		p.amount = block[3]
-		p.lifetime = 1.4
-		p.explosiveness = 0.0
-		p.randomness = 1.0
-		p.local_coords = false
-		var pm := ParticleProcessMaterial.new()
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3(block[2], hgt * 0.5, span * 0.5)
-		pm.gravity = Vector3.ZERO
-		pm.direction = Vector3.UP
-		pm.initial_velocity_min = 0.0
-		pm.initial_velocity_max = 0.0
-		var curve := Curve.new()
-		curve.add_point(Vector2(0.0, 1.0))
-		curve.add_point(Vector2(0.05, 0.0))
-		curve.add_point(Vector2(1.0, 0.0))
-		var ct := CurveTexture.new()
-		ct.curve = curve
-		pm.scale_curve = ct
-		p.process_material = pm
-		var q := QuadMesh.new()
-		q.size = Vector2(0.75, 0.75)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.albedo_color = Color(3.2, 3.3, 3.6)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.disable_fog = true
-		mat.albedo_texture = _flash_texture()
-		q.material = mat
-		p.draw_pass_1 = q
+		var p := flashes(Vector3(block[2], hgt * 0.5, span * 0.5), block[3])
 		var basis := Basis(Vector3.UP, side * PI / 2.0)
 		p.position = basis * Vector3(block[1], hgt * 0.5 + 1.6, inner + span * 0.5)
 		p.rotation.y = side * PI / 2.0
 		p.visibility_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
 		_cameras.add_child(p)
 		_flashes.append(p)
+
+
+## Cameras going off here and there in a box of seats.
+static func flashes(extents: Vector3, amount: int) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 1.4
+	p.explosiveness = 0.0
+	p.randomness = 1.0
+	p.local_coords = false
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = extents
+	pm.gravity = Vector3.ZERO
+	pm.direction = Vector3.UP
+	pm.initial_velocity_min = 0.0
+	pm.initial_velocity_max = 0.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 1.0))
+	curve.add_point(Vector2(0.05, 0.0))
+	curve.add_point(Vector2(1.0, 0.0))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.75, 0.75)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_color = Color(3.2, 3.3, 3.6)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.disable_fog = true
+	mat.albedo_texture = _flash_texture()
+	q.material = mat
+	p.draw_pass_1 = q
+	return p
 
 
 static var _flash_tex: Texture2D

@@ -96,7 +96,7 @@ static func dress(root: Node) -> Dictionary:
 	var made := {}
 	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
-			var plain := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+			var plain := mesh.mesh.surface_get_material(i)
 			if plain == null or not (MADE_OF.has(plain.resource_name) or LIVE.has(plain.resource_name)):
 				continue
 			if not made.has(plain.resource_name):
@@ -108,16 +108,14 @@ static func dress(root: Node) -> Dictionary:
 	return made
 
 
-static func material(plain: StandardMaterial3D) -> ShaderMaterial:
+## `plain` is what a model came with, as plain_materials.gd left it when the model was imported.
+static func material(plain: Material) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.resource_name = plain.resource_name
 	mat.shader = LIVE.get(plain.resource_name, SHADER)
-	mat.set_shader_parameter("albedo", plain.albedo_color)
-	mat.set_shader_parameter("roughness", plain.roughness)
-	mat.set_shader_parameter("metallic", plain.metallic)
-	if plain.emission_enabled:
-		mat.set_shader_parameter("emission", plain.emission)
-		mat.set_shader_parameter("glow", plain.emission_energy_multiplier)
+	for value: String in ["albedo", "roughness", "metallic", "emission", "glow"]:
+		if plain.has_meta(value):
+			mat.set_shader_parameter(value, plain.get_meta(value))
 	if LIVE.has(plain.resource_name):
 		if plain.resource_name == "led_board":
 			mat.set_shader_parameter("letters", BOARDS)

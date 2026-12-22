@@ -8,6 +8,8 @@ const TAG := 4
 const ARENA_ROW := 7
 const ROWS := 9
 const TAG_ORDER := [0, 2, 1, 3]   # Match order alternates teams.
+## What the player has chosen for the next match.
+const CHOICES := ["_mode", "_p1", "_p2", "_difficulty", "_rules", "_picks", "_humans"]
 
 var _mode := 0
 var _p1 := 0
@@ -30,30 +32,74 @@ var _pick_info: Label
 var _board: MatchBoard
 var _credits: CreditsScreen
 var _credits_button: Button
+static var _left := {}         # the choices and the row of the options that reload() returns to
+var in_steps := false          ## the loading screen builds the menu part by part, with build()
+var reloads := ShaderWarmup.works()      ## a change of the graphics goes through the loading screen
+var _parts: Array[Callable] = []
+var _total := 1
+var _layer: CanvasLayer
 
 
 func _ready() -> void:
+	Signs.learn()
 	_stage = MenuStage.new()
+	_stage.in_steps = true
 	add_child(_stage)
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	# the title has a filter over it, which has to be compiled before the arena keeps the graphics driver busy
+	_parts = [_stage.light.bind("tv"), _build_title_screen, _stage.open.bind("tv"), _stage.put_up_ring, _build_setup,
+		_build_editor, _stage.hire, _stage.hire, _finish]
+	_total = _parts.size()
+	if not in_steps:
+		while build():
+			pass
+		show_stage()
+
+
+## Build the next part of the menu. False when that was the last one.
+func build() -> bool:
+	(_parts.pop_front() as Callable).call()
+	return not _parts.is_empty()
+
+
+## How much of the menu is there, from 0 to 1.
+func built() -> float:
+	return 1.0 - float(_parts.size()) / _total
+
+
+## What the first match shows for the first time, out of sight in the 3D scene behind the menu.
+func warm_up(everything: bool) -> WarmUp:
+	var out := WarmUp.new(everything)
+	_stage.add_child(out)
+	return out
+
+
+## Everything is ready to be seen.
+func show_stage() -> void:
+	_stage.reveal()
+
+
+func _build_title_screen() -> void:
 	add_child(CrtOverlay.new())
 	AudioDirector.play_music("theme_menu", 1.0, true, AudioDirector.MENU_DB)
 	AudioDirector.crowd_ambience(true)
 	AudioDirector.set_crowd(0.35)
-
-	var layer := CanvasLayer.new()
-	add_child(layer)
 	_title_screen = _build_title()
-	layer.add_child(_title_screen)
+	_layer.add_child(_title_screen)
 	_credits = CreditsScreen.new()
 	_credits.closed.connect(func() -> void:
 		_options.visible = true
 		_credits_button.grab_focus())
-	layer.add_child(_credits)
+	_layer.add_child(_credits)
+
+
+func _build_setup() -> void:
 	_setup = Control.new()
 	_setup.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_setup.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_setup.visible = false
-	layer.add_child(_setup)
+	_layer.add_child(_setup)
 	_board = MatchBoard.new()
 	_setup.add_child(_board)
 	MenuPlate.mount(_setup, Rect2(40, 40, 760, 1000), MatchBoard.PINK)
@@ -122,20 +168,33 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 18)
 	box.add_child(hint)
-
-	_options = _build_options()
-	layer.add_child(_options)
-	_caw = CawEditor.new()
-	_caw.stage = _stage
-	layer.add_child(_caw)
-	_caw.closed.connect(_on_caw_closed)
 	for button in [start, career, caw, opts, quit]:
 		button.focus_entered.connect(_show_pick_info.bind(-1))
 	for i in ROWS:
 		_rows[i].focus_entered.connect(_show_pick_info.bind(i))
+
+
+func _build_editor() -> void:
+	_options = _build_options()
+	_layer.add_child(_options)
+	_caw = CawEditor.new()
+	_caw.stage = _stage
+	_layer.add_child(_caw)
+	_caw.closed.connect(_on_caw_closed)
+
+
+func _finish() -> void:
 	_mode = clampi(int(DevTools.get_arg("menu_mode", "0")), 0, MODES.size() - 1)   # dev: screenshot a mode
+	for key: String in CHOICES:
+		if _left.has(key):
+			set(key, _left[key])
 	_refresh()
-	if DevTools.has_arg("menu_mode"):
+	if _left.has("row"):
+		_show_setup()                    # the options open from there, with the chosen arena behind them
+		_show_options()
+		_opt_rows[_left["row"]].grab_focus()
+		_left.clear()
+	elif DevTools.has_arg("menu_mode"):
 		_show_setup()
 	elif DevTools.get_arg("menu", "") == "options":
 		_show_options()
@@ -432,12 +491,11 @@ func _refresh_options() -> void:
 
 
 func _on_option_input(event: InputEvent, i: int) -> void:
-	if event.is_action_pressed("ui_left"):
-		_change_option(i, -1)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_right"):
-		_change_option(i, 1)
-		get_viewport().set_input_as_handled()
+	for action: String in ["ui_left", "ui_right"]:
+		if event.is_action_pressed(action):
+			get_viewport().set_input_as_handled()      # first: the graphics option takes this menu out of the tree
+			_change_option(i, -1 if action == "ui_left" else 1)
+			return
 
 
 func _change_option(i: int, step: int) -> void:
@@ -447,6 +505,9 @@ func _change_option(i: int, step: int) -> void:
 		Settings.set(key, clampf(snappedf(float(v) + step * 0.1, 0.1), 0.0, 1.0))
 	else:
 		Settings.set(key, not v)
+	if key == "high_quality" and reloads:
+		_reload(i)
+		return
 	Settings.apply()
 	for c in get_children():
 		if c is CrtOverlay:
@@ -454,6 +515,18 @@ func _change_option(i: int, step: int) -> void:
 	AudioDirector.play("hit_light", Vector3.ZERO, -12.0)
 	_refresh_options()
 	_describe_option(i)
+
+
+## High and Low have different shaders. Making them takes seconds, in which the picture would stand still, so this goes
+## through the loading screen. It sets the new quality once this menu is gone, and comes back to the same row. Nothing is
+## saved before the player closes the options: whoever has to stop the game now gets the old quality back.
+func _reload(row: int) -> void:
+	for key: String in CHOICES:
+		_left[key] = get(key)
+	_left["row"] = row
+	var boot: Node = (load("res://ui/boot.tscn") as PackedScene).instantiate()
+	boot.again = true
+	get_tree().change_scene_to_node(boot)
 
 
 func _show_options() -> void:

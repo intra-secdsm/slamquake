@@ -3,7 +3,7 @@ class_name Roster
 ## then any created wrestlers (CawStore). All characters are original.
 ##   id: stable key (saves, career)   moves: Movesets slot -> move id   stats: see Stats
 ##   theme: music track   pyro: entrance pyrotechnics style   motif: titantron graphic
-##   style: how the CPU fights them (CpuController.STYLES)
+##   style: how the CPU fights them (Stats.STYLES)
 
 ## "champion" is earned in career mode (Unlocks "pyro_champion")
 const PYRO_STYLES := ["classic", "fireworks", "flames", "sparks", "none", "champion"]

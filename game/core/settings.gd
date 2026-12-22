@@ -22,10 +22,23 @@ var reduce_shake := false
 var reduce_flashes := false
 var high_quality := true    ## graphics: haze, ambient occlusion and 4x MSAA at full resolution (see read())
 
+var _started := false
+var _shadows: int = ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality")
+
 signal changed
 
 
 func _ready() -> void:
+	start()
+	apply()
+
+
+## Reads the options, and settles those that the engine's shaders depend on. ShaderWarmup calls this long before
+## _ready(), because no shader may be made before that.
+func start() -> void:
+	if _started:
+		return
+	_started = true
 	_copy_old_saves()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
@@ -37,7 +50,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		entrances = false
 		replays = false
-	apply()
+	_apply_to_shaders()
 
 
 func _copy_old_saves() -> void:
@@ -100,12 +113,26 @@ func apply() -> void:
 		root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
 		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else Viewport.SCALING_3D_MODE_FSR
 		root.scaling_3d_scale = 1.0 if high_quality else 0.75
-		RenderingServer.positional_soft_shadow_filter_set_quality(
-			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if high_quality else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-		# light that shines through the skin takes passes of its own over the whole picture
-		RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW if high_quality
-			else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
+		_apply_to_shaders()
 	changed.emit()
+
+
+## The part of the graphics quality that shaders and pipelines are made for. Changing it later throws away what has been
+## compiled, and the picture stops while that is made again.
+func _apply_to_shaders() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# the engine prepares its pipelines for the level in the project settings, whatever the window really uses: where
+	# they differ, everything is compiled again at the moment it is first seen
+	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d",
+		Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED)
+	var shadows := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if high_quality else RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	if shadows != _shadows:      # setting it throws all finished pipelines away, even when nothing changes
+		_shadows = shadows
+		RenderingServer.positional_soft_shadow_filter_set_quality(shadows)
+	# light that shines through the skin takes passes of its own over the whole picture
+	RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW if high_quality
+		else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
 
 
 ## The window mode the fullscreen option asks for, given the mode the window is in. Only

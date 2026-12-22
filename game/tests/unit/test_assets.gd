@@ -29,6 +29,20 @@ func test_skeleton_has_shared_rig_bones() -> void:
 		assert_gt(model.skeleton.find_bone(b), -1, "bone %s" % b)
 
 
+## The engine builds shaders and pipelines for whatever material a model brings along, and the first start would wait for
+## them, though the game puts its own materials over them. A new model needs the import script, too.
+func test_models_are_imported_without_their_materials() -> void:
+	for file in ResourceLoader.list_directory("res://assets/generated/"):
+		if file.get_extension() != "glb":
+			continue
+		var scene: Node = load("res://assets/generated/" + file).instantiate()
+		for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh.mesh.get_surface_count():
+				var stub := mesh.mesh.surface_get_material(i) as ShaderMaterial
+				assert_true(stub != null and stub.shader == null, "%s: %s needs arena/plain_materials.gd as its import script" % [file, mesh.name])
+		scene.free()
+
+
 func test_body_has_blend_shapes_from_manifest() -> void:
 	for shape in WrestlerModel.manifest()["blend_shapes"]:
 		assert_gt(model.body.find_blend_shape_by_name(shape), -1, "blend shape %s" % shape)

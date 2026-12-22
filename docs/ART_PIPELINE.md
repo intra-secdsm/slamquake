@@ -386,6 +386,34 @@ Keep one-shot materials shared in `game/fx/hit_fx.gd` and animate shader paramet
 per instance. Run `tools/test.sh --fixed-fps 60 -gselect=test_match` to check
 contact, pause behaviour and the timing of finisher effects.
 
+## Shaders and loading
+
+A shader that is compiled in the middle of a match stops the picture, and the first 3D picture needs nearly all of them. So
+they are made before anyone can see them:
+
+- `tools/export.sh` compiles them into the builds. It finds them in `game/fx/shader_list.tres`, one material for each.
+- `game/ui/boot.gd` gets the game ready behind the box art, one part per frame so that the screen keeps moving: the files
+  (`MenuLoader`), the shaders on another thread (`ShaderWarmup`), the main menu, and what the first match shows for the
+  first time (`WarmUp`). `PoolIdle` tells when the graphics driver has compiled the rest of it.
+- High and Low have different shaders for skin and clothes. Light shines through the skin on High, and one shader with
+  `SSS_STRENGTH` in it makes the engine compile 20 more variants of every shader there is. Changing the option goes
+  through the loading screen again.
+- Without Vulkan or Direct3D 12 the engine falls back to OpenGL, which compiles a shader when it first draws something
+  with it. There the first start puts one thing more into the picture per frame, behind the box art.
+
+To add a `.gdshader`:
+
+1. Put a `ShaderMaterial` with it into `shader_list.tres`.
+2. Name it in `ShaderWarmup`: under `MENU`, `MATCH`, or `RARE` if not every session shows it. Tests fail if you forget
+   either of these.
+3. If a match or a wrestler shows it first, give `WarmUp` something small that uses it.
+
+`--load_times` prints when each step was over and how long its longest frame took. Try it on an exported build, once with
+empty shader caches: the game's own in `user://shader_cache` and `user://vulkan`, and the graphics driver's.
+
+The scripts of the loading screen and the autoloads must not name a class that preloads models or textures, like
+`WrestlerModel` or `MatchBoard`. Everything would be loaded before the title is up. `tests/exit_probe.gd` checks this.
+
 ## Ring, props and arena
 
 `solids.py` makes these from rounded boxes, turned profiles, bent pipes, plates and draped sheets. Every shape
@@ -402,8 +430,12 @@ a material:
 
 1. Give it an entry in the script's table and use its name in the builder.
 2. List it under `MADE_OF` in `surfaces.gd` with one of the kinds in `STUFF`. A test fails if you forget. Undressed
-   meshes show their vertex colours, which look magenta.
+   meshes are plain grey.
 3. If it carries a picture, add it to `PRINTED` too.
+
+The importer leaves only stand-ins for the materials in the `.glb` files (`game/arena/plain_materials.gd`). The game never
+draws with the real ones, and the engine would compile a shader for each kind as soon as a model is loaded. A new model
+with meshes needs that import script too, and a test says so.
 
 Signs, banners, pad covers and the chair's back share one sheet, `signs.png`. `artwork.SIGNS` says where each one is
 on it. Draw a new one with a `_sign()` function, and place it with `solids`' printed panels. The lettering is outlines

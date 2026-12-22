@@ -10,6 +10,8 @@ const HELP := {
 	"toughness": "damage taken, kicking out",
 	"charisma": "momentum from offence and taunts",
 }
+## How the CPU fights (CpuController.STYLES says what each one likes to do).
+const STYLES := ["brawler", "highflyer", "powerhouse", "technician", "showman"]
 const MIN := 1
 const MAX := 5
 const BUDGET := 12
@@ -69,3 +71,22 @@ static func reversal(s: Dictionary) -> float:
 
 static func momentum(s: Dictionary) -> float:
 	return 1.0 + 0.2 * (int(s.get("charisma", 3)) - 3)
+
+
+## The style for a roster entry: its own, or one read from a created wrestler's stats.
+static func style_for(entry: Dictionary) -> String:
+	if entry.get("style", "") in STYLES:
+		return entry["style"]
+	var st: Dictionary = entry.get("stats", {})
+	var power := int(st.get("power", 3))
+	var quick := int(st.get("speed", 3))
+	var charisma := int(st.get("charisma", 3))
+	if quick >= 4 and quick > power:
+		return "highflyer"
+	if power >= 4 and power > quick:
+		return "powerhouse" if int(st.get("toughness", 3)) >= 3 else "brawler"
+	if charisma >= 4:
+		return "showman"
+	if int(st.get("toughness", 3)) >= 4:
+		return "technician"
+	return "brawler"

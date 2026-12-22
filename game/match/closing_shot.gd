@@ -5,6 +5,8 @@ extends Node3D
 
 # The first sustained chord of title_theme() starts 1.5 beats into the fanfare.
 const REVEAL := 1.5 * 60.0 / 126.0
+static var _foil: QuadMesh
+
 var portraits: Array[WrestlerModel] = []
 var _camera := Camera3D.new()
 var _height := 0.0
@@ -79,17 +81,23 @@ func _frame(t: float) -> void:
 	_camera.look_at_from_position(to_global(eye), to_global(Vector3.UP * _height * lerpf(1.2, 1.42, t)))
 
 
+## One piece of confetti. Shared, so that its shader is compiled once.
+static func foil() -> QuadMesh:
+	if _foil == null:
+		_foil = QuadMesh.new()
+		_foil.size = Vector2(0.035, 0.075)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_foil.material = mat
+	return _foil
+
+
 func _confetti(accent: Color, champion: bool) -> void:
-	var foil := QuadMesh.new()
-	foil.size = Vector2(0.035, 0.075)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	foil.material = mat
 	for side in [-1, 1]:
 		var burst := CPUParticles3D.new()
-		burst.mesh = foil
+		burst.mesh = foil()
 		burst.amount = 100 if Settings.high_quality else 36
 		burst.one_shot = true
 		burst.lifetime = 3.0

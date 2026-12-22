@@ -53,8 +53,14 @@ static func scene(id: String) -> PackedScene:
 	return load("res://assets/generated/arena%s.glb" % ("" if id == "tv" else "_" + id))
 
 
+## The model shown last. On the way from the menu into the ring, and back, the old scene is gone before the new one is
+## built: without this the same arena would be loaded again each time.
+static var _latest: PackedScene
+
+
 func _ready() -> void:
-	var house := scene(venue).instantiate()
+	_latest = scene(venue)
+	var house := _latest.instantiate()
 	add_child(house)
 	# The angled ring key sits above the lighting truss, so the house would
 	# cast a lattice across the canvas. Only the ring and wrestlers cast shadows.

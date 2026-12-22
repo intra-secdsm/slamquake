@@ -676,20 +676,6 @@ func _tag_team(w: Wrestler, target: Wrestler, delta: float) -> bool:
 	return false
 
 
-## The style for a roster entry: its own, or one read from a created wrestler's stats.
+## The style for a roster entry (see Stats.style_for).
 static func style_for(entry: Dictionary) -> String:
-	if STYLES.has(entry.get("style", "")):
-		return entry["style"]
-	var st: Dictionary = entry.get("stats", {})
-	var power := int(st.get("power", 3))
-	var speed := int(st.get("speed", 3))
-	var charisma := int(st.get("charisma", 3))
-	if speed >= 4 and speed > power:
-		return "highflyer"
-	if power >= 4 and power > speed:
-		return "powerhouse" if int(st.get("toughness", 3)) >= 3 else "brawler"
-	if charisma >= 4:
-		return "showman"
-	if int(st.get("toughness", 3)) >= 4:
-		return "technician"
-	return "brawler"
+	return Stats.style_for(entry)

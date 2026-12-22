@@ -82,7 +82,7 @@ const ALL := {
 
 static func get_move(id: String) -> Dictionary:
 	var m: Dictionary = ALL[id].duplicate()
-	var anims: Dictionary = WrestlerModel.manifest()["animations"]
+	var anims: Dictionary = WrestlerManifest.data()["animations"]
 	var base: String = m.get("anim", id)
 	var a: Dictionary = anims[base + "_a"]
 	var d: Dictionary = anims[base + "_d"]

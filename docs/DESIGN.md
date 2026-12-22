@@ -25,7 +25,7 @@
 ```
 slamquake/
   game/                     Godot project (project.godot)
-    core/                   autoloads: GameState, InputRouter, AudioDirector, Settings, DevTools
+    core/                   autoloads: GameState, InputRouter, AudioDirector, Settings, ShaderWarmup, DevTools
     wrestler/               Wrestler (state machine, moves, damage), model/look, player + CPU controllers
     match/                  Match (rules: pin/count-out/DQ, tag), Referee, broadcast camera, entrances, replay
     ring/ props/            ring, ropes, steel steps; chair, folding table
@@ -228,7 +228,7 @@ M3 is the key gate: the core grapple and animation approach must feel good there
     - sinking into the canvas
     - throws landing inside the barricade
   - **RC1 playtest fixes (v1.0-rc2):**
-    - Loading: a boot scene (`ui/boot.tscn`) shows the box art straight after the engine splash and loads the menu in the background. The title (`LoadingCover`) stays over the menu until frames run smoothly: at least 1.5 s, at most 8 s.
+    - Loading: a boot scene (`ui/boot.tscn`) shows the box art straight after the engine splash and loads the menu in the background. The title (`LoadingCover`) stays over the menu until frames run smoothly.
     - Music: front-end music starts at a fixed menu level (`AudioDirector.MENU_DB`, −9 dB), from the loading screen on.
     - Menus: clicking a "◀ value ▶" row steps toward the arrow you clicked (`ArrowClick`).
     - Referee: picks a spot a few paces from everyone, wherever the action is, rather than always behind it.
@@ -237,5 +237,9 @@ M3 is the key gate: the core grapple and animation approach must feel good there
   - **Ring, props and arenas:** real materials laid over every object in metres, printed artwork from one lettering, and lamps with visible beams.
   - **Crowd:** dressed people with a skeleton's movements, stored in a texture.
   - **Lighting:** the lamps over the ring leave the house dark, so the wrestlers stand out from the stands.
-  - **Graphics option:** Low also loads wrestlers with a quarter of the triangles and simpler fans.
-  - **Cost:** measured in a tag match at 1080p on an RTX 4090, the GPU averages 4.5–4.9 ms per frame on High (1.09: 5.0–5.2 ms) and 3.2–3.3 ms on Low. The exported game grew from 110 MB to 255 MB.
+  - **Graphics option:** Low also loads wrestlers with a quarter of the triangles and simpler fans. Laptops start on Low.
+  - **Loading:** the box art has a strip under it with a meter, the step that is going on and jokes in between
+    (`LoadingStrip`). The game loads one part per frame behind it, and the menu fades in when the graphics driver has
+    compiled everything (`ui/boot.gd`). On an RTX 4090 that takes 3.5 s on High and 2.7 s on Low (1.09: 5 s), and the
+    first time 11 s and 7 s (1.09: 10 s). With four processor threads the first time takes 19 s and 11 s.
+  - **Cost:** measured in a tag match at 1080p on an RTX 4090, the GPU averages 4.5–4.9 ms per frame on High (1.09: 5.0–5.2 ms) and 3.2–3.3 ms on Low. The exported game grew from 110 MB to 286 MB.

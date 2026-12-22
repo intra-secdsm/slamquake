@@ -29,18 +29,34 @@ carry over as they are.
 - **The ring is bright and the house is dark,** so the wrestlers stand out. Ring lamps cast softer shadows.
 - **A clear view.** Roofs, lamps and walls no longer hide the wrestlers when the camera pulls back.
 
+### Loading
+- **The loading screen says what is going on.** A meter runs under the box art, and so do the latest rumours from
+  backstage. Splines are reticulated.
+- **The game starts faster,** on Low most of all. Only the first start of a new version takes longer, while your graphics
+  driver gets to know it. The meter keeps moving.
+- **No more hiccups in the first match.** Pyro, hits and everything else are ready before the menu opens.
+- Changing the Graphics option goes through the loading screen, too.
+
 ### Performance
 - **Graphics: Low** also uses lighter wrestlers and simpler fans.
 - **Laptops start on Low.** High needs a graphics card now, so on built-in graphics the game picks Low by itself,
   also when 1.09 had saved High. You can change it in Options.
-- The game is a bigger download: about 190 MB in place of 75 MB.
+- The game is a bigger download: about 215 MB in place of 75 MB.
+
+### Fixes
+- **Quitting always works.** With eight processor threads or fewer the game could hang if you quit soon after its first
+  start.
 
 ### For developers
 - `tools/build_assets.sh` has the new targets `body`, `hair`, `textures` and `crowd`. It refuses names it doesn't
   know, and `--quick` is gone.
 - `--low` starts any scene with Low graphics. `look_lineup.tscn` takes `--arena`, `--labels=0` and `--anim=rest`,
   and like `env_shots.tscn` in every setup, `--from`, `--to` and `--fov`.
-- 19 more tests cover the garments, belts, materials, lighting, camera view, broken table, Low graphics and who starts on it.
+- `tools/export.sh` compiles the shaders into the builds, which takes a desktop session or `xvfb`. A new shader has to be
+  listed in two places (see `docs/ART_PIPELINE.md`), and tests tell you if you forget.
+- `--load_times` prints how long each step of the loading takes.
+- 31 more tests cover the garments, belts, materials, lighting, camera view, broken table, loading, Low graphics and who
+  starts on it.
 - `docs/ART_PIPELINE.md` describes how all of it is made.
 
 ## 1.09 (2026-12-18)

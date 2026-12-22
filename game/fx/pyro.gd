@@ -12,6 +12,9 @@ extends Node3D
 const SHOW_TIME := {"classic": 1.8, "fireworks": 2.6, "flames": 2.3, "sparks": 2.4, "none": 2.2, "champion": 2.6}
 const LIFETIME := {"classic": 4.0, "fireworks": 5.5, "flames": 4.0, "sparks": 5.0, "none": 3.4, "champion": 5.5}
 
+static var _kept: Array[Material] = []      # from prewarm(): a shader stays compiled as long as a material uses it
+static var _flame: QuadMesh                 # the picture on it is painted pixel by pixel, once
+
 var _glow: OmniLight3D       ## flames: heat glow that flickers while the jets burn
 var _glow_level := 0.0
 
@@ -42,6 +45,27 @@ static func fire(parent: Node, at: Vector3, color: Color, style: String = "class
 	return p
 
 
+## Get a style ready without showing it. Each has particle shaders of its own, which the graphics driver starts to compile
+## on another thread as soon as an emitter exists: the flames take it a second and a half with empty shader caches, and
+## the first frame of a show would stand still for as long. `parent` has to be hidden.
+static func prewarm(parent: Node3D, style: String) -> void:
+	var p := Pyro.new()
+	parent.add_child(p)
+	match style:
+		"classic":
+			p._fountain(Vector3.ZERO, Color.WHITE)
+			p._burst(Vector3.ZERO, Color.WHITE)
+		"fireworks":
+			p._shell(Vector3.ZERO, Vector3.ZERO, Color.WHITE)
+			p._star_burst(Vector3.ZERO, Color.WHITE)
+		"flames":
+			p.add_child(p._flame_jet(Color.WHITE, p._flame_mesh()))
+		"sparks":
+			p._sparks(Color.WHITE)
+	for emitter: GPUParticles3D in p.find_children("*", "GPUParticles3D", true, false):
+		_kept.append_array([emitter.process_material, (emitter.draw_pass_1 as QuadMesh).material])
+
+
 static func show_time(style: String) -> float:
 	return SHOW_TIME.get(style, SHOW_TIME["classic"])
 
@@ -58,7 +82,7 @@ func _classic(color: Color, width: float) -> void:
 		_fountain(Vector3(sx * width * 0.5, 0, 0), color)
 	_burst(Vector3(0, 6.5, -1.0), color)
 	_flash(Vector3(0, 2.5, 0.5), color.lerp(Color.WHITE, 0.5), 14.0, 14.0, 0.8)
-	AudioDirector.play("pyro", global_position + Vector3.UP * 2.0, 4.0, 0.02)
+	_sound("pyro", global_position + Vector3.UP * 2.0, 4.0, 0.02)
 
 
 func _fountain(offset: Vector3, color: Color) -> void:
@@ -138,7 +162,7 @@ func _shell(from: Vector3, to: Vector3, color: Color) -> void:
 	trail.draw_pass_1 = _spark_mesh(Color(1, 0.8, 0.5), 0.08)
 	trail.visibility_aabb = AABB(Vector3(-4, -10, -4), Vector3(8, 14, 8))
 	add_child(trail)
-	AudioDirector.play("whoosh", to_global(from), -6.0, 0.25)
+	_sound("whoosh", to_global(from), -6.0, 0.25)
 	var tw := create_tween()
 	tw.tween_property(trail, "position", to, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(trail.set_emitting.bind(false))
@@ -191,7 +215,7 @@ func _star_burst(at: Vector3, color: Color) -> void:
 	add_child(stars)
 	stars.sub_emitter = stars.get_path_to(glitter)
 	_flash(at, color.lerp(Color.WHITE, 0.3), 9.0, 16.0, 0.7)
-	AudioDirector.play("pyro", to_global(at), -3.0, 0.15)
+	_sound("pyro", to_global(at), -3.0, 0.15)
 	var tw := create_tween()
 	tw.tween_callback(stars.queue_free).set_delay(stars.lifetime + 0.1)
 	tw.tween_callback(glitter.queue_free).set_delay(glitter.lifetime + 0.1)
@@ -227,8 +251,8 @@ func _flames(color: Color, width: float) -> void:
 	tw.tween_property(_glow, "position:x", 0.0, 0.1)
 	tw.tween_property(self, "_glow_level", 6.0, 0.1)
 	tw.tween_property(self, "_glow_level", 0.0, 1.0).set_delay(0.5)
-	AudioDirector.play("pyro", global_position + Vector3.UP * 2.0, -2.0, 0.05)
-	create_tween().tween_callback(AudioDirector.play.bind("pyro", global_position + Vector3.UP * 2.0, 4.0, 0.03)) \
+	_sound("pyro", global_position + Vector3.UP * 2.0, -2.0, 0.05)
+	create_tween().tween_callback(_sound.bind("pyro", global_position + Vector3.UP * 2.0, 4.0, 0.03)) \
 		.set_delay(1.65)
 
 
@@ -237,7 +261,7 @@ func _burn(jet: GPUParticles3D, delay: float, length: float, whoosh: bool = true
 	var tw := create_tween()
 	tw.tween_callback(jet.set_emitting.bind(true)).set_delay(delay)
 	if whoosh:
-		tw.tween_callback(AudioDirector.play.bind("whoosh", jet.global_position + Vector3.UP, -9.0, 0.2))
+		tw.tween_callback(_sound.bind("whoosh", jet.global_position + Vector3.UP, -9.0, 0.2))
 	tw.tween_callback(jet.set_emitting.bind(false)).set_delay(length)
 
 
@@ -324,7 +348,7 @@ func _sparks(color: Color) -> void:
 	tw.tween_property(pm, "emission_box_extents:x", half, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(g.set_emitting.bind(false)).set_delay(2.3)
 	_flash(g.position + Vector3(0, -3.0, 1.0), color.lerp(Color.WHITE, 0.6), 5.0, 12.0, 2.8)
-	AudioDirector.play("pyro", to_global(g.position), -4.0, 0.05)
+	_sound("pyro", to_global(g.position), -4.0, 0.05)
 
 
 # ---------------------------------------------------------------- none: lights only
@@ -365,6 +389,12 @@ func _aim(at: Vector3, spot: SpotLight3D) -> void:
 
 # ---------------------------------------------------------------- shared
 
+## The noise of it, unless this is only a rehearsal (prewarm).
+func _sound(sound: String, at: Vector3, volume_db: float, pitch_vary: float) -> void:
+	if is_visible_in_tree():
+		AudioDirector.play(sound, at, volume_db, pitch_vary)
+
+
 ## A burst of light that fades out (after `delay`).
 func _flash(offset: Vector3, color: Color, energy: float, light_range: float, fade: float, delay: float = 0.0) -> void:
 	var l := OmniLight3D.new()
@@ -404,6 +434,8 @@ func _spark_mesh(color: Color, size: float) -> QuadMesh:
 
 ## A tapered, curling flame with a hot core. All six emitters share the same quad.
 func _flame_mesh() -> QuadMesh:
+	if _flame:
+		return _flame
 	var image := Image.create(32, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		var h := 1.0 - y / 63.0
@@ -417,6 +449,7 @@ func _flame_mesh() -> QuadMesh:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.52, 1.4)
 	q.material = mat
+	_flame = q
 	return q
 
 

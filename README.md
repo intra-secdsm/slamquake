@@ -129,6 +129,8 @@ godot -e --path game       # open the editor
 
 Pinned tool versions live in [`tools/versions.env`](tools/versions.env).
 `tools/export.sh [Linux|Windows]` builds standalone executables into `build/`.
+Run it in a desktop session, or install `xvfb` and `mesa-vulkan-drivers`: it compiles the shaders into the builds, for
+which Godot needs a display and a Vulkan driver.
 
 ## Controls
 

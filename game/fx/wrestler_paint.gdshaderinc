@@ -947,7 +947,9 @@ void fragment() {
 	METALLIC = 0.55 * foil + 0.85 * plate * (1.0 - mask_m);
 #endif
 	SPECULAR = spec;
+#ifndef NO_SCATTERING
 	SSS_STRENGTH = sss;
+#endif
 	RIM = rim_strength * (1.0 - 0.55 * exposed) * (1.0 - 0.65 * foil) * open_;
 	RIM_TINT = 0.6;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
