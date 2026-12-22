@@ -22,6 +22,9 @@ Six new wrestlers: Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Fl
 each with their own finisher, entrance and victory pose. Created wrestlers can use their new
 hairstyles, masks, patterns and themes.
 
+1.09.1 fixes three bugs: a crash when you left the first page of the career with Esc or B, a hang when
+you quit soon after the first start, and analog sticks that jumped several choices at once in the menus.
+
 ![Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Flint and Lucien Frost](docs/img/wrestlers-1.09.png)
 ![The six new finishers: Clock Out, Death Knell, Full Bloom, Overdrive, Hammer Fall and Cold Front](docs/img/finishers-1.09.png)
 

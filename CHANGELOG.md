@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.09.1 (2026-12-22)
+
+Three bug fixes. Nothing else has changed, and 1.09 career, Create-a-Wrestler and settings files
+carry over as they are.
+
+### Fixes
+- **Esc and B no longer crash the game on the first page of the career.** They lead back to the main
+  menu.
+- **One push of an analog stick is one step in the menus.** It could jump several wrestlers, letters
+  or settings at once.
+- **The game no longer hangs when you quit soon after its first start.** This happened mostly on
+  computers with eight processor threads or fewer. Closing it that early can still take a few seconds.
+
+### For developers
+- A new test and two more cases of the start-up test cover these fixes.
+
 ## 1.09 (2026-12-18)
 
 Six new wrestlers join the roster, each with a finisher, entrance theme and victory pose of their
