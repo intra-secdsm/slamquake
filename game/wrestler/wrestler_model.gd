@@ -1,25 +1,47 @@
 class_name WrestlerModel
 extends Node3D
-## Visual wrestler: the generated rig/body with a WrestlerLook applied and an
-## AnimationPlayer whose loop flags come from the generated manifest.
+## Visual wrestler: the generated skeleton and its animations (wrestler.glb), wearing the generated
+## body, face and hair (wrestler_body.glb) with a WrestlerLook applied. The AnimationPlayer's loop
+## flags come from the generated manifest.
 
 const MODEL_SCENE := preload("res://assets/generated/wrestler.glb")
+const BODY_SCENE := preload("res://assets/generated/wrestler_body.glb")
 const MANIFEST_PATH := "res://assets/generated/wrestler.json"
 const BODY_SHADER := preload("res://fx/wrestler_body.gdshader")
+const GEAR_SHADER := preload("res://fx/wrestler_gear.gdshader")
+const HAIR_SCENE := preload("res://assets/generated/hair.glb")
 const HAIR_SHADER := preload("res://fx/wrestler_hair.gdshader")
+const STRANDS := preload("res://assets/generated/textures/hair_strands.png")
 const EYES_SHADER := preload("res://fx/wrestler_eyes.gdshader")
+const MOUTH_SHADER := preload("res://fx/wrestler_mouth.gdshader")
+const LASH_SHADER := preload("res://fx/wrestler_lashes.gdshader")
 const CREST_SCENE := preload("res://assets/generated/quetzal_crest.glb")
 const CREST_SHADER := preload("res://fx/quetzal_crest.gdshader")
 const OVERCLOCK_SCENE := preload("res://assets/generated/overclock.glb")
 const OPTIC_SHADER := preload("res://fx/overclock_optic.gdshader")
-const SURGE_SHADER := preload("res://fx/overclock_hair.gdshader")
 
 const BELTS := preload("res://assets/generated/belts.glb")
 const BELT_SHADER := preload("res://fx/title_belt.gdshader")
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
-const LOCKS := ["tempest", "dynamo", "flare", "gambit", "breaker", "riot", "stringy", "raven", "rosette", "hotrod", "crucible", "glacier"]
+## The styles worn over a shorn scalp.
+const UNDERCUTS := ["buzz", "mohawk", "flattop", "spiky", "surge", "dynamo", "riot", "crucible", "glacier"]
+## Streaks that don't take the colour of the trim.
+const STREAKS := {"surge": Color(0.29, 0.035, 0.73)}
 const FULL_COVERS := ["quetzal", "eclipse"]
+## Garments with a mesh of their own (blender/wrestle_gen/gear.py).
+const GARMENTS := ["boots", "kneepads", "elbowpads", "wristbands", "guards", "cuffs", "shirt"]
+## Shared by every wrestler's skin and clothes (blender/wrestle_gen/textures.py).
+const TEXTURES := {
+	"body_mask": preload("res://assets/generated/textures/body_mask.png"),
+	"body_mask2": preload("res://assets/generated/textures/body_mask2.png"),
+	"cloth_folds": preload("res://assets/generated/textures/cloth_folds.png"),
+	"skin_detail": preload("res://assets/generated/textures/skin_detail.png"),
+	"cloth_detail": preload("res://assets/generated/textures/cloth_detail.png"),
+	"leather_detail": preload("res://assets/generated/textures/leather_detail.png"),
+}
+const NORMALS_M := preload("res://assets/generated/textures/body_normal_m.png")
+const NORMALS_F := preload("res://assets/generated/textures/body_normal_f.png")
 
 static var _manifest: Dictionary = {}
 
@@ -34,10 +56,13 @@ var anim_player: AnimationPlayer
 var pair_pose: PairPose
 var acting: WrestlerActing
 var contact_fall: ContactFall
+var hands: HandPose
 var body: MeshInstance3D
-var _hair: Dictionary = {}   # style -> MeshInstance3D
-var _facial: Dictionary = {}   # facial hair style -> MeshInstance3D
+var _hair := MeshInstance3D.new()
+var _beard := MeshInstance3D.new()
+var _garments: Dictionary = {}   # garment -> MeshInstance3D
 var _body_mat := ShaderMaterial.new()
+var _gear_mat := ShaderMaterial.new()
 var _belt := 0                 # championship belt worn (see set_belt)
 var _belt_mount: BoneAttachment3D
 var _world_title: MeshInstance3D
@@ -45,10 +70,12 @@ var _tag_title: MeshInstance3D
 var _hair_mat := ShaderMaterial.new()
 var _beard_mat := ShaderMaterial.new()
 var _eyes_mat := ShaderMaterial.new()
+var _mouth_mat := ShaderMaterial.new()
+var _lash_mat := ShaderMaterial.new()
+var _shaped: Dictionary[String, Array] = {}   # blend shape -> [mesh, index] of every part that has it
 var _head_mount: BoneAttachment3D
 var _crest: Node3D
 var _optic: MeshInstance3D
-var _surge: MeshInstance3D
 var _headliners: Dictionary[String, MeshInstance3D] = {}
 var _headliner_mat: ShaderMaterial
 var _crest_mat: ShaderMaterial
@@ -65,32 +92,61 @@ func _ready() -> void:
 	add_child(_model)
 	skeleton = _model.find_child("Skeleton3D", true, false)
 	anim_player = _model.find_child("AnimationPlayer", true, false)
+	_dress_skeleton()
 	pair_pose = PairPose.new()
 	pair_pose.player = anim_player
 	skeleton.add_child(pair_pose)
 	acting = WrestlerActing.new()
 	skeleton.add_child(acting)
+	hands = HandPose.new()
+	skeleton.add_child(hands)
 	_body_mat.shader = BODY_SHADER
-	_hair_mat.shader = HAIR_SHADER
-	_beard_mat.shader = HAIR_SHADER
+	_gear_mat.shader = GEAR_SHADER
+	for map: String in TEXTURES:
+		_paint(map, TEXTURES[map])
+	for mat: ShaderMaterial in [_hair_mat, _beard_mat]:
+		mat.shader = HAIR_SHADER
+		mat.set_shader_parameter("strands", STRANDS)
 	_eyes_mat.shader = EYES_SHADER
-	for mi in skeleton.find_children("*", "MeshInstance3D", true, false):
+	_mouth_mat.shader = MOUTH_SHADER
+	_lash_mat.shader = LASH_SHADER
+	for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		if n == "body":
 			body = mi
 			mi.material_override = _body_mat
+		elif n in GARMENTS:
+			_garments[n] = mi
+			mi.material_override = _gear_mat
 		elif n == "eyes":
 			mi.material_override = _eyes_mat
-		elif n.begins_with("hair_"):
-			_hair[n.trim_prefix("hair_")] = mi
-			mi.material_override = _hair_mat
-		elif n.begins_with("facial_"):
-			_facial[n.trim_prefix("facial_")] = mi
-			mi.material_override = _beard_mat
+			mi.lod_bias = 16.0
+		elif n == "mouth":
+			mi.material_override = _mouth_mat
+		elif n == "lashes":
+			mi.material_override = _lash_mat
+			mi.lod_bias = 16.0      # too fine to thin out
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_register_shapes(mi)
+	for part: MeshInstance3D in [_hair, _beard]:
+		_mount_on_head(part)
+		part.material_override = _beard_mat if part == _beard else _hair_mat
+		part.lod_bias = 3.0
+		part.extra_cull_margin = 0.1
 	_setup_animations()
 	if look == null:
 		look = WrestlerLook.new()
 	apply_look()
+
+
+## The meshes come in their own file, made for the same skeleton. Move them over to this one.
+func _dress_skeleton() -> void:
+	var parts := BODY_SCENE.instantiate()
+	for mi in parts.find_children("*", "MeshInstance3D", true, false):
+		mi.owner = null
+		mi.get_parent().remove_child(mi)
+		skeleton.add_child(mi)
+	parts.free()
 
 
 # Follow the rendered hips, including paired root motion and replay seeks.
@@ -121,25 +177,26 @@ func _physics_process(delta: float) -> void:
 func show_acting(pose: WrestlerActing.Sample) -> void:
 	acting.sample = pose
 	_body_mat.set_shader_parameter("expression", pose.face)
-	_body_mat.set_shader_parameter("effort", pose.effort)
-	_eyes_mat.set_shader_parameter("blink", pose.face.x)
+	_paint("effort", pose.effort)
+	# the lids follow the eyes up and down
+	var lids := clampf(pose.face.x - 0.8 * pose.gaze.y, -0.3, 1.0)
+	_eyes_mat.set_shader_parameter("blink", lids)
+	_eyes_mat.set_shader_parameter("gaze", pose.gaze)
+	_set_blend("blink", lids)
 	_set_blend("shout", pose.face.z)
-	if look.facial_hair in _facial:
-		var beard: MeshInstance3D = _facial[look.facial_hair]
-		beard.set_blend_shape_value(beard.find_blend_shape_by_name("shout"), pose.face.z)
+	_set_blend("frown", pose.face.y)
+	_set_blend("grimace", pose.grit * (1.0 - pose.face.z))
 	if _headliner_mat:
 		_headliner_mat.set_shader_parameter("swing", pose.swing)
 	if _crest_mat:
 		_crest_mat.set_shader_parameter("swing", pose.swing)
-	if _surge:
-		(_surge.material_override as ShaderMaterial).set_shader_parameter("swing", pose.swing)
-	if look.hair_style in ["mullet", "long", "ponytail"]:
-		_hair_mat.set_shader_parameter("swing", pose.strands)
+	_hair_mat.set_shader_parameter("swing", pose.swing)
+	_hair_mat.set_shader_parameter("wet", pose.effort.y * 0.6)
 
 
 ## Edge glow strength (0 = off), e.g. while a SPECIAL is banked.
 func set_aura(amount: float) -> void:
-	_body_mat.set_shader_parameter("aura", amount)
+	_paint("aura", amount)
 
 
 func belt_kind() -> int:
@@ -182,6 +239,7 @@ func _fit_belt() -> void:
 
 func apply_look() -> void:
 	var l := look
+	_cut_hair(l)
 	_model.scale = Vector3.ONE * l.height
 	_set_absolute_root_height(l.height)
 	_set_blend("heavy", maxf(l.mass, 0.0))
@@ -190,87 +248,120 @@ func apply_look() -> void:
 	_set_blend("abdominal_definition", l.muscle * (1.0 - smoothstep(0.15, 0.85, l.gut)))
 	_set_blend("gut", l.gut)
 	_fit_belt()
-	_set_blend("kneepads", 1.0 if l.kneepads else 0.0)
 	_set_blend("fem", l.feminine)
-	_set_blend("barefoot", 0.0 if l.boots else 1.0)
-	# the face, and the facial hair that has to stay on it
 	for shape in WrestlerLook.FACE_SHAPES:
-		var amount := float(l.get(shape))
-		_set_blend(shape, amount)
-		for style in _facial:
-			var mi: MeshInstance3D = _facial[style]
-			var idx := mi.find_blend_shape_by_name(shape)
-			if idx >= 0:
-				mi.set_blend_shape_value(idx, amount)
+		_set_blend(shape, float(l.get(shape)))
 	_update_crest(l)
 	_update_overclock(l)
 	_update_headliners(l)
-	var undercut := l.hair_style == "surge" or l.hair_style in LOCKS
-	var base_hair := "buzz" if undercut else l.hair_style
-	for style in _hair:
-		_hair[style].visible = style == base_hair and l.mask not in FULL_COVERS
-	# a full mask covers the face, beard and all
-	var face_hidden := l.mask not in ["none", "half", "patchwork"]
-	for style in _facial:
-		_facial[style].visible = style == l.facial_hair and not face_hidden
-	_beard_mat.set_shader_parameter("hair_color", l.facial_hair_dye())
-
-	var m := _body_mat
-	m.set_shader_parameter("skin_color", l.skin_color)
-	m.set_shader_parameter("trunks_color", l.trunks_color)
-	m.set_shader_parameter("trim_color", l.trim_color)
-	m.set_shader_parameter("boots_color", l.boots_color)
-	m.set_shader_parameter("pads_color", l.pads_color)
-	m.set_shader_parameter("tights_color", l.tights_color)
-	m.set_shader_parameter("brow_color", l.brow_color)
-	m.set_shader_parameter("tights", 1.0 if l.tights else 0.0)
-	m.set_shader_parameter("kneepads", 1.0 if l.kneepads else 0.0)
-	m.set_shader_parameter("wristbands", 1.0 if l.wristbands else 0.0)
-	m.set_shader_parameter("elbowpads", 1.0 if l.elbowpads else 0.0)
-	m.set_shader_parameter("waist", l.waist)
-	m.set_shader_parameter("trunks_bottom", l.trunks_bottom)
-	m.set_shader_parameter("boot_top", l.boot_top)
-	m.set_shader_parameter("shirt", 1.0 if l.shirt else 0.0)
-	m.set_shader_parameter("button_up", l.bloodied_button_up)
-	m.set_shader_parameter("shirt_color", l.shirt_color)
-	m.set_shader_parameter("stripe_color", l.stripe_color)
-	m.set_shader_parameter("stripes", float(l.stripes))
-	m.set_shader_parameter("feminine", l.feminine)
-	m.set_shader_parameter("boots", 1.0 if l.boots else 0.0)
-	m.set_shader_parameter("singlet", 1.0 if l.singlet else 0.0)
+	_paint("skin_color", l.skin_color)
+	_paint("trunks_color", l.trunks_color)
+	_paint("trim_color", l.trim_color)
+	_paint("boots_color", l.boots_color)
+	_paint("pads_color", l.pads_color)
+	_paint("tights_color", l.tights_color)
+	_paint("brow_color", l.brow_color)
+	_paint("tights", 1.0 if l.tights else 0.0)
+	_paint("muscle", l.muscle)
+	_paint("gut", l.gut)
+	_paint("kneepads", 1.0 if l.kneepads else 0.0)
+	_paint("wristbands", 1.0 if l.wristbands else 0.0)
+	_paint("elbowpads", 1.0 if l.elbowpads else 0.0)
+	_paint("waist", l.waist)
+	_paint("trunks_bottom", l.trunks_bottom)
+	_paint("boot_top", l.boot_top)
+	_paint("shirt", 1.0 if l.shirt else 0.0)
+	_paint("button_up", l.bloodied_button_up)
+	_paint("shirt_color", l.shirt_color)
+	_paint("stripe_color", l.stripe_color)
+	_paint("stripes", float(l.stripes))
+	_paint("feminine", l.feminine)
+	_paint("body_normal", NORMALS_F if l.feminine > 0.5 else NORMALS_M)
+	_paint("boots", 1.0 if l.boots else 0.0)
+	_paint("singlet", 1.0 if l.singlet else 0.0)
 	# a feminine body always has its chest covered: a top, unless a singlet does it
-	m.set_shader_parameter("top", 1.0 if l.top or (l.feminine > 0.5 and not l.singlet) else 0.0)
-	m.set_shader_parameter("top_color", l.top_color)
-	m.set_shader_parameter("pattern_style", _choice(l, "pattern"))
-	m.set_shader_parameter("pattern_color", l.pattern_color)
-	m.set_shader_parameter("paint_style", _choice(l, "face_paint"))
-	m.set_shader_parameter("paint_color", l.paint_color)
-	m.set_shader_parameter("paint_color2", l.paint_color2)
-	m.set_shader_parameter("mask_style", _choice(l, "mask"))
-	m.set_shader_parameter("mask_color", l.mask_color)
-	m.set_shader_parameter("mask_trim", l.mask_trim)
-	m.set_shader_parameter("tattoo_style", _choice(l, "tattoo"))
-	m.set_shader_parameter("tattoo_color", l.tattoo_color)
-	# The buzz mesh forms a dark undercut underneath the swept locks.
-	var dye := l.hair_color.darkened(0.75) if undercut else l.hair_color
-	_hair_mat.set_shader_parameter("hair_color", dye)
-	_hair_mat.set_shader_parameter("swing", Vector3.ZERO)
-	_eyes_mat.set_shader_parameter("lid_color", l.skin_color)
+	_paint("top", 1.0 if l.top or (l.feminine > 0.5 and not l.singlet) else 0.0)
+	_paint("top_color", l.top_color)
+	_paint("pattern_style", _choice(l, "pattern"))
+	_paint("pattern_color", l.pattern_color)
+	_paint("paint_style", _choice(l, "face_paint"))
+	_paint("paint_color", l.paint_color)
+	_paint("paint_color2", l.paint_color2)
+	_paint("mask_style", _choice(l, "mask"))
+	_paint("mask_color", l.mask_color)
+	_paint("mask_trim", l.mask_trim)
+	_paint("tattoo_style", _choice(l, "tattoo"))
+	_paint("tattoo_color", l.tattoo_color)
+	_fit_garments(l)
+	_lash_mat.set_shader_parameter("lash_color", l.brow_color.darkened(0.55))
+	_lash_mat.set_shader_parameter("feminine", l.feminine)
 	_eyes_mat.set_shader_parameter("iris_color", l.eye_color)
 	var iris := clampf(l.iris_size, 0.24, 0.54)
 	_eyes_mat.set_shader_parameter("iris_size", iris)
 	_eyes_mat.set_shader_parameter("pupil_size", iris * (0.14 / 0.34))
 
 
+## Hair and beard for a look. The scalp and jaw are shaded to match under them.
+func _cut_hair(l: WrestlerLook) -> void:
+	# a full mask covers the face, beard and all
+	var face_hidden := l.mask not in ["none", "half", "patchwork"]
+	var bald := l.hair_style in ["bald", "headguard"] or l.mask in FULL_COVERS
+	_wear(_hair, "" if bald else l.hair_style)
+	_wear(_beard, "" if face_hidden or l.facial_hair == "none" else "facial_" + l.facial_hair)
+	# shorn hair is darker than the bright dyes that grow over it
+	var shorn := l.hair_style in UNDERCUTS and l.hair_style != "buzz"
+	var under := l.hair_color.lerp(Color.BLACK, clampf(1.3 * l.hair_color.get_luminance() + 0.25, 0.25, 0.78) if shorn else 0.25)
+	_hair_mat.set_shader_parameter("hair_color", l.hair_color)
+	_hair_mat.set_shader_parameter("streak_color", STREAKS.get(l.hair_style, l.trim_color))
+	_hair_mat.set_shader_parameter("band_color", l.trim_color.lerp(Color.BLACK, 0.3))
+	_beard_mat.set_shader_parameter("hair_color", l.facial_hair_dye())
+	_paint("scalp", 0.0 if l.hair_style in ["bald", "headguard"] else (0.98 if l.hair_style in UNDERCUTS else 0.95))
+	_paint("scalp_color", under)
+	_paint("stubble", 0.16 if l.facial_hair == "none" else (0.85 if l.facial_hair == "beard" else 0.45))
+	_paint("stubble_color", l.facial_hair_dye().lerp(Color.BLACK, 0.35))
+
+
+## Put one of the meshes in hair.glb on a part, or nothing.
+func _wear(part: MeshInstance3D, style: String) -> void:
+	part.visible = style != ""
+	if style == "" or part.get_meta("style", "") == style:
+		return
+	part.set_meta("style", style)
+	part.mesh = _scene_mesh(HAIR_SCENE, style)
+	for shape in _shaped:
+		_shaped[shape] = _shaped[shape].filter(func(e: Array) -> bool: return e[0] != part)
+	_register_shapes(part)
+
+
+## The mesh of a node in an imported scene, without making the scene.
+static func _scene_mesh(scene: PackedScene, node: String) -> Mesh:
+	var state := scene.get_state()
+	for i in state.get_node_count():
+		if String(state.get_node_name(i)) == node:
+			for j in state.get_node_property_count(i):
+				if state.get_node_property_name(i, j) == &"mesh":
+					return state.get_node_property_value(i, j)
+	return null
+
+
+func _register_shapes(mi: MeshInstance3D) -> void:
+	for i in mi.get_blend_shape_count():
+		_shaped.get_or_add(String((mi.mesh as ArrayMesh).get_blend_shape_name(i)), []).append([mi, i])
+
+
 ## Head pieces share one attachment and are modelled in the body's rest coordinates.
-func _mount_head_piece(scene: PackedScene) -> Node3D:
+func _mount_on_head(piece: Node3D) -> void:
 	if not _head_mount:
 		_head_mount = BoneAttachment3D.new()
 		_head_mount.bone_name = "head"
 		skeleton.add_child(_head_mount)
-	var piece := scene.instantiate() as Node3D
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
 	_head_mount.add_child(piece)
+
+
+func _mount_head_piece(scene: PackedScene) -> Node3D:
+	var piece := scene.instantiate() as Node3D
+	_mount_on_head(piece)
 	return piece
 
 
@@ -279,7 +370,7 @@ func _update_headliners(l: WrestlerLook) -> void:
 	var eclipse := l.mask == "eclipse"
 	var guard := l.hair_style == "headguard" and l.mask not in FULL_COVERS
 	if not _headliner_mat:
-		if not visor and not guard and not eclipse and l.hair_style not in LOCKS:
+		if not visor and not guard and not eclipse and not _scene_mesh(HEADLINERS, l.hair_style):
 			return
 		var piece := _mount_head_piece(HEADLINERS)
 		_headliner_mat = ShaderMaterial.new()
@@ -287,12 +378,11 @@ func _update_headliners(l: WrestlerLook) -> void:
 		for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 			_headliners[String(mi.name)] = mi
 			mi.material_override = _headliner_mat
-	for style in LOCKS:
+	for style in _headliners:
 		_headliners[style].visible = l.hair_style == style and l.mask not in FULL_COVERS
 	_headliners["visor"].visible = visor
 	_headliners["headguard"].visible = guard
 	_headliners["eclipse"].visible = eclipse
-	_headliner_mat.set_shader_parameter("dye", l.hair_color)
 	_headliner_mat.set_shader_parameter("band_color", l.trunks_color)
 	_headliner_mat.set_shader_parameter("edging", l.mask_trim if eclipse else l.trim_color)
 	_headliner_mat.set_shader_parameter("lens", l.paint_color)
@@ -301,23 +391,17 @@ func _update_headliners(l: WrestlerLook) -> void:
 
 func _update_overclock(l: WrestlerLook) -> void:
 	var optic := l.face_paint == "optic" and l.mask == "none"
-	var surge := l.hair_style == "surge" and l.mask not in FULL_COVERS
 	if not _optic:
-		if not optic and not surge:
+		if not optic:
 			return
-		var piece := _mount_head_piece(OVERCLOCK_SCENE)
-		_optic = piece.find_child("optic", true, false)
-		_surge = piece.find_child("surge", true, false)
-		_optic.material_override = ShaderMaterial.new()
-		_surge.material_override = ShaderMaterial.new()
-		(_optic.material_override as ShaderMaterial).shader = OPTIC_SHADER
-		(_surge.material_override as ShaderMaterial).shader = SURGE_SHADER
+		_optic = _mount_head_piece(OVERCLOCK_SCENE).find_child("optic", true, false)
+		var material := ShaderMaterial.new()
+		material.shader = OPTIC_SHADER
+		_optic.material_override = material
 	_optic.visible = optic
-	_surge.visible = surge
 	var mat := _optic.material_override as ShaderMaterial
 	mat.set_shader_parameter("shell", l.paint_color)
 	mat.set_shader_parameter("light_color", l.paint_color2)
-	(_surge.material_override as ShaderMaterial).set_shader_parameter("dye", l.hair_color)
 
 
 func _update_crest(l: WrestlerLook) -> void:
@@ -334,6 +418,34 @@ func _update_crest(l: WrestlerLook) -> void:
 	_crest_mat.set_shader_parameter("dye", l.mask_color)
 	_crest_mat.set_shader_parameter("gold", l.mask_trim)
 	_crest.show()
+
+
+## A parameter of the shader that skin and garments share.
+func _paint(parameter: StringName, value: Variant) -> void:
+	_body_mat.set_shader_parameter(parameter, value)
+	_gear_mat.set_shader_parameter(parameter, value)
+
+
+func _fit_garments(l: WrestlerLook) -> void:
+	_set_blend("boot_low", clampf((0.40 - l.boot_top) / 0.22, 0.0, 1.0))
+	_set_blend("boot_high", clampf((l.boot_top - 0.40) / 0.10, 0.0, 1.0))
+	# the later designs have bands that reach further up the forearm
+	var pattern := _choice(l, "pattern")
+	var band := "wristbands" if pattern < 6 else ("cuffs" if pattern == 6 else "guards")
+	for n: String in _garments:
+		var worn := false
+		match n:
+			"boots":
+				worn = l.boots
+			"kneepads":
+				worn = l.kneepads
+			"elbowpads":
+				worn = l.elbowpads
+			"shirt":
+				worn = l.shirt or l.bloodied_button_up
+			_:
+				worn = l.wristbands and n == band
+		(_garments[n] as MeshInstance3D).visible = worn
 
 
 ## Index of an enum property's value (0 = the first choice, usually "none").
@@ -355,10 +467,10 @@ static func manifest() -> Dictionary:
 	return _manifest
 
 
+## Every part that has the shape follows: the lashes with the lids, a beard with the jaw.
 func _set_blend(shape: String, value: float) -> void:
-	var idx := body.find_blend_shape_by_name(shape)
-	if idx >= 0:
-		body.set_blend_shape_value(idx, value)
+	for part: Array in _shaped.get(shape, []):
+		(part[0] as MeshInstance3D).set_blend_shape_value(part[1], value)
 
 
 func _setup_animations() -> void:

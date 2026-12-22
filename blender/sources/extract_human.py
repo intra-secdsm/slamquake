@@ -13,6 +13,7 @@ and the difference between them is a clean morph.
 A Catmull-Clark mesh subdivided n times is a grid of (2^(n-1) + 1)^2 points in each corner of each
 original face. human_base.npz stores (C corners, V vertices at level 3):
   face_start, face_size   the original faces, as runs of corners
+  hidden    (F,)          faces inside the mouth and nostrils
   uv        (C, 2)        texture coordinates in one 0..1 atlas (see _atlas): the two halves of the
                           body share it, and the head gets twice the resolution
   grid      (C, 5, 5)     vertex numbers: [0, 0] is the corner, [i, 0] runs along the edge to the
@@ -127,14 +128,21 @@ def _mirror(co, mesh):
 
 
 # Texture resolution of the parts, relative to the body, by the UDIM tile they come in.
-TILE_SCALE = {(0, 0): 2.0, (1, 0): 0.7, (2, 0): 1.35}       # head, inside of the mouth, hand
+TILE_SCALE = {(0, 0): 2.0, (1, 0): 0.7, (2, 0): 1.35}       # head, insides of the mouth and nose, hand
+HIDDEN = ((1, 0), (1, 2))
 ATLAS_MARGIN = 0.005
+
+
+def _tiles(uv, mesh):
+    """The UDIM tile each face is textured in: (part along, side of the body and front or back)."""
+    _, start, size = mesh
+    return np.floor(np.add.reduceat(uv, start) / size[:, None]).astype(int)
 
 
 def _atlas(uv, mesh, other):
     """One 0..1 texture layout. The right half of the body is packed; the left half reuses it."""
     lv, start, size = mesh
-    tile = np.floor(np.add.reduceat(uv, start) / size[:, None]).astype(int)
+    tile = _tiles(uv, mesh)
     right = np.nonzero((tile[:, 1] < 2))[0]
     corners = np.concatenate([np.arange(start[f], start[f] + size[f]) for f in right])
     scale = np.array([TILE_SCALE.get(tuple(t), 1.0) for t in tile[right]])
@@ -230,7 +238,9 @@ def main(blend):
     for name, p in (("male", male["co"]), ("female", co)):
         off = np.linalg.norm(p[mirror] * (-1, 1, 1) - p, axis=1)
         print(f"{name}: left and right differ by {off.mean() * 1e3:.2f} mm on average, {off.max() * 1e3:.1f} mm at most")
-    np.savez_compressed(OUT, face_start=start.astype(np.int32), face_size=size.astype(np.int8),
+    tile = _tiles(male["uv"], male["mesh"])
+    hidden = np.any([(tile == t).all(1) for t in HIDDEN], 0)
+    np.savez_compressed(OUT, hidden=hidden, face_start=start.astype(np.int32), face_size=size.astype(np.int8),
                         uv=_atlas(male["uv"], male["mesh"], other), grid=male["grid"].astype(np.int32),
                         mirror=mirror.astype(np.int32), male=male["co"], female=co,
                         eye_male=male["eyes"], eye_female=female["eyes"])

@@ -16,3 +16,7 @@ same bytes. Its header describes what is stored.
 
 Building the game's assets doesn't need the download: `tools/build_assets.sh` reads `human_base.npz`, and
 `blender/wrestle_gen/human.py` fits the bodies to the game's skeleton, proportions and body types.
+
+`shirt_folds.npz` is our own: the folds of the shirt in `blender/wrestle_gen/shirt.py`, draped once by a
+cloth simulation (`drape_shirt.py`). Simulations differ slightly from one machine to the next, so the result
+is kept here and builds read it. Run the script again only when the shirt's cut or the neutral body changes.

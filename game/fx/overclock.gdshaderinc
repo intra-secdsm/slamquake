@@ -171,7 +171,11 @@ float apply_circuit(vec3 p, float px, float arm, float lower, float shirt_m, flo
 	} else if (arm > 0.0 && p.x > 0.0) {
 		float t = dot(p - vec3(0.21, 0.03, 1.52), vec3(0.765, -0.048, -0.642));
 		float edge = min(abs(t - 0.31) - 0.065, abs(t - 0.55) - 0.055);
-		gear = arm * fill(edge, px) * (t > 0.4 ? wristbands : elbowpads);
+#ifdef GEAR
+		gear = 1.0 - shirt_m;
+#else
+		gear = 0.0;
+#endif
 		metal = stroke(edge + 0.012, 0.007, px);
 		base = mix(pads_color, trim_color, metal);
 		diodes = pattern_color * stroke(edge + 0.029, 0.003, px);

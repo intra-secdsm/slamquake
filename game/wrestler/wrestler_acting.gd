@@ -5,17 +5,19 @@ extends SkeletonModifier3D
 
 class Sample:
 	var face := Vector3.ZERO       # eyelids, tension, open jaw
+	var grit := 0.0                # lips drawn back from clenched teeth
+	var gaze := Vector2.ZERO       # where the eyes turn: to the character's left, and up (radians)
 	var effort := Vector3.ZERO     # chest expansion, perspiration, fatigue
 	var lean := Vector2.ZERO       # forward pitch and lateral stagger
-	var strands := Vector3.ZERO    # skinned hair uses skeleton space
 	var swing := Vector3.ZERO      # displacement at the free end, head space
 
 	func blend(other: Sample, weight: float) -> Sample:
 		var result := Sample.new()
 		result.face = face.lerp(other.face, weight)
+		result.grit = lerpf(grit, other.grit, weight)
+		result.gaze = gaze.lerp(other.gaze, weight)
 		result.effort = effort.lerp(other.effort, weight)
 		result.lean = lean.lerp(other.lean, weight)
-		result.strands = strands.lerp(other.strands, weight)
 		result.swing = swing.lerp(other.swing, weight)
 		return result
 
@@ -56,12 +58,14 @@ func advance(delta: float, w: Wrestler, clip: StringName, position: float) -> vo
 	var next := Sample.new()
 	var resting := false
 	var exerting := false
+	var straining := false
 	var shouting := clip.begins_with("victory_") and position > 0.45 and position < 1.5
 	if w:
 		var wear := clampf(1.0 - w.health / Wrestler.MAX_HEALTH, 0.0, 1.0)
 		resting = w.state == Wrestler.State.IDLE
 		exerting = w.state in [Wrestler.State.RUN, Wrestler.State.WHIPPED, Wrestler.State.STRIKE,
 			Wrestler.State.PAIRED, Wrestler.State.DIVE, Wrestler.State.STOMP, Wrestler.State.GETUP]
+		straining = w.state in [Wrestler.State.PAIRED, Wrestler.State.GETUP]
 		if w.state != Wrestler.State.ENTRANCE and not w.match_over:
 			_sweat = minf(1.0, _sweat + delta * (0.009 if exerting else 0.002))
 			_sweat = maxf(_sweat, wear * 0.9)
@@ -89,9 +93,32 @@ func advance(delta: float, w: Wrestler, clip: StringName, position: float) -> vo
 	next.face = Vector3(maxf(blink, maxf(_pain, 0.64 * _fatigue)),
 		lerpf(sample.face.y, tension, 1.0 - exp(-delta * 24.0)),
 		lerpf(sample.face.z, jaw, 1.0 - exp(-delta * 19.0)))
+	next.grit = lerpf(sample.grit, maxf(_pain * 0.9, 0.55 if straining else 0.0), 1.0 - exp(-delta * 16.0))
 	_pain = move_toward(_pain, 0.0, delta * 2.4)
+	_look(next, w, delta)
 	_update_swing(next, delta)
 	sample = next
+
+
+## The eyes keep to the opponent, or level and ahead when nobody is in view, however the head is held.
+func _look(next: Sample, w: Wrestler, delta: float) -> void:
+	var sk := get_skeleton()
+	var head := sk.get_bone_global_pose(_head)
+	var turn := head.basis.orthonormalized() * sk.get_bone_global_rest(_head).basis.orthonormalized().inverse()
+	var ways: Array[Vector3] = [Vector3.BACK]
+	var other := w.nearest_opponent() if w else null
+	if other and other.model and other.model.skeleton:
+		var face := other.model.skeleton.global_transform * other.model.skeleton.get_bone_global_pose(_head) * Vector3(0, 0.12, 0)
+		ways.push_front(sk.global_transform.affine_inverse() * face - head * Vector3(0, 0.12, 0))
+	var aim := Vector2.ZERO
+	for way in ways:
+		var d := turn.inverse() * way
+		var yaw := atan2(d.x, d.z)
+		var pitch := atan2(d.y, Vector2(d.x, d.z).length())
+		if absf(yaw) < 1.1 and absf(pitch) < 1.0:
+			aim = Vector2(clampf(yaw, -0.45, 0.45), clampf(pitch, -0.35, 0.35))
+			break
+	next.gaze = sample.gaze.lerp(aim, 1.0 - exp(-delta * 15.0))
 
 
 func _update_swing(next: Sample, delta: float) -> void:
@@ -111,7 +138,6 @@ func _update_swing(next: Sample, delta: float) -> void:
 		_speed = (_speed - _offset * 245.0 * delta) * exp(-delta * 14.0)
 		_offset = (_offset + _speed * delta).limit_length(0.068)
 	next.swing = head.basis.orthonormalized().inverse() * _offset
-	next.strands = bone.basis * next.swing
 
 
 func _process_modification() -> void:

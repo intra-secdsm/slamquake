@@ -22,7 +22,7 @@ def triangulate(ob):
     bm.free()
 
 
-def export_glb(path, objects, animations=False):
+def export_glb(path, objects, animations=False, morph_normals=True):
     for ob in objects:
         if ob.type == "MESH":
             triangulate(ob)
@@ -43,12 +43,13 @@ def export_glb(path, objects, animations=False):
         export_all_vertex_colors=False,
         export_skins=True,
         export_morph=True,
-        export_morph_normal=True,
+        export_morph_normal=morph_normals,
         export_try_sparse_sk=False,  # sparse index order is not deterministic
         export_animations=animations,
         export_animation_mode="ACTIONS",
         export_force_sampling=True,
         export_optimize_animation_size=False,
+        export_optimize_animation_keep_anim_armature=False,     # no tracks for what never moves
         export_def_bones=False,
         export_leaf_bone=False,
     )
