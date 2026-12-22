@@ -1,22 +1,35 @@
 class_name Crowd
 extends Node3D
-## The fans: a few thousand instanced low-poly figures standing on the arena's seating
-## tiers (positions from ring_spec.json "arena"), animated in a vertex shader. Set
-## `excitement` (0..1) and they go from milling about to bouncing with their arms up.
-## Includes fan signs and camera flashes that pop more on big moments.
+## The fans: a few thousand people standing on the arena's seating tiers (positions from
+## ring_spec.json "arena"). A dozen dressed figures (blender/wrestle_gen/crowd.py) are drawn over and
+## over in other colours, sizes and movements: a texture holds the bones of every frame of the crowd's
+## animations, and the shader bends each fan by it. Set `excitement` (0..1) and they go from milling
+## about to bouncing with their arms up. Rows near the ring use finer meshes than those at the back.
+## Includes fan signs, foam fingers and camera flashes that pop more on big moments.
 
 enum Reaction { NONE, GASP, ROAR, TITLE }
 
 const FAN_SPACING := 0.56
 const SIGN_SHARE := 0.07
 const INSTANCE_STRIDE := 16
+const FOAM_SHARE := 0.03
+const PEOPLE := preload("res://assets/generated/crowd.glb")
+const MOVES := "res://assets/generated/crowd.json"
+const MOTION := preload("res://assets/generated/textures/crowd_motion.exr")
+## How many of a hundred fans are each figure, and how big the children are.
+const FIGURES := {"tee": 14, "cap": 12, "hoodie": 9, "tank": 6, "flannel": 9, "varsity": 8, "ponytail": 10, "perm": 8,
+	"denim": 9, "bob": 8, "boy": 4, "girl": 3}
+const CHILDREN := {"boy": 0.74, "girl": 0.71}
+## The first row of each zone, and the mesh it is drawn with in high and in low quality.
+const ZONES := [0, 3, 9]
+const DETAIL := [["near", "mid", "far"], ["far", "tiny", "tiny"]]
 const SHIRTS := [Color("ff2bd6"), Color("00e5ff"), Color("ffd400"), Color("7dff3a"), Color("f0f0f0"),
 	Color("202020"), Color("d03030"), Color("3050d0"), Color("ff8c1a"), Color("8a2be2")]
 
 var excitement := 0.3:
 	set(v):
 		excitement = clampf(v, 0.0, 1.0)
-		if _fans:
+		if fan_count > 0:
 			_fan_mat.set_shader_parameter("excitement", excitement)
 			_sign_mat.set_shader_parameter("excitement", excitement)
 			_update_flashes()
@@ -24,7 +37,20 @@ var venue := "tv"
 var fan_count := 0
 var rows := int(Ring.spec()["arena"]["rows"])
 
-var _fans: MultiMeshInstance3D
+## How bright the ring is, as seen from the stands, and the coloured lamps behind them.
+var spill := 1.0:
+	set(v):
+		spill = v
+		_fan_mat.set_shader_parameter("spill", v)
+		_sign_mat.set_shader_parameter("spill", v)
+var house := 1.0:
+	set(v):
+		house = v
+		_fan_mat.set_shader_parameter("house", v)
+
+static var _meshes := {}
+
+var _groups: Array[Dictionary] = []     # {node, figure, zone}
 var _fan_mat := ShaderMaterial.new()
 var _sign_mat := ShaderMaterial.new()
 var _cameras: Node3D
@@ -40,40 +66,113 @@ var _pose := Vector3.ZERO
 func _ready() -> void:
 	_fan_mat.shader = preload("res://arena/crowd.gdshader")
 	_sign_mat.shader = preload("res://arena/sign.gdshader")
+	_load_people()
+	var tint: Array = Venues.COLORS[venue]
+	_fan_mat.set_shader_parameter("house_a", tint[0])
+	_fan_mat.set_shader_parameter("house_b", tint[1])
+	_fan_mat.set_shader_parameter("faces", preload("res://assets/generated/textures/crowd_faces.png"))
+	_fan_mat.set_shader_parameter("prints", preload("res://assets/generated/textures/crowd_prints.png"))
+	_fan_mat.set_shader_parameter("folds", preload("res://assets/generated/textures/folds_detail.png"))
+	_sign_mat.set_shader_parameter("lettering", preload("res://assets/generated/textures/crowd_signs.png"))
 	var spots := _seat_positions()
 	var instances := _instances(spots)
-	var fans := MultiMesh.new()
-	fans.transform_format = MultiMesh.TRANSFORM_3D
-	fans.use_custom_data = true
-	fans.mesh = _fan_mesh()
-	fans.instance_count = spots.size()
-	fans.buffer = instances[0]
 	fan_count = spots.size()
-	_fans = MultiMeshInstance3D.new()
-	_fans.multimesh = fans
-	_fans.extra_cull_margin = 0.65
-	_fans.material_override = _fan_mat
-	_fans.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_fans)
+	_seat_fans(instances[0])
 
-	var sm := MultiMesh.new()
-	sm.transform_format = MultiMesh.TRANSFORM_3D
-	sm.use_custom_data = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.77, 0.45)
-	sm.mesh = quad
-	sm.instance_count = int(instances[1].size() / float(INSTANCE_STRIDE))
-	sm.buffer = instances[1]
-	var sign_node := MultiMeshInstance3D.new()
-	sign_node.name = "Signs"
-	sign_node.multimesh = sm
-	sign_node.extra_cull_margin = 2.5
-	sign_node.material_override = _sign_mat
-	sign_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sign_node)
+	quad.size = Vector2(0.77, 0.44)
+	quad.subdivide_width = 3
+	var signs := _multimesh("Signs", instances[1], _sign_mat)
+	signs.multimesh.mesh = quad
+	signs.extra_cull_margin = 2.5
 	_build_flashes()
+	_apply_quality()
 	Settings.changed.connect(_update_flashes)
+	Settings.changed.connect(_apply_quality)
 	excitement = excitement
+
+
+## The meshes by name, and the crowd's movements as the shaders want them.
+func _load_people() -> void:
+	if _meshes.is_empty():
+		var scene := PEOPLE.instantiate()
+		for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			_meshes[String(mesh.name)] = mesh.mesh
+		scene.free()
+	var moves: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MOVES))
+	var clips := PackedVector4Array()
+	for clip: Dictionary in moves.clips:
+		clips.append(Vector4(clip.start, clip.frames, clip.seconds, 0.0))
+	var groups: Array[Vector2i] = []
+	for group in ["calm", "lively", "gasp", "roar", "title", "sign"]:
+		groups.append(Vector2i(moves.groups[group][0], moves.groups[group][1]))
+	for mat: ShaderMaterial in [_fan_mat, _sign_mat]:
+		mat.set_shader_parameter("motion", MOTION)
+		mat.set_shader_parameter("clips", clips)
+		mat.set_shader_parameter("groups", groups)
+
+
+## Which of the figures sits behind a seed. Signs are held by grown-ups.
+static func figure(seed: float) -> String:
+	var at := fposmod(seed * 977.3, 1.0) * (93.0 if seed >= 1.0 else 100.0)
+	for who: String in FIGURES:
+		at -= FIGURES[who]
+		if at < 0.0:
+			return who
+	return "girl"
+
+
+## One MultiMesh for every figure on each side of the ring and in each zone, so that whatever the camera
+## doesn't see is skipped as a whole.
+func _seat_fans(buffer: PackedFloat32Array) -> void:
+	var rise: float = Ring.spec()["arena"]["row_rise"]
+	var sorted := {}
+	for i in range(0, buffer.size(), INSTANCE_STRIDE):
+		var at := Vector3(buffer[i + 3], buffer[i + 7], buffer[i + 11])
+		var seed := buffer[i + 15]
+		var row := roundi(at.y / rise) - 1
+		var zone := 0
+		while zone + 1 < ZONES.size() and row >= ZONES[zone + 1]:
+			zone += 1
+		var side := (0 if at.z > 0.0 else 2) if absf(at.z) > absf(at.x) else (1 if at.x > 0.0 else 3)
+		var names := ["fan_" + figure(seed)]
+		if seed < 1.0 and fposmod(seed * 311.7, 1.0) < FOAM_SHARE:
+			names.append("foam_finger")
+		for who: String in names:
+			var key := Vector3i(zone, side, _figure_index(who))
+			if not sorted.has(key):
+				sorted[key] = [who, PackedFloat32Array()]
+			sorted[key][1].append_array(buffer.slice(i, i + INSTANCE_STRIDE))
+	for key: Vector3i in sorted:
+		var node := _multimesh("%s_%d_%d" % [sorted[key][0], key.y, key.x], sorted[key][1], _fan_mat)
+		# arms go up, and people jump
+		node.extra_cull_margin = 0.9
+		_groups.append({"node": node, "figure": sorted[key][0], "zone": key.x})
+
+
+static func _figure_index(who: String) -> int:
+	return FIGURES.keys().find(who.trim_prefix("fan_"))
+
+
+func _multimesh(title: String, buffer: PackedFloat32Array, mat: Material) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.instance_count = int(buffer.size() / float(INSTANCE_STRIDE))
+	mm.buffer = buffer
+	var node := MultiMeshInstance3D.new()
+	node.name = title
+	node.multimesh = mm
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+func _apply_quality() -> void:
+	for group in _groups:
+		var mesh: String = "%s_%s" % [group.figure, DETAIL[0 if Settings.high_quality else 1][group.zone]]
+		group.node.multimesh.mesh = _meshes[mesh]
 
 
 ## Build the instance buffers on the CPU before uploading each one in a single call.
@@ -96,7 +195,8 @@ func _instances(spots: Array[Transform3D]) -> Array[PackedFloat32Array]:
 			seed += 1.0
 			var board := Color.from_hsv(rng.randf(), rng.randf_range(0.0, 0.8), 1.0)
 			_append_instance(signs, t, board, seed)
-		_append_instance(fans, t, shirt, seed)
+		var size: float = CHILDREN.get(figure(seed), 1.0)
+		_append_instance(fans, Transform3D(t.basis.scaled_local(Vector3.ONE * size), t.origin), shirt, seed)
 	return [fans, signs]
 
 
@@ -204,57 +304,9 @@ func _seat_positions() -> Array[Transform3D]:
 				var face := Basis(Vector3.UP, atan2(-pos.x, -pos.z) + rng.randf_range(-0.25, 0.25))
 				var s := rng.randf_range(0.9, 1.08)
 				# Keep each board and its holder in the same local frame.
-				var width := 0.83 + 0.28 * fposmod(along * 3.71 + r * 0.37, 1.0)
+				var width := s * (0.93 + 0.13 * fposmod(along * 3.71 + r * 0.37, 1.0))
 				out.append(Transform3D(face.scaled_local(Vector3(width, s, s)), pos))
 	return out
-
-
-## The whole stand is a single indexed mesh instanced at each seat. Profile points
-## are (height, half width, half depth). UV carries the part ID and moving arm side.
-func _fan_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in [-1.0, 1.0]:
-		_profile(st, Vector3(0.095 * side, 0, 0), [
-			Vector3(0.0, 0.079, 0.145), Vector3(0.10, 0.070, 0.092),
-			Vector3(0.39, 0.074, 0.080), Vector3(0.80, 0.096, 0.11)], 0.0)
-		var shoulder := Vector3(0.212 * side, 1.31, 0)
-		_profile(st, shoulder, [Vector3(-0.185, 0.066, 0.069), Vector3(0, 0.078, 0.085),
-			Vector3(0.051, 0.038, 0.042)], 1.0, side)
-		_profile(st, shoulder, [Vector3(-0.635, 0.038, 0.039), Vector3(-0.575, 0.064, 0.065),
-			Vector3(-0.51, 0.039, 0.04),
-			Vector3(-0.32, 0.053, 0.066), Vector3(-0.16, 0.058, 0.062)], 2.0, side)
-	_profile(st, Vector3.ZERO, [Vector3(0.76, 0.211, 0.158), Vector3(0.99, 0.175, 0.122),
-		Vector3(1.31, 0.237, 0.143), Vector3(1.385, 0.092, 0.09)], 1.0)
-	_profile(st, Vector3.ZERO, [Vector3(1.36, 0.068, 0.068), Vector3(1.47, 0.073, 0.072)], 2.0)
-	_profile(st, Vector3(0, 0, 0.02), [Vector3(1.414, 0.065, 0.093),
-		Vector3(1.515, 0.11, 0.12), Vector3(1.604, 0.104, 0.115),
-		Vector3(1.66, 0.068, 0.08)], 3.0)
-	st.generate_normals()
-	st.index()
-	return st.commit()
-
-
-func _profile(st: SurfaceTool, origin: Vector3, rows: Array[Vector3], part: float, side := 0.0) -> void:
-	const SIDES := 8
-	st.set_uv(Vector2(part, side))
-	var lower: Array[Vector3] = []
-	for j in rows.size():
-		var row := rows[j]
-		var upper: Array[Vector3] = []
-		for i in SIDES:
-			var a := TAU * (i + 0.5) / SIDES
-			upper.append(origin + Vector3(row.y * sin(a), row.x, row.z * cos(a)))
-		for i in SIDES:
-			var k := (i + 1) % SIDES
-			if j > 0:
-				for v in [lower[i], upper[i], lower[k], lower[k], upper[i], upper[k]]:
-					st.add_vertex(v)
-			if j == 0 or j == rows.size() - 1:
-				st.add_vertex(origin + Vector3.UP * row.x)
-				st.add_vertex(upper[i if j == 0 else k])
-				st.add_vertex(upper[k if j == 0 else i])
-		lower = upper
 
 
 func _build_flashes() -> void:

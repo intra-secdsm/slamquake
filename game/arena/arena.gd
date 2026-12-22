@@ -123,6 +123,7 @@ func _process(delta: float) -> void:
 	var level := 1.0 if Settings.reduce_flashes else intensity
 	for mat in _trim:
 		mat.emission_energy_multiplier = (4.0 if mat.resource_name.begins_with("neon") else 1.6) * level
+	crowd.house = level
 	for light in _wash:
 		light.light_energy = 6.0 * level
 	for i in _sweeps.size():

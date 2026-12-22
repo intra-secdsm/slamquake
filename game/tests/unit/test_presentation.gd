@@ -36,19 +36,58 @@ func test_crowd_fills_the_stands() -> void:
 	assert_eq(m.arena.heat, 1.0, "heat is clamped")
 
 
-func test_crowd_profiles_face_outward() -> void:
+func test_crowd_figures_face_outward() -> void:
 	var crowd := Crowd.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	crowd._profile(st, Vector3.ZERO, [Vector3(-0.3, 0.2, 0.1), Vector3(0.3, 0.2, 0.1)], 0.0)
-	st.generate_normals()
-	var arrays := st.commit_to_arrays()
-	crowd.free()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	assert_gt(verts.size(), 0)
-	for i in verts.size():
-		assert_gt(normals[i].dot(verts[i]), 0.0, "normal %d points out of the profile" % i)
+	add_child_autofree(crowd)
+	for who: String in Crowd.FIGURES:
+		for size in ["near", "mid", "far", "tiny"]:
+			var mesh: Mesh = Crowd._meshes["fan_%s_%s" % [who, size]]
+			var arrays := mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var total := 0.0
+			var wrong := 0.0
+			for i in range(0, index.size(), 3):
+				var a := verts[index[i]]
+				var area := (verts[index[i + 2]] - a).cross(verts[index[i + 1]] - a)
+				var shading := normals[index[i]] + normals[index[i + 1]] + normals[index[i + 2]]
+				total += area.length()
+				if area.dot(shading) < 0.0:
+					wrong += area.length()
+			assert_lt(wrong / total, 0.03, "%s %s is shaded on the side that shows" % [who, size])
+			var bounds := mesh.get_aabb()
+			assert_between(bounds.size.y, 1.7, 2.2, "%s %s is as tall as a person" % [who, size])
+			assert_almost_eq(bounds.position.y, 0.0, 0.03, "%s %s stands on the floor" % [who, size])
+
+
+func test_crowd_movements_fit_their_texture() -> void:
+	var moves: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Crowd.MOVES))
+	assert_eq(Crowd.MOTION.get_width(), moves.bones.size() * 3)
+	var rows := 0
+	for clip: Dictionary in moves.clips:
+		assert_eq(int(clip.start), rows, clip.name)
+		rows += int(clip.frames) + 1
+	assert_eq(Crowd.MOTION.get_height(), rows)
+	assert_lte(moves.clips.size(), 24, "the shader has room for the clips")
+
+
+func test_low_graphics_uses_smaller_fans() -> void:
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	var triangles := func() -> int:
+		var total := 0
+		for group: Dictionary in crowd._groups:
+			var mm: MultiMesh = group.node.multimesh
+			total += mm.instance_count * mm.mesh.surface_get_array_index_len(0) / 3
+		return total
+	var high: int = triangles.call()
+	Settings.high_quality = false
+	Settings.changed.emit()
+	assert_lt(triangles.call(), high / 3)
+	Settings.high_quality = true
+	Settings.changed.emit()
+	assert_eq(triangles.call(), high)
 
 
 func test_each_sign_has_a_fan_with_matching_motion() -> void:

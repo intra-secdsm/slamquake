@@ -1,0 +1,178 @@
+{
+  "bones": [
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "clavicle.L",
+    "upper_arm.L",
+    "forearm.L",
+    "hand.L",
+    "fingers.L",
+    "tips.L",
+    "thumb.L",
+    "thigh.L",
+    "shin.L",
+    "foot.L",
+    "clavicle.R",
+    "upper_arm.R",
+    "forearm.R",
+    "hand.R",
+    "fingers.R",
+    "tips.R",
+    "thumb.R",
+    "thigh.R",
+    "shin.R",
+    "foot.R",
+    "board"
+  ],
+  "clips": [
+    {
+      "frames": 120,
+      "name": "idle",
+      "seconds": 5.0,
+      "start": 0
+    },
+    {
+      "frames": 134,
+      "name": "folded",
+      "seconds": 5.6,
+      "start": 121
+    },
+    {
+      "frames": 125,
+      "name": "akimbo",
+      "seconds": 5.2,
+      "start": 256
+    },
+    {
+      "frames": 144,
+      "name": "rail",
+      "seconds": 6.0,
+      "start": 382
+    },
+    {
+      "frames": 86,
+      "name": "clap",
+      "seconds": 3.6,
+      "start": 527
+    },
+    {
+      "frames": 72,
+      "name": "cheer",
+      "seconds": 3.0,
+      "start": 614
+    },
+    {
+      "frames": 82,
+      "name": "pump",
+      "seconds": 3.4,
+      "start": 687
+    },
+    {
+      "frames": 77,
+      "name": "clap_high",
+      "seconds": 3.2,
+      "start": 770
+    },
+    {
+      "frames": 77,
+      "name": "roof",
+      "seconds": 3.2,
+      "start": 848
+    },
+    {
+      "frames": 86,
+      "name": "shout",
+      "seconds": 3.6,
+      "start": 926
+    },
+    {
+      "frames": 82,
+      "name": "point",
+      "seconds": 3.4,
+      "start": 1013
+    },
+    {
+      "frames": 72,
+      "name": "hands_on_head",
+      "seconds": 3.0,
+      "start": 1096
+    },
+    {
+      "frames": 72,
+      "name": "hands_on_mouth",
+      "seconds": 3.0,
+      "start": 1169
+    },
+    {
+      "frames": 46,
+      "name": "leap",
+      "seconds": 1.9,
+      "start": 1242
+    },
+    {
+      "frames": 43,
+      "name": "leap_open",
+      "seconds": 1.8,
+      "start": 1289
+    },
+    {
+      "frames": 67,
+      "name": "sway",
+      "seconds": 2.8,
+      "start": 1333
+    },
+    {
+      "frames": 58,
+      "name": "cheer_on",
+      "seconds": 2.4,
+      "start": 1401
+    },
+    {
+      "frames": 106,
+      "name": "sign_low",
+      "seconds": 4.4,
+      "start": 1460
+    },
+    {
+      "frames": 72,
+      "name": "sign_high",
+      "seconds": 3.0,
+      "start": 1567
+    },
+    {
+      "frames": 72,
+      "name": "sign_down",
+      "seconds": 3.0,
+      "start": 1640
+    }
+  ],
+  "groups": {
+    "calm": [
+      0,
+      4
+    ],
+    "gasp": [
+      11,
+      2
+    ],
+    "lively": [
+      4,
+      7
+    ],
+    "roar": [
+      13,
+      2
+    ],
+    "sign": [
+      17,
+      3
+    ],
+    "title": [
+      15,
+      2
+    ]
+  }
+}

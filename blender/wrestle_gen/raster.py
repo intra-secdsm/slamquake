@@ -143,6 +143,32 @@ def write_png(path, picture):
     print(f"exported {path.name}")
 
 
+def write_exr(path, picture):
+    """An uncompressed OpenEXR file of half floats from (height, width, 4) values, first row at the top."""
+    height, width, _ = picture.shape
+    text = lambda s: s.encode() + b"\0"                                                  # noqa: E731
+    attribute = lambda name, kind, data: text(name) + text(kind) + struct.pack("<i", len(data)) + data       # noqa: E731
+    channels = b"".join(text(c) + struct.pack("<iB3xii", 1, 0, 1, 1) for c in "ABGR") + b"\0"
+    box = struct.pack("<4i", 0, 0, width - 1, height - 1)
+    head = struct.pack("<ii", 20000630, 2) + attribute("channels", "chlist", channels) + attribute("compression", "compression", b"\0")
+    head += attribute("dataWindow", "box2i", box) + attribute("displayWindow", "box2i", box) + attribute("lineOrder", "lineOrder", b"\0")
+    head += attribute("pixelAspectRatio", "float", struct.pack("<f", 1)) + attribute("screenWindowCenter", "v2f", struct.pack("<2f", 0, 0))
+    head += attribute("screenWindowWidth", "float", struct.pack("<f", 1)) + b"\0"
+    lines = picture[..., ::-1].astype("<f2").transpose(0, 2, 1).tobytes()
+    size = width * 8
+    first = len(head) + 8 * height
+    table = b"".join(struct.pack("<Q", first + y * (size + 8)) for y in range(height))
+    body = b"".join(struct.pack("<ii", y, size) + lines[y * size:(y + 1) * size] for y in range(height))
+    data = head + table + body
+    old = path.read_bytes() if path.exists() else b""
+    if len(old) == len(data) and old[:first] == data[:first]:
+        a, b = (np.frombuffer(v[first:], np.uint8).reshape(height, -1)[:, 8:].copy().view("<f2") for v in (old, data))
+        if np.abs(a - b).max() < 0.002:             # rounding between machines
+            return
+    path.write_bytes(data)
+    print(f"exported {path.name}")
+
+
 def read_png(path):
     """A picture written by write_png, or None if it is anything else (a Git LFS pointer, say)."""
     data = Path(path).read_bytes()

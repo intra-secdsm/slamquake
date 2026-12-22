@@ -140,6 +140,7 @@ func direct(arena: Arena, delta: float, entrance: bool, suspense: bool, victory:
 	arena.intensity = lerpf(arena.intensity, level, blend)
 	_key.light_energy = lerpf(_key.light_energy, key, blend)
 	_kick.light_energy = _key.light_energy * 0.62
+	arena.crowd.spill = _key.light_energy / KEY_ENERGY
 	_gold = lerpf(_gold, 1.0 if victory and not Settings.reduce_flashes else 0.0, blend)
 	for i in _rims.size():
 		var base: Color = Venues.COLORS[venue][i]

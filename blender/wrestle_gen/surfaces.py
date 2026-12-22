@@ -6,6 +6,7 @@ metres. RG is always a normal map and B the material's tone (0.5 = average):
   concrete_detail  a cast floor with pits, A = stains
   weave_detail     a plain weave, A = uneven threads
   wood_detail      boards, 8 to a tile, running up the picture, A = how close the gap between two is
+  folds_detail     creased cloth, for clothes seen from afar, A = how worn it is
   tread_detail     chequer plate, A = how high the bars stand
 ring_canvas belongs to the ring alone, seen from above with the stage at the top:
   RG = normal of the folds and dents in the mat, B = scuffs and stains (1 = clean), A = how open it lies
@@ -16,7 +17,7 @@ from . import raster
 from .physique import ramp
 from .textures import FOLDER, _cells
 
-METAL_TILE, CONCRETE_TILE, WEAVE_TILE, WOOD_TILE, TREAD_TILE = 0.5, 1.2, 0.03, 1.0, 0.16     # metres one repeat covers
+METAL_TILE, CONCRETE_TILE, WEAVE_TILE, WOOD_TILE, TREAD_TILE, FOLDS_TILE = 0.5, 1.2, 0.03, 1.0, 0.16, 0.6     # metres one repeat covers
 CANVAS = 6.9
 
 
@@ -113,6 +114,27 @@ def build_tread(size=512):
     raster.write_png(FOLDER / "tread_detail.png", np.dstack([raster.slopes(0.0010 * height + 0.00006 * grit, TREAD_TILE), tone, height]))
 
 
+def build_folds(size=512):
+    """Soft creases that cross and fork, every hand's width or so."""
+    a, b = raster.noise((size, size), 3, 71, 2), raster.noise((size, size), 3, 72, 2)
+    y, x = np.mgrid[0:size, 0:size]
+    height = np.zeros((size, size))
+    for k, (cells, amount) in enumerate((((5, 2), 1.0), ((3, 8), 0.8), ((9, 5), 0.4))):
+        n = raster.noise((size, size), cells, 73 + k, 1)
+        # the creases wander
+        n = n[(y + (a * 150 - 75)).astype(int) % size, (x + (b * 150 - 75)).astype(int) % size]
+        for axis in (0, 1):
+            n = (np.roll(n, 1, axis) + n + np.roll(n, -1, axis)) / 3
+        # broad, soft rolls rather than sharp veins, deeper in some places than in others
+        roll = 1 - np.abs(2 * n - 1)
+        height += amount * (roll * roll * (3 - 2 * roll)) ** 2 * (0.25 + 0.75 * raster.noise((size, size), 4, 90 + k, 2)) * 1.4
+    height /= 2.1
+    for axis in (0, 1, 0, 1):
+        height = (np.roll(height, 2, axis) + np.roll(height, 1, axis) + height + np.roll(height, -1, axis) + np.roll(height, -2, axis)) / 5
+    tone = np.clip(0.18 + 1.05 * height, 0, 1)
+    raster.write_png(FOLDER / "folds_detail.png", np.dstack([raster.slopes(0.030 * height, FOLDS_TILE), tone, raster.noise((size, size), 6, 79, 4)]))
+
+
 def build_canvas(size=2048):
     """The mat of the ring: pulled tight and laced down round its edge, dented and scuffed in the middle."""
     rng = np.random.default_rng(44)
@@ -160,4 +182,4 @@ def build_canvas(size=2048):
     raster.write_png(FOLDER / "ring_canvas.png", np.dstack([normal, clean, np.clip(open_, 0, 1)]))
 
 
-JOBS = (build_metal, build_concrete, build_weave, build_wood, build_tread, build_canvas)
+JOBS = (build_metal, build_concrete, build_weave, build_wood, build_tread, build_folds, build_canvas)

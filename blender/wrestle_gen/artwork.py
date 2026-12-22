@@ -566,4 +566,164 @@ def signs():
     raster.write_png(FOLDER / "signs.png", raster.bleed(atlas, done))
 
 
-JOBS = (ring_print, apron_print, signs)
+# ------------------------------------------------------------------ what the fans wear and hold up
+
+def heart(size, at=(0.0, 0.0)):
+    t = np.linspace(0, 2 * math.pi, 40, endpoint=False)
+    x, y = 16 * np.sin(t) ** 3, 13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)
+    return np.stack([x, y + 2], 1) * size / 32 + at
+
+
+def crown(size, at=(0.0, 0.0)):
+    p = [(-0.50, -0.30), (0.50, -0.30), (0.56, 0.26), (0.27, 0.00), (0.0, 0.40), (-0.27, 0.00), (-0.56, 0.26)]
+    return np.array(p) * size + at
+
+
+SHIRTS = 4                  # designs across and down the sheet
+SHIRT = 0.34                # metres that each one covers
+
+
+def _shirt(k, size):
+    s = Sheet(SHIRT, SHIRT, size, size)
+    lines = lambda *rows, **o: [logo(s, lettering(t, h, (0.0, y), slant=0.10, width=w), h, **o) for t, h, w, y in rows]      # noqa: E731
+    if k == 0:
+        s.ring(0.128, 0.150, PINK)
+        s.shape([star(0.135, 0.056, at=(0, -0.008))], INK, grow=0.012)
+        facets(s, 0.130, 0.054, (0, -0.008), (1.0, 0.92, 0.35), (0.80, 0.36, 0.02))
+    elif k == 1:
+        wordmark(s, 0.300)
+    elif k == 2:
+        s.ring(0.0, 0.135, (0.10, 0.18, 0.62))
+        s.ring(0.135, 0.150, PAPER)
+        s.shape([bolt(0.270, 0.165, turn=-0.12)], INK, grow=0.010)
+        s.shape([bolt(0.270, 0.165, turn=-0.12)], YELLOW)
+    elif k == 3:
+        lines(("SUPLEX", 0.090, 0.250, 0.052), ("SPECTACULAR!", 0.070, 0.300, -0.052), face=fire, rim=(0.55, 0.10, 0.85), side=(0.42, 0.05, 0.62))
+    elif k == 4:
+        s.shape([crown(0.250, (0, 0.005))], INK, grow=0.010)
+        s.shape([crown(0.250, (0, 0.005))], (1.0, 0.72, 0.08))
+        for x in (-0.075, 0.0, 0.075):
+            s.shape([star(0.020, 0.009, at=(x, -0.040))], PINK)
+    elif k == 5:
+        lines(("#1", 0.190, 0.260, 0.0), rim=PAPER, side=(0.80, 0.03, 0.05))
+    elif k == 6:
+        s.shape([heart(0.270)], PAPER, grow=0.010)
+        s.shape([heart(0.270)], (0.92, 0.05, 0.30))
+        for letter in lettering("SLAM", 0.070, (0, 0.010), width=0.185):
+            s.shape(letter, PAPER)
+    elif k == 7:
+        s.shape([star(0.168, 0.105, 13)], INK, grow=0.004)
+        s.shape([star(0.158, 0.098, 13)], YELLOW)
+        s.shape([star(0.128, 0.078, 13, turn=0.24)], (0.98, 0.30, 0.04))
+        for letter in lettering("SLAM!", 0.092, (0.0, 0.0), slant=0.12, width=0.215):
+            s.shape(letter, INK, grow=0.010)
+            s.shape(letter, PAPER)
+    elif k == 8:
+        r, level = np.hypot(s.x, s.y), (s.y + 0.14) / 0.28
+        cut = np.where(s.y < 0.03, np.clip((np.abs((s.y * 32) % 1.0 - 0.5) - 0.5 * np.clip((0.03 - s.y) / 0.20, 0, 0.62)) / (32 * s.px) + 0.5, 0, 1), 1.0)
+        s.paint(np.s_[:, :], s.cover(r - 0.140) * cut, np.stack([0.98 + 0 * level, 0.12 + 0.66 * level, 0.55 - 0.42 * level], -1))
+    elif k == 9:
+        lines(("BODY", 0.105, 0.230, 0.060), ("SLAM", 0.105, 0.230, -0.060), rim=CYAN, side=(0.05, 0.20, 0.60))
+    elif k == 10:
+        rng = np.random.default_rng(10)
+        for i in range(9):
+            at = np.array([(i % 3 - 1) * 0.105, (i // 3 - 1) * 0.105]) + rng.normal(0, 0.010, 2)
+            colour = (PINK, CYAN, YELLOW, (0.35, 0.95, 0.25))[i % 4]
+            if i % 3 == 0:
+                s.shape([star(0.046, 0.023, 3, at, rng.uniform(0, 6))], colour, hollow=0.012)
+            elif i % 3 == 1:
+                x = np.linspace(-0.050, 0.050, 9)
+                up = np.where(np.arange(9) % 2, 0.016, -0.016)
+                s.shape([np.concatenate([np.stack([x, up + 0.007], 1), np.stack([x, up - 0.007], 1)[::-1]]) + at], colour)
+            else:
+                s.shape([star(0.036, 0.036 * 0.924, 8, at)], colour, hollow=0.013)
+    elif k == 11:
+        s.ring(0.105, 0.150, (0.75, 0.02, 0.05))
+        s.ring(0.0, 0.105, PAPER)
+        for letter in lettering("Q!", 0.135, (0.008, 0.0), slant=0.08):
+            s.shape(letter, INK)
+    elif k == 12:
+        lines(("BIG", 0.100, 0.170, 0.062), ("BOOT!", 0.110, 0.260, -0.060), face=fire, rim=INK, side=(0.55, 0.02, 0.02))
+    elif k == 13:
+        for i, colour in enumerate((PINK, YELLOW, CYAN)):
+            y = 0.050 - 0.050 * i
+            s.shape([np.array([(-0.165, y - 0.075), (0.165, y + 0.055), (0.165, y + 0.085), (-0.165, y - 0.045)])], colour)
+        s.shape([star(0.090, 0.038, at=(0.045, 0.010))], INK, grow=0.010)
+        facets(s, 0.088, 0.036, (0.045, 0.010), (1.0, 1.0, 1.0), (0.55, 0.58, 0.75))
+    elif k == 14:
+        lines(("1-2-3!", 0.120, 0.290, 0.020), rim=(0.35, 0.95, 0.25), side=(0.02, 0.35, 0.10))
+        s.shape([np.array([(-0.140, -0.090), (0.140, -0.075), (0.140, -0.062), (-0.140, -0.072)])], (0.35, 0.95, 0.25))
+    else:
+        s.shape([star(0.150, 0.090, 8)], (0.05, 0.62, 0.72))
+        s.shape([star(0.120, 0.072, 8, turn=0.39)], PAPER)
+        for letter in lettering("KO!", 0.110, (0.0, 0.0), slant=0.10, width=0.165):
+            s.shape(letter, (0.80, 0.03, 0.05))
+    return s
+
+
+def shirt_prints(cell=256):
+    """The designs on the fans' shirts."""
+    atlas = np.zeros((cell * SHIRTS, cell * SHIRTS, 4))
+    for k in range(SHIRTS ** 2):
+        s = _shirt(k, cell)
+        y, x = k // SHIRTS * cell, k % SHIRTS * cell
+        atlas[y:y + cell, x:x + cell] = np.dstack([np.clip(raster.bleed(s.rgb, s.ink > 0.02), 0, 1), s.ink])
+    raster.write_png(FOLDER / "crowd_prints.png", atlas)
+
+
+# Hand-lettered placards: lines of text, those in the second colour marked with *, and what is drawn beside them.
+PLACARDS = (
+    ("SLAM HIM!",), ("MORE", "*SUPLEXES!"), ("*HI MOM!",), ("#1 FAN",), ("*DING", "DING!"), ("1-2-3!",), ("PIN", "*HIM!"), ("BIGGER", "*EGOS!"),
+    ("SHAKE", "*THE RING!"), ("*TAG", "ME IN!"), ("I", "SUPLEXES", "heart"), ("BOO!",), ("*WOW!",), ("LOUDER!",), ("MY FIRST", "*MATCH!"),
+    ("ROW 5", "*ROCKS!"), ("BODY SLAM", "*ME!"), ("I SKIPPED", "*WORK!"), ("*SIGN", "HERE"), ("OOF!",), ("*QUAKE!",), ("BIG", "*BOOT!"),
+    ("star",), ("crown",), ("bolts",), ("*GET UP!",), ("TURN", "*AROUND!"), ("SUPLEX", "*O'CLOCK"),
+)
+PLACARD_SHEET = (4, 7)
+
+
+def placards(wide=256, tall=146):
+    """Red marks the lettering, green what is done in the second colour."""
+    columns, rows = PLACARD_SHEET
+    atlas = np.zeros((1024, 1024, 3))
+    rng = np.random.default_rng(1990)
+    ink, second = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+    for k, text in enumerate(PLACARDS):
+        s = Sheet(0.77, 0.77 * tall / wide, wide, tall, (0.0, 0.0, 0.0))
+        words = [t for t in text if t not in ("heart", "star", "crown", "bolts")]
+        for i, line in enumerate(words):
+            size = (0.250, 0.165)[len(words) - 1]
+            y = 0.0 if len(words) == 1 else (0.098, -0.095)[i]
+            clean = line.strip("*")
+            wide_ = min(0.66, spread(clean)[1] * size / 100 * 1.05)
+            if k == 10 and i == 0:
+                letters = lettering(clean, size, (-0.13, y))
+            else:
+                letters = lettering(clean, size, (0, y), width=wide_)
+            for letter in letters:
+                middle = np.concatenate(letter).mean(0)
+                a, lift, grow = rng.normal(0, 0.050), rng.normal(0, 0.006), rng.uniform(0.92, 1.08)
+                spin = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]]) * grow
+                s.shape([(p - middle) @ spin + middle + (0, lift) for p in letter], second if line.startswith("*") else ink)
+        if "heart" in text:
+            s.shape([heart(0.150, (0.06, 0.100))], second)
+        if "star" in text:
+            s.shape([star(0.190, 0.080, at=(0, -0.012))], ink)
+            for sx in (-1, 1):
+                s.shape([star(0.085, 0.036, at=(sx * 0.265, -0.02))], second)
+        if "crown" in text:
+            s.shape([crown(0.360, (0, -0.02))], ink)
+            for x in (-0.11, 0.0, 0.11):
+                s.shape([star(0.026, 0.011, at=(x, -0.085))], second)
+        if "bolts" in text:
+            for sx in (-1, 1):
+                s.shape([bolt(0.340, 0.220, (sx * 0.16, 0), 0.0, sx)], ink if sx < 0 else second)
+        if k % 3 == 0 and len(words) == 1:          # underlined with a marker
+            x = np.linspace(-0.30, 0.30, 9)
+            y = -0.170 + 0.006 * np.sin(x * 14 + k)
+            s.shape([np.concatenate([np.stack([x, y + 0.007], 1), np.stack([x, y - 0.007], 1)[::-1]])], second if not words[0].startswith("*") else ink)
+        y, x = k // columns * tall, k % columns * wide
+        atlas[y:y + tall, x:x + wide] = np.clip(s.rgb, 0, 1)
+    raster.write_png(FOLDER / "crowd_signs.png", atlas)
+
+
+JOBS = (ring_print, apron_print, signs, shirt_prints, placards)

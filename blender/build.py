@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P blender/build.py -- [targets...] [--quick]
 
-Targets: wrestler, body, hair, textures, crest, overclock, headliners, belts, ring, props, arena (default: all).
+Targets: wrestler, body, hair, textures, crest, overclock, headliners, belts, ring, props, crowd, arena (default: all).
 --quick uses coarse meshes for fast iteration.
 Prefer tools/build_assets.sh, which wraps this.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wrestle_gen import anims, arena, belts, body, gear, hair, headliners, overclock, poses, props, quetzal, rig, ring, textures, venues  # noqa: E402
+from wrestle_gen import anims, arena, belts, body, crowd, fans_motion, gear, hair, headliners, overclock, poses, props, quetzal, rig, ring, textures, venues  # noqa: E402
 from wrestle_gen.util import GENERATED, export_glb, reset_scene, write_json  # noqa: E402
 
 
@@ -83,6 +83,14 @@ def build_props(quick):
     export_glb(GENERATED / "props.glb", props.build_props())
 
 
+def build_crowd(quick):
+    """The fans in the stands, their faces and the way they move."""
+    reset_scene()
+    fans_motion.build()
+    crowd.build_faces()
+    export_glb(GENERATED / "crowd.glb", crowd.build())
+
+
 def build_arena(quick):
     reset_scene()
     export_glb(GENERATED / "arena.glb", arena.build_arena())
@@ -93,7 +101,7 @@ def build_arena(quick):
 
 TARGETS = {"wrestler": build_wrestler, "body": build_body, "hair": build_hair, "textures": build_textures, "crest": build_crest,
            "overclock": build_overclock, "headliners": build_headliners,
-           "belts": build_belts, "ring": build_ring, "props": build_props, "arena": build_arena}
+           "belts": build_belts, "ring": build_ring, "props": build_props, "crowd": build_crowd, "arena": build_arena}
 
 
 def main(argv):
