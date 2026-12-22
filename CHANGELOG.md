@@ -44,6 +44,7 @@ carry over as they are.
 - The game is a bigger download: about 215 MB in place of 75 MB.
 
 ### Fixes
+- **Esc and B no longer crash the game on the first page of the career.** They lead back to the main menu.
 - **Quitting always works.** With eight processor threads or fewer the game could hang if you quit soon after its first
   start.
 

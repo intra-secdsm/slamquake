@@ -539,12 +539,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var bar := _body.get_v_scroll_bar()
 		bar.value += 90 if event.is_action_pressed("ui_down", true) else -90
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_cancel"):
-		match _page:
-			"rankings", "record": _show_hub()
-			"new", "start": _to_menu()
-			_: return
-		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and _page in ["rankings", "record", "new", "start"]:
+		get_viewport().set_input_as_handled()      # first: the way to the menu takes this screen out of the tree
+		if _page in ["new", "start"]:
+			_to_menu()
+		else:
+			_show_hub()
 
 
 # ---------------------------------------------------------------- building blocks

@@ -4,8 +4,8 @@ extends SceneTree
 ##   menu: load the main menu on the loader's threads, as the boot scene does
 ##   boot: start the boot scene and remove it before it hands over to the menu
 ##   busy: quit while the engine's threads have a lot to do, as on a first start
-##   whole: go through the loading screen to the menu, and once more after a change of the graphics, with the key that a
-##          player presses for it. An exported game crashes where this one prints an error.
+##   whole: go through the loading screen to the menu, once more after a change of the graphics, and to the career and
+##          back, with the keys that a player presses for it. An exported game crashes where this one prints an error.
 
 
 func _initialize() -> void:
@@ -49,6 +49,13 @@ func _initialize() -> void:
 				push_error("exit_probe: the loading screen didn't lead back to the options")
 			if menu._stage.arena.venue != "gym":
 				push_error("exit_probe: the options have another arena behind them than before")
+			menu._show_career()
+			await process_frame
+			await process_frame
+			if not current_scene or not "_page" in current_scene:
+				push_error("exit_probe: no career")
+			_press(KEY_ESCAPE)
+			await _next_menu(null)
 		_:
 			push_error("exit_probe: expected 'menu', 'boot', 'busy' or 'whole'")
 	await process_frame
