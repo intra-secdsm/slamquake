@@ -76,6 +76,8 @@ func apply() -> void:
 		root.msaa_3d = Viewport.MSAA_4X if high_quality else Viewport.MSAA_DISABLED
 		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if high_quality else Viewport.SCALING_3D_MODE_FSR
 		root.scaling_3d_scale = 1.0 if high_quality else 0.75
+		RenderingServer.positional_soft_shadow_filter_set_quality(
+			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if high_quality else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	changed.emit()
 
 

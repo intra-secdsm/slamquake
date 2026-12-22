@@ -91,11 +91,11 @@ func _ready() -> void:
 	# side and a shaded one. It covers the far corners of the ring too.
 	var focus := Vector3(0, 1.2, 0)
 	_key = _spot(Vector3(-5.2, 9.6, 5.6), focus, Color(1.0, 0.945, 0.87), KEY_ENERGY, 37.0, true)
-	_key.shadow_blur = 1.4
+	_key.shadow_blur = 2.0
 	_key.light_specular = 0.8
 	# Its opposite number behind the ring lights hair, shoulders and the edge of every muscle.
 	_kick = _spot(Vector3(5.6, 9.2, -5.4), focus, Color(0.86, 0.92, 1.0), KEY_ENERGY * 0.62, 37.0, true)
-	_kick.shadow_blur = 1.4
+	_kick.shadow_blur = 2.0
 	# A weak lamp by the camera keeps the eyes alive. It has no highlight of its own.
 	_spot(Vector3(2.5, 4.0, 11), focus, Color(1.0, 0.94, 0.88), 0.5, 29.0, false).light_specular = 0.15
 	# Keep the venue colours on the silhouette as the crowd heats up.
