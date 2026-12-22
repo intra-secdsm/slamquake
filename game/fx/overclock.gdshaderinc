@@ -182,7 +182,7 @@ float apply_circuit(vec3 p, float px, float arm, float lower, float shirt_m, flo
 	} else if (z > 1.22 && z < 1.6 && p.x < 0.0) {
 		gear = circuit_harness(p, px, base, metal, diodes) * (1.0 - shirt_m);
 	} else if (z < waist + w) {
-		gear = lower * band(z, tights > 0.5 ? boot_top : trunks_bottom, waist, w);
+		gear = lower * band(z, tights > 0.5 ? tights_end() : trunks_bottom, waist, w);
 		circuit_legs(p, px, base, metal, diodes);
 		if (boot_m > 0.0) {
 			circuit_boot(p, px, base, metal, diodes);

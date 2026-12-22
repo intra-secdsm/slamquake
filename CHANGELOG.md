@@ -27,6 +27,7 @@ carry over as they are.
 - **The crowd is made of people.** Men, women and children in shirts, jackets and caps clap, cheer, pump
   their fists and hold up hand-lettered signs.
 - **The ring is bright and the house is dark,** so the wrestlers stand out. Ring lamps cast softer shadows.
+- **A clear view.** Roofs, lamps and walls no longer hide the wrestlers when the camera pulls back.
 
 ### Performance
 - **Graphics: Low** also uses lighter wrestlers and simpler fans.
@@ -37,7 +38,7 @@ carry over as they are.
   know, and `--quick` is gone.
 - `--low` starts any scene with Low graphics. `look_lineup.tscn` takes `--arena`, `--labels=0` and `--anim=rest`,
   and like `env_shots.tscn` in every setup, `--from`, `--to` and `--fov`.
-- 15 more tests cover the garments, belts, materials, lighting, broken table and Low graphics.
+- 17 more tests cover the garments, belts, materials, lighting, camera view, broken table and Low graphics.
 - `docs/ART_PIPELINE.md` describes how all of it is made.
 
 ## 1.09 (2026-12-18)

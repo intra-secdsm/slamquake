@@ -16,6 +16,7 @@ var _t := 0.0
 var arena: Arena
 var _lighting: ArenaLighting
 var preview_venue := false
+var _venues := {}                # the models of the arenas shown so far, so that browsing doesn't stutter
 # create-a-wrestler preview
 var _pivot: Node3D
 var _hero: WrestlerModel
@@ -49,6 +50,7 @@ func set_venue(id: String) -> void:
 		_lighting.free()
 	_lighting = ArenaLighting.new(id)
 	add_child(_lighting)
+	_venues[id] = Arena.scene(id)
 	arena = Arena.new(id)
 	add_child(arena)
 	arena.heat = 0.45

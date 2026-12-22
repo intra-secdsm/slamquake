@@ -101,6 +101,7 @@ var _model: Node3D
 var _absolute_root: Array[Dictionary] = []
 var _absolute_root_height := 1.0
 var _clearance: RagdollFall.ApronClearance
+var _high_quality := true
 
 
 func _ready() -> void:
@@ -149,20 +150,50 @@ func _ready() -> void:
 	for part: MeshInstance3D in [_hair, _beard]:
 		_mount_on_head(part)
 		part.material_override = _beard_mat if part == _beard else _hair_mat
-		part.lod_bias = 3.0 if Settings.high_quality else 1.0
+		part.lod_bias = _hair_detail()
 		part.extra_cull_margin = 0.1
 	_setup_animations()
+	Settings.changed.connect(_apply_quality)
 	if look == null:
 		look = WrestlerLook.new()
 	apply_look()
 
 
-## The meshes come in their own file, made for the same skeleton. Move them over to this one.
-func _dress_skeleton() -> void:
-	var path := BODY if Settings.high_quality else BODY_LOW
+static func _hair_detail() -> float:
+	return 3.0 if Settings.high_quality else 1.0
+
+
+## The meshes come in their own file, made for the same skeleton.
+func _load_parts() -> Node:
+	_high_quality = Settings.high_quality
+	var path := BODY if _high_quality else BODY_LOW
 	if _bodies == null or _bodies.resource_path != path:
 		_bodies = load(path)
-	var parts := _bodies.instantiate()
+	return _bodies.instantiate()
+
+
+## Change to the meshes of the other quality while the wrestler is on screen.
+func _apply_quality() -> void:
+	if _high_quality == Settings.high_quality:
+		return
+	var parts := _load_parts()
+	_shaped.clear()
+	for mi: MeshInstance3D in parts.find_children("*", "MeshInstance3D", true, false):
+		var part := skeleton.get_node(String(mi.name)) as MeshInstance3D
+		part.mesh = mi.mesh
+		part.skin = mi.skin
+		_register_shapes(part)
+	parts.free()
+	for part: MeshInstance3D in [_hair, _beard]:
+		part.lod_bias = _hair_detail()
+		_register_shapes(part)
+	apply_look()
+	show_acting(acting.sample)
+
+
+## Move the meshes over to this skeleton.
+func _dress_skeleton() -> void:
+	var parts := _load_parts()
 	for mi in parts.find_children("*", "MeshInstance3D", true, false):
 		mi.owner = null
 		mi.get_parent().remove_child(mi)

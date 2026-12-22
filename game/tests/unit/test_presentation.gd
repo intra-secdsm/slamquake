@@ -114,6 +114,34 @@ func test_low_graphics_dresses_wrestlers_in_lighter_meshes() -> void:
 			assert_lt((full.size - light.size).length(), 0.006, "%s has the same size" % part)
 
 
+func test_wrestlers_change_meshes_with_the_graphics_option_and_nothing_else() -> void:
+	var model: WrestlerModel = add_child_autofree(WrestlerModel.new())
+	model.look = Roster.get_entry(Roster.find("otis_graves")).look
+	model.set_belt(1)
+	var pose := WrestlerActing.Sample.new()
+	pose.face = Vector3(0.7, 0.5, 0.8)
+	model.show_acting(pose)
+	model.set_physics_process(false)
+	var parts := model.skeleton.find_children("*", "MeshInstance3D", true, false)
+	var meshes := func() -> Array: return parts.map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+	var shapes := func() -> Array:
+		return parts.map(func(part: MeshInstance3D) -> Array:
+			return [part.name, part.visible] + range(part.get_blend_shape_count()).map(part.get_blend_shape_value))
+	var full: Array = meshes.call()
+	var shown: Array = shapes.call()
+	Settings.high_quality = false
+	Settings.changed.emit()
+	var light: Array = meshes.call()
+	assert_eq(shapes.call(), shown, "same build, face, clothes and expression")
+	for i in parts.size():
+		var from_body := (full[i] as Mesh).resource_path.begins_with(WrestlerModel.BODY.get_basename())
+		assert_eq(light[i] != full[i], from_body, parts[i].name)
+	Settings.high_quality = true
+	Settings.changed.emit()
+	assert_eq(meshes.call(), full)
+	assert_eq(shapes.call(), shown)
+
+
 func test_each_sign_has_a_fan_with_matching_motion() -> void:
 	var crowd := Crowd.new()
 	add_child_autofree(crowd)
@@ -169,7 +197,7 @@ func test_the_lights_over_the_ring_leave_the_house_dark() -> void:
 func test_the_boards_turn_gold_for_the_winner_and_back() -> void:
 	var arena := Arena.new("tv")
 	add_child_autofree(arena)
-	var board: ShaderMaterial = arena._live.filter(func(mat: ShaderMaterial) -> bool: return mat.resource_name == "led_board")[0]
+	var board: ShaderMaterial = arena._live.keys().filter(func(mat: ShaderMaterial) -> bool: return mat.resource_name == "led_board")[0]
 	assert_eq(board.get_shader_parameter("colour_a"), Venues.COLORS.tv[0])
 	arena.gold = 1.0
 	assert_true((board.get_shader_parameter("colour_a") as Color).is_equal_approx(Arena.GOLD))
@@ -695,6 +723,11 @@ func test_replay_shows_intact_table_before_break_and_restores_live_ropes() -> vo
 	assert_eq(m.ring.canvas_pose[0], Vector4.ZERO)
 	var copies := m.replay._stage._copies
 	assert_eq(copies.size(), 2 + FoldingTable.PIECES)
+	for i in copies.size():
+		var prop: MeshInstance3D = m.replay._stage._sources[i]
+		for surface in prop.mesh.get_surface_count():
+			assert_not_null(prop.get_surface_override_material(surface))
+			assert_eq(copies[i].get_surface_override_material(surface), prop.get_surface_override_material(surface), "a copy looks like the prop")
 	assert_true(copies[1].visible, "intact tabletop")
 	assert_false(copies.back().visible, "no future fragments")
 	await wait_seconds(0.47)
@@ -843,7 +876,7 @@ func test_arena_structure_does_not_shadow_the_ring() -> void:
 func test_the_house_faces_the_ring() -> void:
 	for venue in Venues.NAMES:
 		var scene: Node = load("res://assets/generated/arena%s.glb" % ("" if venue == "tv" else "_" + venue)).instantiate()
-		for mesh: MeshInstance3D in scene.find_children("arena*", "MeshInstance3D", true, false):
+		for mesh: MeshInstance3D in scene.find_children("arena*", "MeshInstance3D", true, false) + scene.find_children("overhead", "MeshInstance3D", true, false):
 			for i in mesh.mesh.get_surface_count():
 				if mesh.mesh.surface_get_material(i).resource_name not in ["led_board", "wall", "seat_riser", "window", "exit_sign", "brick", "pane"]:
 					continue
@@ -866,12 +899,20 @@ func test_lamps_shine_in_every_venue_and_hold_still_without_flashes() -> void:
 		assert_gt(arena._trim.size(), 0, venue)
 		var beams := arena.lamps.beams.multimesh.instance_count
 		assert_true(beams == 0 if venue == "gym" else beams > 0, "%s has %d beams" % [venue, beams])
+		arena._process(0.1)
 		Settings.reduce_flashes = true
 		arena.intensity = 1.85
 		var clock := arena.lamps.clock
+		var before := arena._live.keys().map(func(mat: ShaderMaterial) -> float: return mat.get_shader_parameter("clock"))
 		arena._process(0.5)
 		assert_eq(arena.lamps.level, 1.0)
 		assert_eq(arena.lamps.clock, clock)
+		var moving: Array[String] = []
+		for mat: ShaderMaterial in arena._live:
+			if mat.get_shader_parameter("clock") != before.pop_front():
+				moving.append(mat.resource_name)
+		moving.sort()
+		assert_eq(moving, {"beach": ["flame", "water"], "underground": ["flame"]}.get(venue, []), "fire and water go on in %s" % venue)
 		Settings.reduce_flashes = false
 		arena._process(0.5)
 		assert_eq(arena.lamps.level, 1.85)
@@ -1012,3 +1053,61 @@ func test_venue_colours_change_shirts_without_moving_fans_or_signs() -> void:
 			return
 	assert_gt(float(changed), spots.size() * 0.1)
 	assert_lt(float(changed), spots.size() * 0.4)
+
+
+## Wherever the two are, in the ring or outside, what the house has under its roof stays out of the way.
+func test_nothing_in_the_house_hides_a_wrestler_from_the_match_camera() -> void:
+	var camera: BroadcastCamera = add_child_autofree(BroadcastCamera.new())
+	camera.set_process(false)
+	var pair: Array[Node3D] = [add_child_autofree(Node3D.new()), add_child_autofree(Node3D.new())]
+	camera.targets = pair
+	var places: Array[Vector3] = []
+	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		for z: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			places.append(Vector3(x, 0, z) * (Ring.canvas_half() - 0.8) + Vector3.UP * Ring.canvas_height())
+			if absf(x) == 1.0 or absf(z) == 1.0:
+				places.append(Vector3(x, 0, z) * (Ring.canvas_half() + 1.2))
+	for venue: String in Venues.NAMES:
+		var arena := Arena.new(venue)
+		add_child(arena)
+		arena.set_process(false)
+		var triangles := {}
+		var faces := {}
+		for part: MeshInstance3D in arena.get_child(0).find_children("*", "MeshInstance3D", true, false):
+			triangles[part] = part.mesh.generate_triangle_mesh()
+			faces[part] = triangles[part].get_faces()
+		assert_true(triangles.has(arena._overhead) or arena._overhead == null)
+		var hidden := {}
+		for i in places.size():
+			for j in i:
+				pair[0].position = places[i]
+				pair[1].position = places[j]
+				camera._snap()
+				arena._clear_view(camera)
+				for part: MeshInstance3D in triangles:
+					if not part.visible:
+						continue
+					for at: Vector3 in [places[i], places[j]]:
+						var covered := 0
+						for up: float in [0.9, 1.4, 1.75]:          # hips, chest and head
+							for across: float in [-0.25, 0.0, 0.25]:
+								covered += int(_blocks(triangles[part], faces[part], camera.position * part.global_transform,
+										(at + Vector3(across, up, 0)) * part.global_transform))
+						if covered > 2:
+							hidden["%s before %s, seen from %s" % [part.name, at.snappedf(0.1), camera.position.snappedf(0.1)]] = covered
+		assert_eq(hidden, {}, venue)
+		arena.free()
+
+
+## Whether anything is drawn between two points. Most of the house has only an inside.
+func _blocks(mesh: TriangleMesh, faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	var way := from.direction_to(to)
+	while true:
+		var hit := mesh.intersect_segment(from, to)
+		if hit.is_empty():
+			return false
+		var i: int = hit.face_index * 3
+		if (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).dot(way) < 0.0:
+			return true
+		from = hit.position + way * 0.005
+	return false

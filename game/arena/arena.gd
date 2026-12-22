@@ -11,13 +11,14 @@ const FAN_SPEED := 1.4
 ## (ArenaLighting); the floor round the ring is on layer 1 with the ring and the wrestlers.
 const HOUSE_LAYER := 2
 const GOLD := Color("ffc14a")
+const NATURE := ["flame", "water"]
 
 var venue: String
 var _trim := {}                        # material: how brightly it glows by itself
-var _live: Array[ShaderMaterial] = []  # LED boards, flames and water, which follow the clock
+var _live := {}                        # LED boards, flames and water: whether it is one that never stands still
 var _tints: Array[Array] = []          # [material, parameter, colour] of everything in the venue's colours
 var _blades: Array[Node3D] = []
-var _overhead: Node3D                  # the rig over the ring
+var _overhead: Node3D                  # the rig and the beams over the ring, and the wall behind the match camera
 var _picture: ShaderMaterial           # what the monitors show; kept as in Surfaces.dress()
 var _wash: Array[SpotLight3D] = []
 var intensity := 1.0
@@ -39,17 +40,21 @@ var gold := 0.0:
 		for tint in _tints:
 			(tint[0] as ShaderMaterial).set_shader_parameter(tint[1], (tint[2] as Color).lerp(GOLD, gold))
 var _sweeps: Array[SpotLight3D] = []
-var _t := 0.0
+var _t := 0.0                          # the clock of the show, which flashes and sweeps
+var _nature := 0.0                     # and the one of fire and water
 
 
 func _init(id := "tv") -> void:
 	venue = id
 
 
+## The generated model of a venue. Loading it takes a moment: hold on to it to show the venue again.
+static func scene(id: String) -> PackedScene:
+	return load("res://assets/generated/arena%s.glb" % ("" if id == "tv" else "_" + id))
+
+
 func _ready() -> void:
-	var suffix := "" if venue == "tv" else "_" + venue
-	var scene := load("res://assets/generated/arena%s.glb" % suffix) as PackedScene
-	var house := scene.instantiate()
+	var house := scene(venue).instantiate()
 	add_child(house)
 	# The angled ring key sits above the lighting truss, so the house would
 	# cast a lattice across the canvas. Only the ring and wrestlers cast shadows.
@@ -130,7 +135,7 @@ func _colour(made: Dictionary) -> void:
 			_trim[mat] = mat.get_shader_parameter("glow")
 		if Surfaces.LIVE.has(stuff):
 			_tints.append_array([[mat, "colour_a", colours[0]], [mat, "colour_b", colours[1]]])
-			_live.append(mat)
+			_live[mat] = stuff in NATURE
 		mat.set_shader_parameter("uplight_left", colours[0])
 		mat.set_shader_parameter("uplight_right", colours[1])
 	for tint in _tints:
@@ -167,11 +172,12 @@ func _build_lights() -> void:
 func _process(delta: float) -> void:
 	if not Settings.reduce_flashes and venue != "gym":
 		_t += delta * (0.4 + heat * 1.2)
+	_nature += delta * 0.8
 	var level := 1.0 if Settings.reduce_flashes else intensity
 	for mat: ShaderMaterial in _trim:
 		mat.set_shader_parameter("glow", _trim[mat] * level)
-	for mat in _live:
-		mat.set_shader_parameter("clock", _t)
+	for mat: ShaderMaterial in _live:
+		mat.set_shader_parameter("clock", _nature if _live[mat] else _t)
 		mat.set_shader_parameter("level", level)
 		mat.set_shader_parameter("heat", heat)
 	for blades in _blades:
@@ -188,8 +194,8 @@ func _process(delta: float) -> void:
 		_sweeps[i].light_energy = (2.0 if venue == "gym" else 5.0) * level
 
 
-## The hard camera climbs above the rig to look down at the floor behind the ring. It looks down so steeply by then
-## that the rig is out of the picture when it goes.
+## The hard camera climbs above the rig to look down at the floor behind the ring, among the roof beams and back through
+## the wall of a small hall. It looks down so steeply by then that all of it is out of the picture when it goes.
 func _clear_view(camera: Camera3D) -> void:
 	if _overhead:
 		_overhead.visible = camera == null or camera.global_position.y < float(Ring.spec()["arena"]["truss_height"]) - 1.3

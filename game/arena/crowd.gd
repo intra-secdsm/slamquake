@@ -83,11 +83,9 @@ func _ready() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.77, 0.44)
 	quad.subdivide_width = 3
-	var signs := _multimesh("Signs", instances[1], _sign_mat)
-	signs.multimesh.mesh = quad
+	var signs := _multimesh("Signs", quad, instances[1], _sign_mat)
 	signs.extra_cull_margin = 2.5
 	_build_flashes()
-	_apply_quality()
 	Settings.changed.connect(_update_flashes)
 	Settings.changed.connect(_apply_quality)
 	excitement = excitement
@@ -145,7 +143,7 @@ func _seat_fans(buffer: PackedFloat32Array) -> void:
 				sorted[key] = [who, PackedFloat32Array()]
 			sorted[key][1].append_array(buffer.slice(i, i + INSTANCE_STRIDE))
 	for key: Vector3i in sorted:
-		var node := _multimesh("%s_%d_%d" % [sorted[key][0], key.y, key.x], sorted[key][1], _fan_mat)
+		var node := _multimesh("%s_%d_%d" % [sorted[key][0], key.y, key.x], _figure_mesh(sorted[key][0], key.x), sorted[key][1], _fan_mat)
 		# arms go up, and people jump
 		node.extra_cull_margin = 0.9
 		_groups.append({"node": node, "figure": sorted[key][0], "zone": key.x})
@@ -155,8 +153,10 @@ static func _figure_index(who: String) -> int:
 	return FIGURES.keys().find(who.trim_prefix("fan_"))
 
 
-func _multimesh(title: String, buffer: PackedFloat32Array, mat: Material) -> MultiMeshInstance3D:
+## `mesh` goes in before the instances: the other way round, filling them in takes many times as long.
+func _multimesh(title: String, mesh: Mesh, buffer: PackedFloat32Array, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
+	mm.mesh = mesh
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.instance_count = int(buffer.size() / float(INSTANCE_STRIDE))
@@ -171,10 +171,13 @@ func _multimesh(title: String, buffer: PackedFloat32Array, mat: Material) -> Mul
 	return node
 
 
+func _figure_mesh(who: String, zone: int) -> Mesh:
+	return _meshes["%s_%s" % [who, DETAIL[0 if Settings.high_quality else 1][zone]]]
+
+
 func _apply_quality() -> void:
 	for group in _groups:
-		var mesh: String = "%s_%s" % [group.figure, DETAIL[0 if Settings.high_quality else 1][group.zone]]
-		group.node.multimesh.mesh = _meshes[mesh]
+		group.node.multimesh.mesh = _figure_mesh(group.figure, group.zone)
 
 
 ## Build the instance buffers on the CPU before uploading each one in a single call.

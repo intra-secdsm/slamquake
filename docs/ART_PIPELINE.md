@@ -409,6 +409,13 @@ Signs, banners, pad covers and the chair's back share one sheet, `signs.png`. `a
 on it. Draw a new one with a `_sign()` function, and place it with `solids`' printed panels. The lettering is outlines
 in `artwork.GLYPHS`, drawn from their distance field.
 
+### A clear view
+
+The match camera climbs through the rig and the roof beams, and backs out through the wall behind it, to show two
+wrestlers who are far apart. Build what it passes there with the `over` builder. That becomes the object `overhead`, which
+`Arena` hides when the camera is above it. Leave out anything lower between that camera and the ring. A test looks from
+the camera at both wrestlers all over the ring and the floor, in every arena, and names what is in the way.
+
 ### Lighting
 
 `game/match/arena_lighting.gd` keeps the ring bright and the house dark:

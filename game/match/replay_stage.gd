@@ -34,6 +34,8 @@ func begin(parent: Node) -> void:
 		mesh.hide()
 		var copy := MeshInstance3D.new()
 		copy.mesh = mesh.mesh
+		for i in mesh.get_surface_override_material_count():
+			copy.set_surface_override_material(i, mesh.get_surface_override_material(i))
 		parent.add_child(copy)
 		_copies.append(copy)
 

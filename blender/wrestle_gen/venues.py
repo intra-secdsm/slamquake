@@ -74,6 +74,12 @@ def board(b, name, middle, wide, tall, frame_mat="trim", mat="sign", deep=0.06):
     sign(b, name, (x + wide / 2, y + 0.004, z - tall / 2), -X * wide, UP * tall, mat)
 
 
+def behind_camera(b, over, side):
+    """What to build a wall with. The match camera backs out through the one behind it, and the game hides "overhead"
+    before it does."""
+    return over if side == 0 else b
+
+
 # ------------------------------------------------------------------ the gym
 
 def _arc(b, mat, middle, radius, start, end, wide, z, steps=32):
@@ -165,39 +171,40 @@ def _gym(b, over, ground, a):
         ground.box("varsity", (e * 8.25, 0, z - 0.001), (0.42, 16.6, 0.002))
     names = ("gym_a", "gym_c", "gym_b")
     for side in range(4):
-        with b.moved(turned_to(side)):
-            facing(b, "gym_block", -far, far, -far, 0, 12, nv=4, open_=shaded(0.55, 1.0))
-            facing(b, "gym_wood", -far, far, -far + 0.04, 0.15, 2.25)
-            b.box("varsity", (0, -far + 0.03, 0.075), (2 * far, 0.05, 0.15))
-            b.box("gym_wood", (0, -far + 0.05, 2.43), (2 * far, 0.09, 0.07), bevel=0.015, segments=1)
+        wall = behind_camera(b, over, side)
+        with wall.moved(turned_to(side)):
+            facing(wall, "gym_block", -far, far, -far, 0, 12, nv=4, open_=shaded(0.55, 1.0))
+            facing(wall, "gym_wood", -far, far, -far + 0.04, 0.15, 2.25)
+            wall.box("varsity", (0, -far + 0.03, 0.075), (2 * far, 0.05, 0.15))
+            wall.box("gym_wood", (0, -far + 0.05, 2.43), (2 * far, 0.09, 0.07), bevel=0.015, segments=1)
             for h, tall, mat in ((3.05, 0.95, "varsity"), (3.66, 0.12, "paint"), (2.72, 0.05, "paint")):
-                facing(b, mat, -far, far, -far + 0.012, h - tall / 2, tall)
+                facing(wall, mat, -far, far, -far + 0.012, h - tall / 2, tall)
             # windows of glass blocks high up
             for x in (-12.6, -8.4, -4.2, 0.0, 4.2, 8.4, 12.6):
                 for i in range(7):
                     for k in range(4):
-                        b.box("glass_block", (x + (i - 3) * 0.44, -far + 0.01, 9.45 + k * 0.44), (0.41, 0.06, 0.41), bevel=0.03, segments=1)
-                b.box("gym_block", (x, -far + 0.06, 9.12), (3.5, 0.20, 0.12), bevel=0.02, segments=1)
+                        wall.box("glass_block", (x + (i - 3) * 0.44, -far + 0.01, 9.45 + k * 0.44), (0.41, 0.06, 0.41), bevel=0.03, segments=1)
+                wall.box("gym_block", (x, -far + 0.06, 9.12), (3.5, 0.20, 0.12), bevel=0.02, segments=1)
             hung = (-13.4, -11.2, -9.0, 8.75, 11.2, 13.65) if side == 2 else (-12.5, -9.5, -6.5, 6.5, 9.5, 12.5)
-            arena.banners(b, [(names[(i + side) % 3], (x, -far + 0.10, 8.70), (0, 1, 0), 1.5, 2.4) for i, x in enumerate(hung) if not (side == 2 and x == 11.2)])
+            arena.banners(wall, [(names[(i + side) % 3], (x, -far + 0.10, 8.70), (0, 1, 0), 1.5, 2.4) for i, x in enumerate(hung) if not (side == 2 and x == 11.2)])
             if side == 2:
-                board(b, "scoreboard", (11.2, -far + 0.14, 7.5), 3.2, 1.44, mat="sign_lit", deep=0.14)
+                board(wall, "scoreboard", (11.2, -far + 0.14, 7.5), 3.2, 1.44, mat="sign_lit", deep=0.14)
             if side % 2:
-                _hoop(b)
+                _hoop(wall)
                 for x in (-3.4, 3.4):                 # climbing bars
                     for e in (-0.45, 0.45):
-                        b.box("gym_wood", (x + e, -far + 0.16, 1.9), (0.05, 0.16, 3.6), bevel=0.01, segments=1)
+                        wall.box("gym_wood", (x + e, -far + 0.16, 1.9), (0.05, 0.16, 3.6), bevel=0.01, segments=1)
                     for k in range(14):
-                        b.tube("gym_wood", (x - 0.45, -far + 0.20, 0.35 + 0.245 * k), (x + 0.45, -far + 0.20, 0.35 + 0.245 * k), 0.019, segments=8)
+                        wall.tube("gym_wood", (x - 0.45, -far + 0.20, 0.35 + 0.245 * k), (x + 0.45, -far + 0.20, 0.35 + 0.245 * k), 0.019, segments=8)
             for x in ((-6.6, 6.6) if side != 2 else ()):
                 for e in (-0.47, 0.47):
-                    b.box("varsity", (x + e, -far + 0.09, 1.08), (0.92, 0.06, 2.14), bevel=0.01, segments=1)
-                    b.tube("trim", (x + e - 0.34, -far + 0.17, 1.03), (x + e + 0.34, -far + 0.17, 1.03), 0.020, segments=8)
-                b.box("fixture", (x, -far + 0.12, 2.62), (0.62, 0.10, 0.28), bevel=0.012, segments=1)
-                sign(b, "exit", (x + 0.29, -far + 0.174, 2.495), -X * 0.58, UP * 0.25, "exit_sign")
+                    wall.box("varsity", (x + e, -far + 0.09, 1.08), (0.92, 0.06, 2.14), bevel=0.01, segments=1)
+                    wall.tube("trim", (x + e - 0.34, -far + 0.17, 1.03), (x + e + 0.34, -far + 0.17, 1.03), 0.020, segments=8)
+                wall.box("fixture", (x, -far + 0.12, 2.62), (0.62, 0.10, 0.28), bevel=0.012, segments=1)
+                sign(wall, "exit", (x + 0.29, -far + 0.174, 2.495), -X * 0.58, UP * 0.25, "exit_sign")
     b.panel("roof_deck", (-far, far, 12), X * 2 * far, -Y * 2 * far)
     for x in range(-12, 13, 4):
-        lattice(b, (x, -far, 11.35), (x, far, 11.35), 0.72, X, "joist", 0.040, 0.018, bay=1.3)
+        lattice(over, (x, -far, 11.35), (x, far, 11.35), 0.72, X, "joist", 0.040, 0.018, bay=1.3)
     for x in (-10, -5, 0, 5, 10):
         for y in (-10, -3.4, 3.4, 10):
             _highbay(over, (x, y, 9.3))
@@ -275,43 +282,45 @@ def _blades(name, x, z, r):
     return ob
 
 
-def _foundry(b, ground, a):
+def _foundry(b, over, ground, a):
     far = 16.0
     arena.floor(ground, a, "floor_wet")
     for side in range(4):
-        with b.moved(turned_to(side)):
-            facing(b, "brick", -far, far, -far, 0, 12, nv=4, open_=shaded(0.4, 1.0))
-            b.box("concrete", (0, -far + 0.06, 0.6), (2 * far, 0.16, 1.2), bevel=0.02, segments=1)
-            b.box("concrete", (0, -far + 0.05, 6.15), (2 * far, 0.22, 0.30), bevel=0.02, segments=1)
+        wall = behind_camera(b, over, side)
+        with wall.moved(turned_to(side)):
+            facing(wall, "brick", -far, far, -far, 0, 12, nv=4, open_=shaded(0.4, 1.0))
+            wall.box("concrete", (0, -far + 0.06, 0.6), (2 * far, 0.16, 1.2), bevel=0.02, segments=1)
+            wall.box("concrete", (0, -far + 0.05, 6.15), (2 * far, 0.22, 0.30), bevel=0.02, segments=1)
             for x in range(-14, 15, 4):
                 # rolled steel columns
                 for dy in (0.0, 0.34):
-                    b.box("oxide", (x, -far + 0.22 + dy, 6), (0.40, 0.035, 12), bevel=0.006, segments=1)
-                b.box("oxide", (x, -far + 0.39, 6), (0.03, 0.32, 12))
+                    wall.box("oxide", (x, -far + 0.22 + dy, 6), (0.40, 0.035, 12), bevel=0.006, segments=1)
+                wall.box("oxide", (x, -far + 0.39, 6), (0.03, 0.32, 12))
                 if side == 2 and abs(x) < 7:
                     continue
-                b.tube("neon_pink", (x, -far + 0.62, 6.6), (x, -far + 0.62, 9.6), 0.028, segments=10)
+                wall.tube("neon_pink", (x, -far + 0.62, 6.6), (x, -far + 0.62, 9.6), 0.028, segments=10)
                 for z in (6.5, 9.7):
-                    b.box("fixture", (x, -far + 0.60, z), (0.10, 0.10, 0.16), bevel=0.02, segments=1)
+                    wall.box("fixture", (x, -far + 0.60, z), (0.10, 0.10, 0.16), bevel=0.02, segments=1)
             # factory windows, some panes lit from the yard outside
             for x in range(-12, 13, 4):
                 if side == 2 and abs(x) in (8, 12, 4, 0):
                     continue
                 for i in range(6):
                     for k in range(5):
-                        facing(b, "pane", x + 1.40 - (i + 1) * 0.46, x + 1.36 - i * 0.46, -far + 0.03, 6.85 + k * 0.56, 0.52)
+                        facing(wall, "pane", x + 1.40 - (i + 1) * 0.46, x + 1.36 - i * 0.46, -far + 0.03, 6.85 + k * 0.56, 0.52)
                 for i in range(7):
-                    b.box("fixture", (x - 1.38 + i * 0.46, -far + 0.045, 8.24), (0.035, 0.05, 2.86))
+                    wall.box("fixture", (x - 1.38 + i * 0.46, -far + 0.045, 8.24), (0.035, 0.05, 2.86))
                 for k in range(6):
-                    b.box("fixture", (x, -far + 0.045, 6.83 + k * 0.56), (2.80, 0.05, 0.035))
+                    wall.box("fixture", (x, -far + 0.045, 6.83 + k * 0.56), (2.80, 0.05, 0.035))
             # pipes along the wall, with their flanges
             for z, r, mat in ((3.9, 0.20, "pipe_green"), (4.45, 0.13, "oxide"), (4.85, 0.075, "trim"), (10.4, 0.26, "duct")):
-                b.tube(mat, (-far, -far + 0.95, z), (far, -far + 0.95, z), r, segments=16)
+                wall.tube(mat, (-far, -far + 0.95, z), (far, -far + 0.95, z), r, segments=16)
                 for x in np.arange(-15, 16, 3.0):
-                    b.tube(mat, (x - 0.05, -far + 0.95, z), (x + 0.05, -far + 0.95, z), r + 0.045, segments=16, rim=0.008)
-            # lamps on cords over the stands
+                    wall.tube(mat, (x - 0.05, -far + 0.95, z), (x + 0.05, -far + 0.95, z), r + 0.045, segments=16, rim=0.008)
+        with b.moved(turned_to(side)):
+            # lamps on cords over the stands, but none between the match camera and the ring
             for x in (-9.0, -4.5, 0.0, 4.5, 9.0):
-                if side == 2 and abs(x) < 6:
+                if side in (0, 2) and abs(x) < 6:
                     continue
                 p = Vector((x, -10.4, 7.4))
                 b.tube("fixture", p + UP * 0.30, p + UP * 5, 0.014, segments=5, ends=False)
@@ -348,7 +357,7 @@ def _foundry(b, ground, a):
                 board(b, "danger", (x, -a["stands_inner"] + 0.10, 0.82), 0.8, 0.6)
     b.panel("ceiling", (-far, far, 12), X * 2 * far, -Y * 2 * far)
     for y in (-12.0, -6.0, 0.0, 6.0, 12.0):
-        lattice(b, (-far, y, 11.4), (far, y, 11.4), 0.85, UP, "oxide", 0.055, 0.026)
+        lattice(over, (-far, y, 11.4), (far, y, 11.4), 0.85, UP, "oxide", 0.055, 0.026)
     # a hoist nobody has used for years
     b.box("hazard", (-9.5, 2.0, 10.7), (0.7, 0.9, 0.55), bevel=0.05, segments=2)
     b.tube("fixture", (-9.5, 2.0, 10.4), (-9.5, 2.0, 8.5), 0.014, segments=6)
@@ -586,7 +595,7 @@ def build(venue):
         arena.tiers(b, a, "concrete", "concrete", "oxide", board=False, side_wall="oxide")
         arena.stage(b, a, s)
         arena.rig(over, a)
-        _foundry(b, ground, a)
+        _foundry(b, over, ground, a)
         more = [_blades(f"fan_blades_{i}", x, 8.0, 1.55) for i, x in enumerate((-11.4, 11.4))]
     elif venue == "beach":
         arena.tiers(b, a, "beach_wood", "beach_blue", "beach_wood", side_wall="beach_blue")

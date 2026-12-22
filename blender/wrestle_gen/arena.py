@@ -7,7 +7,8 @@ is instanced in Godot (game/arena/crowd.gd) on the same steps. Every lamp is lis
 game/arena/lamps.gd makes the flares and the beams.
 
 A venue is a few objects, which the game treats differently: "arena" is the house, which the lights over the ring
-don't reach; "floor" is what lies and stands round the ring, which they do; "overhead" hangs over the ring;
+don't reach; "floor" is what lies and stands round the ring, which they do; "overhead" is what the match camera
+climbs over and backs out through, the lights and the roof beams over the ring and the wall behind the camera;
 "titantron_screen" and "monitors" show live pictures.
 """
 import math

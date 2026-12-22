@@ -238,6 +238,15 @@ float stitches(float d, float s, float px) {
 	return fill(max(abs(d) - 0.0007, dash), px) * (1.0 - smoothstep(0.0009, 0.0024, px));
 }
 
+// Tights run on under the trunks and down into the boots. Where two garments only meet, skin shows along the line.
+float tights_end() {
+	return boot_top - 0.05 * boots;
+}
+
+float tights_on(float z, float w) {
+	return tights * band(z, tights_end(), trunks_bottom + 0.02, w);
+}
+
 #include "res://fx/quetzal.gdshaderinc"
 #include "res://fx/overclock.gdshaderinc"
 #include "res://fx/headliner_gear.gdshaderinc"
@@ -662,7 +671,7 @@ void fragment() {
 		col = plain_pad(p, m, px, height);
 	}
 #else
-	float tight_m = leg * band(z, boot_top, trunks_bottom, w) * tights;
+	float tight_m = lower * tights_on(z, w);
 	float hem_d = 1.0;       // distance in from the nearest edge of the garment
 	float edge_d = 1.0;      // and from bare skin to it
 	hem_d = mix(hem_d, z - boot_top, step(0.5, tight_m) * (1.0 - boots));
@@ -719,8 +728,7 @@ void fragment() {
 		float gold;
 		vec3 fabric;
 		if (z <= waist + w && lower > 0.0) {
-			float bottom = tights > 0.5 ? boot_top : trunks_bottom;
-			gear = lower * band(z, bottom, waist, w);
+			gear = lower * band(z, tights > 0.5 ? tights_end() : trunks_bottom, waist, w);
 			fabric = plumage_tights(p, px, gold);
 			col = mix(col, fabric, gear);
 			foil = gold * gear;
@@ -737,7 +745,7 @@ void fragment() {
 			foil = mix(foil, gold, knee_m);
 			gear = max(gear, knee_m);
 		}
-		if (arm > 0.0 && wristbands > 0.0 && shirt_m == 0.0) {
+		if (arm > 0.0 && wristbands > 0.0 && shirt_m + elbow_m == 0.0) {
 			// The thumb has its own skin weights. Project along the arm instead of
 			// letting the limb coordinate wrap the cuff back over the thumb.
 			vec3 from_wrist = vec3(ax, p.y, z) - vec3(0.66, 0.002, 1.142);

@@ -235,10 +235,10 @@ float apply_headliner_gear(vec3 p, float px, float arm, float lower, float shirt
 		gear = boot_m;
 	} else {
 		// Extend tights to the seat even where weights transition into the hips.
-		float legs = lower * tights * band(z, boot_top, trunks_bottom, w);
+		float legs = lower * tights_on(z, w);
 		gear = max(max(upper_m, top_m), legs) * (1.0 - shirt_m);
 		if (gear > 0.0) {
-			base = mix(base, tights_color, legs);
+			base = mix(base, tights_color, legs * (1.0 - upper_m));
 			if (pattern_style == STORM) {
 				storm_gear(p, px, base, metal);
 			} else if (pattern_style == VOLTAGE) {
