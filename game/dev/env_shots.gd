@@ -5,6 +5,7 @@ extends Node
 ##   --setup=contact --contact-falls --contact=ropes|body|debris [--at=SECONDS]
 ##   --setup=springboard [--move=elbow|splash|crossbody]
 ##   --setup=cpu_springboard  a CPU walks to the ropes and catches an opponent who is getting up
+##   [--venue=...] stages any setup in that arena
 ##   [--roster=A,B] picks the two wrestlers (Roster indices), e.g. for --setup=entrance
 ##   tools/screenshot.sh res://dev/env_shots.tscn out.png 900 --setup=move --move=<id> [--at=SECONDS] [--cam=side|front|match]
 ##     performs any moveset move, finisher or taunt (see Movesets); --at pauses that long after the
@@ -53,6 +54,8 @@ func _ready() -> void:
 		if DevTools.has_arg("roar"):
 			arena.crowd.react(Crowd.Reaction.ROAR)
 		return
+	if Venues.NAMES.has(DevTools.get_arg("venue", "")):
+		GameState.exhibition_venue = DevTools.get_arg("venue")
 	GameState.rules = "nodq"
 	Settings.entrances = DevTools.get_arg("setup", "") == "entrance"
 	GameState.match_entrants = [

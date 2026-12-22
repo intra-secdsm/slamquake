@@ -5,9 +5,9 @@ from mathutils import Matrix, Vector
 
 from . import arena
 from .arena import UP, _side
-from .ring import _Builder, _MATS, _star, load_spec
+from .solids import Builder, MATS, star, load_spec
 
-_MATS.update({
+MATS.update({
     "plaster": dict(color=(0.65, 0.61, 0.49), rough=0.93),
     "varsity": dict(color=(0.06, 0.19, 0.46), rough=0.75),
     "paint": dict(color=(0.96, 0.22, 0.04), rough=0.6),
@@ -54,7 +54,7 @@ def _gym(b):
             for z in (0.2, 2.35, 2.5):
                 b.box("banner_art", p - out * 0.04 - UP * z, (1.82, 0.04, 0.08), rot_z=ang)
             b.polygon("banner_art", [p - out * 0.05 + along * u + UP * (v - 1.25)
-                                     for u, v in _star(0.75, 0.34)], flip=True)
+                                     for u, v in star(0.75, 0.34)], flip=True)
         if side % 2:
             # Suspended backboards, rims and tapered nets above the bleachers.
             p = out * 12 + UP * 5
@@ -161,20 +161,20 @@ def _gala(b):
             for dx in (-0.37, 0.37):
                 b.box("gilt", (x + dx, y - 0.28, mid), (0.11, 0.12, h - bottom))
             b.box("neon_pink", (x, y - 0.32, mid), (0.075, 0.06, h - bottom))
-            b.prism("led_gold", _star(0.54, 0.23), (x, y - 0.46, h), front, 0.13)
+            b.prism("led_gold", star(0.54, 0.23), (x, y - 0.46, h), front, 0.13)
         for i in range(3):
             b.tube("gilt", (0, 14.5, 11.9 - i * 0.4), (sign * 6.45, 14.5, 9.1 - i * 0.4), 0.12)
     for i in range(-2, 3):
         r = 1.66 if not i else 0.85
         p = Vector((i * 2.16, 14, 10.8 - abs(i) * 0.69))
-        b.prism("gilt", _star(r, r * 0.5), p, front, 0.25)
-        b.prism("led_gold", _star(r * 0.75, r * 0.35), p - Vector((0, 0.2, 0)), front, 0.1)
+        b.prism("gilt", star(r, r * 0.5), p, front, 0.25)
+        b.prism("led_gold", star(r * 0.75, r * 0.35), p - Vector((0, 0.2, 0)), front, 0.1)
 
 
 def build(venue):
     s = load_spec()
     a = dict(s["arena"], rows=s["arena"]["venue_rows"][venue])
-    b = _Builder("arena")
+    b = Builder("arena")
     arena._tiers(b, a)
     if venue == "gym":
         _school_stage(b, a, s)

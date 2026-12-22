@@ -1,422 +1,299 @@
-"""Ring and ringside geometry: canvas, apron, posts, turnbuckles, steps, floor mats,
-barricade and arena floor. Ropes are dynamic and built in Godot (game/ring/ring_ropes.gd).
-
-Everything is plain geometry with flat materials (no textures): lettering is a block font
-built from boxes, logos are polygons.
+"""Ring and ringside: canvas, skirt, posts, turnbuckle pads, steps, floor mats, barricade and the arena
+floor. Ropes move, so they are built in Godot (game/ring/ring_ropes.gd). Sizes come from
+game/data/ring_spec.json, which the game's collision also uses.
 """
-import json
 import math
 
-import bmesh
-import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
-from .util import ROOT
+from . import artwork
+from .solids import MATS, Builder, basis, load_spec, rounded_box
 
-
-def load_spec():
-    with open(ROOT / "game/data/ring_spec.json") as f:
-        return json.load(f)
-
-
-_MATS = {
+MATS.update({
     "canvas":      dict(color=(0.62, 0.62, 0.61), rough=0.9),
-    "canvas_logo": dict(color=(0.85, 0.07, 0.5), rough=0.85),
-    "canvas_ring": dict(color=(0.05, 0.55, 0.75), rough=0.85),
-    "apron":       dict(color=(0.035, 0.035, 0.05), rough=0.75),
-    "apron_trim":  dict(color=(0.9, 0.1, 0.55), rough=0.5, emit=(1.0, 0.12, 0.6), emit_strength=0.8),
-    "apron_logo":  dict(color=(0.95, 0.95, 0.97), rough=0.6),
-    "apron_accent": dict(color=(0.0, 0.75, 0.9), rough=0.5),
-    "post":        dict(color=(0.75, 0.76, 0.8), rough=0.25, metal=1.0),
-    "steel_dark":  dict(color=(0.22, 0.23, 0.26), rough=0.4, metal=1.0),
-    "pad":         dict(color=(0.75, 0.05, 0.45), rough=0.45),
-    "pad_logo":    dict(color=(0.95, 0.95, 0.97), rough=0.5),
-    "steps":       dict(color=(0.55, 0.56, 0.6), rough=0.35, metal=1.0),
-    "steps_tread": dict(color=(0.3, 0.31, 0.34), rough=0.55, metal=1.0),
-    "floor_mat":   dict(color=(0.07, 0.1, 0.3), rough=0.8),
-    "floor_seam":  dict(color=(0.02, 0.025, 0.06), rough=0.9),
-    "barricade":   dict(color=(0.04, 0.04, 0.05), rough=0.6),
-    "barricade_pad": dict(color=(0.1, 0.55, 0.85), rough=0.5),
-    "barricade_frame": dict(color=(0.3, 0.31, 0.34), rough=0.4, metal=1.0),
-    "arena_floor": dict(color=(0.035, 0.035, 0.04), rough=0.9),
-}
+    "apron":       dict(color=(1.0, 1.0, 1.0), rough=0.55),
+    "piping":      dict(color=(0.86, 0.05, 0.42), rough=0.38),
+    "post":        dict(color=(0.62, 0.64, 0.68), rough=0.30, metal=1.0),
+    "steel_dark":  dict(color=(0.20, 0.21, 0.24), rough=0.42, metal=1.0),
+    "chrome":      dict(color=(0.80, 0.82, 0.86), rough=0.14, metal=1.0),
+    "pad":         dict(color=(0.76, 0.035, 0.38), rough=0.42),
+    "pad_print":   dict(color=(1.0, 1.0, 1.0), rough=0.42),
+    "pad_seam":    dict(color=(0.88, 0.88, 0.92), rough=0.55),
+    "lace":        dict(color=(0.80, 0.80, 0.78), rough=0.85),
+    "steps":       dict(color=(0.50, 0.52, 0.56), rough=0.38, metal=1.0),
+    "steps_tread": dict(color=(0.40, 0.42, 0.45), rough=0.42, metal=1.0),
+    "steps_side":  dict(color=(0.03, 0.05, 0.17), rough=0.42),
+    "steps_print": dict(color=(1.0, 1.0, 1.0), rough=0.42),
+    "rubber":      dict(color=(0.018, 0.018, 0.020), rough=0.80),
+    "floor_mat":   dict(color=(0.030, 0.060, 0.215), rough=0.50),
+    "floor_seam":  dict(color=(0.010, 0.012, 0.022), rough=0.9),
+    "barricade":   dict(color=(0.022, 0.022, 0.030), rough=0.45),
+    "barricade_print": dict(color=(1.0, 1.0, 1.0), rough=0.45),
+    "barricade_pad": dict(color=(0.02, 0.36, 0.62), rough=0.42),
+    "barricade_frame": dict(color=(0.30, 0.31, 0.34), rough=0.40, metal=1.0),
+    "arena_floor": dict(color=(0.050, 0.050, 0.058), rough=0.62),
+})
 
-# 5x7 block letters for signage.
-GLYPHS = {
-    "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
-    "L": ("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
-    "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
-    "M": ("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
-    "Q": (".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"),
-    "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
-    "K": ("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
-    "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
-    "!": ("..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."),
-    " ": (".....",) * 7,
-}
+UP = Vector((0, 0, 1))
 
 
-def _mat(name):
-    mat = bpy.data.materials.get(name)
-    if mat:
-        return mat
-    spec = _MATS[name]
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (*spec["color"], 1)
-    bsdf.inputs["Roughness"].default_value = spec["rough"]
-    bsdf.inputs["Metallic"].default_value = spec.get("metal", 0.0)
-    if "emit" in spec:
-        bsdf.inputs["Emission Color"].default_value = (*spec["emit"], 1)
-        bsdf.inputs["Emission Strength"].default_value = spec.get("emit_strength", 1.0)
-    return mat
+def cushion(size, bevel, bulge, cuts=8, both=True):
+    """A stuffed block: like rounded_box, with its front (-y) and back (+y) puffed out between the seams."""
+    w, d, h = size
+    p, n, uv, edge, faces = rounded_box(size, bevel, 4, (cuts, 1, cuts))
+    p, n = p.copy(), n.copy()
+    x, z = p[:, 0] / (w / 2), p[:, 2] / (h / 2)
+    lift = lambda a, b: np.clip(1 - np.abs(a) ** 4, 0, 1) * np.clip(1 - np.abs(b) ** 4, 0, 1)                 # noqa: E731
+    e = 1e-3
+    side = np.sign(p[:, 1]) * (np.abs(n[:, 1]) > 0.5) * (1.0 if both else p[:, 1] < 0)
+    p[:, 1] += side * bulge * lift(x, z)
+    n[:, 0] -= side * n[:, 1] * bulge * (lift(x + e, z) - lift(x - e, z)) / (2 * e) / (w / 2)
+    n[:, 2] -= side * n[:, 1] * bulge * (lift(x, z + e) - lift(x, z - e)) / (2 * e) / (h / 2)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    return p, n, uv, edge, faces
 
 
-def _basis(x, up=(0, 0, 1)):
-    """Rotation whose local x axis points along `x`, with local z as close to `up` as it can be."""
-    x = Vector(x).normalized()
-    up = Vector(up)
-    if abs(x.dot(up)) > 0.999:
-        up = Vector((0, 1, 0))
-    y = up.cross(x).normalized()
-    z = x.cross(y)
-    return Matrix((x, y, z)).transposed().to_4x4()
+def printed(b, mat, print_mat, shape, sign, place, width, height, middle=0.0, back=False, **options):
+    """A shape whose front face carries a sign `width` x `height` metres (and its `back` too); the rest is `mat`."""
+    p, n, uv, edge, faces = shape
+    lo, hi = -width / 2, width / 2
+    ahead = (n[faces][:, :, 1].mean(1) < -0.75) | (back & (n[faces][:, :, 1].mean(1) > 0.75))
+    inside = (np.abs(p[faces][:, :, 0]).max(1) < width / 2 + 1e-4) & (np.abs(p[faces][:, :, 2] - middle).max(1) < height / 2 + 1e-4)
+    shown = ahead & inside
+    u = (np.where(n[:, 1] < 0, p[:, 0], -p[:, 0]) - lo) / (hi - lo)
+    art = artwork.spot(sign, u, (p[:, 2] - middle) / height + 0.5)
+    b.add(mat, (p, n, uv, edge, faces[~shown]), place, **options)
+    b.add(print_mat, (p, n, uv, edge, faces[shown]), place, art=art, **options)
 
 
-class _Builder:
-    """Accumulates boxes, tubes and flat shapes per material into one mesh object."""
+# ------------------------------------------------------------------ the ring
 
-    def __init__(self, name):
-        self.name = name
-        self.bm = bmesh.new()
-        self.mats = []
-
-    def _mat_index(self, mat):
-        if mat not in self.mats:
-            self.mats.append(mat)
-        return self.mats.index(mat)
-
-    def _tag(self, geom, mat, bevel=0.0, segments=3):
-        faces = [g for g in geom if isinstance(g, bmesh.types.BMFace)]
-        idx = self._mat_index(mat)
-        for f in faces:
-            f.material_index = idx
-        if bevel > 0:
-            edges = list(dict.fromkeys(e for f in faces for e in f.edges))
-            res = bmesh.ops.bevel(self.bm, geom=edges, offset=bevel, segments=segments, affect="EDGES",
-                                  profile=0.5)
-            for f in res["faces"]:      # the new faces would otherwise take the first material
-                f.material_index = idx
-
-    def _faces_of(self, verts):
-        return list(dict.fromkeys(f for v in verts for f in v.link_faces))
-
-    def box(self, mat, center, size, rot_z=0.0, bevel=0.0, basis=None, segments=3):
-        """A box; `basis` (a rotation matrix) replaces the turn about z."""
-        rot = basis if basis is not None else Matrix.Rotation(rot_z, 4, "Z")
-        m = Matrix.Translation(center) @ rot @ Matrix.Diagonal((*size, 1))
-        res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=m)
-        self._tag(self._faces_of(res["verts"]), mat, bevel, segments)
-
-    # Round caps are triangle fans, not n-gons: Blender triangulates a regular n-gon differently
-    # from run to run, which would make the exported file churn.
-    def cylinder(self, mat, base, height, radius, segments=20, radius2=None):
-        m = Matrix.Translation(Vector(base) + Vector((0, 0, height / 2)))
-        res = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=True, segments=segments, radius1=radius,
-                                    radius2=radius if radius2 is None else radius2, depth=height, matrix=m)
-        self._tag(self._faces_of(res["verts"]), mat)
-
-    def tube(self, mat, a, b, radius, segments=12, radius2=None):
-        """A capped cylinder from a to b."""
-        a, b = Vector(a), Vector(b)
-        m = Matrix.Translation((a + b) / 2) @ _basis(b - a) @ Matrix.Rotation(math.pi / 2, 4, "Y")
-        res = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=True, segments=segments, radius1=radius,
-                                    radius2=radius if radius2 is None else radius2, depth=(b - a).length, matrix=m)
-        self._tag(self._faces_of(res["verts"]), mat)
-
-    def pipe(self, mat, points, radius, segments=10):
-        """Tubes through a run of points, with a ball at each bend."""
-        for a, b in zip(points, points[1:]):
-            self.tube(mat, a, b, radius, segments)
-        for p in points[1:-1]:
-            self.ball(mat, p, radius, segments)
-
-    def ball(self, mat, center, radius, segments=12):
-        res = bmesh.ops.create_uvsphere(self.bm, u_segments=segments, v_segments=max(4, segments // 2),
-                                        radius=radius, matrix=Matrix.Translation(center))
-        self._tag(self._faces_of(res["verts"]), mat)
-
-    def polygon(self, mat, points, flip=False):
-        """A flat face through `points` (counter-clockwise seen from its front)."""
-        verts = [self.bm.verts.new(p) for p in (reversed(points) if flip else points)]
-        face = self.bm.faces.new(verts)
-        face.material_index = self._mat_index(mat)
-        return face
-
-    def prism(self, mat, outline, origin, basis, depth, bevel=0.0):
-        """`outline` (2D points, counter-clockwise) in the local xy plane of `basis` at `origin`,
-        extruded `depth` along local z."""
-        m = Matrix.Translation(origin) @ basis
-        lo = [self.bm.verts.new(m @ Vector((x, y, 0.0))) for x, y in outline]
-        hi = [self.bm.verts.new(m @ Vector((x, y, depth))) for x, y in outline]
-        faces = [self.bm.faces.new(list(reversed(lo))), self.bm.faces.new(hi)]
-        n = len(outline)
-        for i in range(n):
-            j = (i + 1) % n
-            faces.append(self.bm.faces.new((lo[i], lo[j], hi[j], hi[i])))
-        self._tag(faces, mat, bevel)
-
-    def text(self, mat, string, center, right, up, height, depth=0.01, slant=0.12):
-        """Block lettering centred on `center`, running along `right`, `height` tall and standing
-        `depth` out of the surface it lies on."""
-        right, up = Vector(right).normalized(), Vector(up).normalized()
-        normal = right.cross(up)
-        px = height / 7.0
-        advance = 6.0 * px
-        width = advance * len(string) - px
-        basis = Matrix((right, up, normal)).transposed().to_4x4()
-        for i, ch in enumerate(string):
-            rows = GLYPHS[ch]
-            for r, row in enumerate(rows):
-                c = 0
-                while c < 5:
-                    if row[c] != "#":
-                        c += 1
-                        continue
-                    run = c
-                    while run < 5 and row[run] == "#":
-                        run += 1
-                    y = (3.0 - r) * px
-                    x = -width / 2 + i * advance + (c + run) / 2 * px + slant * y
-                    self.box(mat, Vector(center) + right * x + up * y + normal * (depth / 2),
-                             ((run - c) * px, px, depth), basis=basis)
-                    c = run
-
-    def finish(self, smooth_angle=math.radians(35)):
-        me = bpy.data.meshes.new(self.name)
-        self.bm.to_mesh(me)
-        self.bm.free()
-        for m in self.mats:
-            me.materials.append(_mat(m))
-        ob = bpy.data.objects.new(self.name, me)
-        bpy.context.scene.collection.objects.link(ob)
-        for p in me.polygons:
-            p.use_smooth = True
-        me.set_sharp_from_angle(angle=smooth_angle)
-        return ob
-
-
-def _star(r_out, r_in, points=5, turn=0.0):
-    out = []
-    for i in range(points * 2):
-        a = turn + math.pi / 2 + i * math.pi / points
-        r = r_out if i % 2 == 0 else r_in
-        out.append((r * math.cos(a), r * math.sin(a)))
-    return out
-
-
-def _canvas_logo(b, z):
-    """A star in a ring, painted on the middle of the canvas."""
-    star = _star(0.95, 0.4)
-    for i in range(len(star)):          # a fan of triangles: the star is not convex
-        (x0, y0), (x1, y1) = star[i], star[(i + 1) % len(star)]
-        b.polygon("canvas_logo", [(0, 0, z), (x0, y0, z), (x1, y1, z)])
-    n = 72
-    for r0, r1, mat in ((1.28, 1.42, "canvas_ring"), (1.5, 1.54, "canvas_logo")):
-        for i in range(n):
-            a0, a1 = i * math.tau / n, (i + 1) * math.tau / n
-            b.polygon(mat, [(r0 * math.cos(a0), r0 * math.sin(a0), z), (r1 * math.cos(a0), r1 * math.sin(a0), z),
-                            (r1 * math.cos(a1), r1 * math.sin(a1), z), (r0 * math.cos(a1), r0 * math.sin(a1), z)])
-
-
-def _apron(b, s):
-    """The skirt under the canvas: fabric panels between seams, lettering and chevrons on each side."""
+def _canvas(b, s):
+    """The cloth over the mat, pulled round its edge. The top is a fine grid, because it sinks under a landing."""
     ch, mh, ct = s["canvas_half"], s["mat_height"], s["canvas_thickness"]
-    top = mh - ct
-    half = ch - 0.03
-    b.box("apron", (0, 0, top / 2), (2 * half, 2 * half, top))
-    b.box("apron_trim", (0, 0, top - 0.035), (2 * half + 0.012, 2 * half + 0.012, 0.05))
-    b.box("steel_dark", (0, 0, 0.04), (2 * half + 0.016, 2 * half + 0.016, 0.08))
+    p, n, uv, edge, faces = rounded_box((2 * ch, 2 * ch, ct), 0.045, 6, (95, 95, 1))
+    faces = faces[n[faces][:, :, 2].mean(1) > -0.9]             # nobody sees it from below
+    b.add("canvas", (p, n, uv, edge, faces), Matrix.Translation((0, 0, mh - ct / 2)))
+
+
+def _round_square(half, corner, per_side, per_corner=6):
+    """Points along a square with rounded corners, counter-clockwise from the middle of the -y side: position, the
+    way out, the side (0..3) and the distance along that side from its middle."""
+    out = []
+    flat = half - corner
     for side in range(4):
-        ang = side * math.pi / 2
-        right = Vector((math.cos(ang), math.sin(ang), 0))
-        out = Vector((math.sin(ang), -math.cos(ang), 0))
-        face = out * half
-        up = Vector((0, 0, 1))
-        mid = (0.08 + top - 0.06) / 2
-        b.text("apron_logo", "SLAMQUAKE!", face + up * mid, right, up, 0.42, depth=0.012)
-        basis = Matrix((right, up, out)).transposed().to_4x4()
-        for sx in (-1, 1):
-            # seams between the fabric panels
-            for x in (1.78, 2.9):
-                b.box("steel_dark", face + right * (sx * x) + up * (top / 2 + 0.02) + out * 0.003,
-                      (0.012, top - 0.2, 0.008), basis=basis)
-            # three chevrons pointing at the lettering
-            for k in range(3):
-                x0 = sx * (2.06 + 0.24 * k)
-                tip = -sx * 0.16
-                pts = [(x0, -0.3), (x0 + sx * 0.11, -0.3), (x0 + sx * 0.11 + tip, 0.0), (x0 + sx * 0.11, 0.3),
-                       (x0, 0.3), (x0 + tip, 0.0)]
-                if sx < 0:
-                    pts.reverse()
-                b.prism("apron_accent" if k != 1 else "apron_trim", pts, face + up * mid, basis, 0.01)
+        a = side * math.pi / 2
+        along, away = np.array([math.cos(a), math.sin(a)]), np.array([math.sin(a), -math.cos(a)])
+        for t in np.linspace(-flat, flat, per_side):
+            out.append((along * t + away * half, away, side, t))
+        middle = along * flat + away * flat
+        for t in np.linspace(0, math.pi / 2, per_corner + 2)[1:-1]:
+            way = away * math.cos(t) + along * math.sin(t)
+            out.append((middle + way * corner, way, side, flat + corner * t))
+    return [np.array(v) for v in zip(*out)]
+
+
+def _skirt(b, s):
+    """The printed cloth that hangs from the edge of the ring to the mats."""
+    ch, mh, ct = s["canvas_half"], s["mat_height"], s["canvas_thickness"]
+    top, foot, half = mh - ct + 0.02, 0.034, ch - 0.040
+    at, away, side, along = _round_square(half, 0.07, 130)
+    at, away, side, along = (np.concatenate([v, v[:1]]) for v in (at, away, side, along))
+    run = side * 2 * half + along
+    run[-1] = run[0] + 8 * half
+    level = np.linspace(0, 1, 13) ** 0.85                                   # 0 at the foot
+    turn = run / (8 * half) * math.tau                                      # whole waves only, so that the ends meet
+    wave = 0.50 * np.sin(40 * turn + 0.9 * np.sin(8 * turn)) + 0.27 * np.sin(63 * turn + 1.0) + 0.23 * np.sin(12 * turn + 2.0)
+    loose = (1 - level) ** 1.25
+    push = 0.004 + 0.022 * loose[None] * (0.55 + wave[:, None]) - 0.005 * (level ** 6)[None] * np.cos(60 * turn)[:, None]
+    z = np.broadcast_to(foot + (top - foot) * level, push.shape)
+    p = np.concatenate([at[:, None] + away[:, None] * push[..., None], z[..., None]], -1)
+    wide, tall = artwork.APRON
+    u = np.clip(along / wide + 0.5, 0.004, 0.996)
+    art = np.stack(np.broadcast_arrays(u[:, None], np.clip((z - z.min()) / tall, 0, 1)), -1).copy()
+    # each side is its own piece, so that the print can start again at the corner
+    for k in range(4):
+        i = np.nonzero(side[:-1] == k)[0]
+        i = np.append(i, i[-1] + 1)
+        a = art[i].copy()
+        a[-1, :, 0] = 0.996
+        b.sheet("apron", p[i], np.stack(np.broadcast_arrays(run[i][:, None], z[i]), -1), art=a.reshape(-1, 2), shade=0.5)
+    # a cord where the canvas is laced to it
+    q, way, _, _ = _round_square(ch - 0.012, 0.045, 24, 5)
+    b.sweep("piping", np.column_stack([q + way * 0.006, np.full(len(q), mh - ct - 0.004)]), 0.013, 8, close=True)
 
 
 def _corner(b, s, sx, sy):
-    """A ring post with its base plate and cap, and three padded turnbuckles."""
-    ph, mh = s["post_half"], s["mat_height"]
-    r = s["post_radius"]
+    """A post with its cap, and three turnbuckles under laced pads."""
+    ph, mh, r = s["post_half"], s["mat_height"], s["post_radius"]
     top = mh + s["post_top"]
     post = Vector((sx * ph, sy * ph, 0))
     inward = Vector((-sx, -sy, 0)).normalized()
     across = Vector((-inward.y, inward.x, 0))
-    rot = math.atan2(inward.y, inward.x) + math.pi / 2
-    b.box("steel_dark", post + Vector((0, 0, 0.015)), (0.34, 0.34, 0.03), rot_z=rot, bevel=0.006, segments=1)
-    for dx in (-1, 1):
-        for dy in (-1, 1):
-            b.cylinder("post", post + across * (0.12 * dx) + inward * (0.12 * dy) + Vector((0, 0, 0.03)),
-                       0.018, 0.016, segments=6)
-    b.cylinder("steel_dark", post + Vector((0, 0, 0.03)), 0.12, r + 0.018, segments=20)
-    b.cylinder("post", post, top, r, segments=24)
-    b.cylinder("steel_dark", post + Vector((0, 0, top)), 0.03, r + 0.012, segments=24)
-    b.ball("post", post + Vector((0, 0, top + 0.03)), r * 0.9, segments=16)
-    pw, pd, phh = s["pad_size"]
+    b.turn("post", [(r, mh - 0.08), (r, top - 0.03), (r - 0.004, top - 0.02)], post, segments=28)
+    # a rubber boot seals the hole that the post comes through
+    b.turn("rubber", [(r + 0.055, mh - 0.02), (r + 0.052, mh + 0.004), (r + 0.030, mh + 0.012), (r + 0.012, mh + 0.030), (r + 0.004, mh + 0.050),
+                      (r - 0.002, mh + 0.052)], post, segments=28)
+    # the cap: a turned chrome dome over a collar
+    a = np.linspace(0, math.pi / 2, 9)
+    b.turn("steel_dark", [(r - 0.002, top - 0.050), (r + 0.012, top - 0.044), (r + 0.014, top - 0.014), (r + 0.008, top - 0.006), (0.02, top - 0.006)],
+           post, segments=28)
+    b.turn("chrome", [*((0.004 + (r + 0.002) * math.cos(t), top - 0.008 + 0.055 * math.sin(t)) for t in a[:-1]), (0.0, top + 0.047)], post, segments=28)
+    pw, pd, tall = s["pad_size"]
+    wide, deep, tall = pw + 0.052, 0.180, tall + 0.062
+    front = s["pad_inset"] + 0.165                       # from the middle of the post to the pad's face
+    turn = basis(across)                                 # local -y looks into the ring
     for h in s["rope_heights"]:
         z = mh + h
-        c = post + inward * s["pad_inset"] + Vector((0, 0, z))
-        # collar on the post, the turnbuckle's barrel and hooks, and the ring the ropes tie to
-        b.cylinder("steel_dark", post + Vector((0, 0, z - 0.035)), 0.07, r + 0.012, segments=20)
-        b.tube("post", post + Vector((0, 0, z)) + inward * r, c + inward * 0.02, 0.016, segments=10)
-        b.tube("steel_dark", post + Vector((0, 0, z)) + inward * (r + 0.015), post + Vector((0, 0, z)) + inward * 0.11,
-               0.026, segments=10)
-        # pad: a soft block wrapped round the turnbuckle, facing the middle of the ring
-        b.box("pad", c + inward * 0.015, (pw + 0.04, pd, phh + 0.035), rot_z=rot, bevel=0.05, segments=4)
-        # stitched band round its middle and a star on its face
-        b.box("pad_logo", c + inward * 0.015, (pw + 0.046, pd * 0.16, phh + 0.041), rot_z=rot, bevel=0.012,
-              segments=2)
-        face = c + inward * (0.015 + pd / 2 + 0.001)
-        basis = Matrix((across, Vector((0, 0, 1)), inward)).transposed().to_4x4()
-        star = _star(0.05, 0.021)
-        for i in range(len(star)):
-            (x0, y0), (x1, y1) = star[i], star[(i + 1) % len(star)]
-            b.polygon("pad_logo", [basis @ Vector(p) + face for p in ((0, 0, 0), (x0, y0, 0), (x1, y1, 0))])
+        hub = post + UP * z
+        # clamp round the post, with its bolts, and the threaded rod into the pad
+        b.turn("steel_dark", [(r - 0.001, z - 0.038), (r + 0.013, z - 0.036), (r + 0.013, z + 0.036), (r - 0.001, z + 0.038)], post, segments=28)
+        for e in (-1, 1):
+            b.box("steel_dark", hub + across * (e * (r + 0.024)), (0.040, 0.030, 0.052), basis=turn, bevel=0.005, segments=2)
+            b.tube("chrome", hub + across * (e * (r + 0.026)) - inward * 0.026, hub + across * (e * (r + 0.026)) + inward * 0.026, 0.0075, 6)
+        b.tube("chrome", hub + inward * r, hub + inward * (front - deep + 0.02), 0.012, 10)
+        b.tube("steel_dark", hub + inward * (r + 0.006), hub + inward * (r + 0.030), 0.024, 6, rim=0.003)
+        # the pad: stuffed vinyl with a star on its face, corded along both seams and laced behind
+        c = hub + inward * (front - deep / 2)
+        place = Matrix.Translation(c) @ turn
+        w, _, tall_in = wide - 2 * 0.034, deep, tall - 2 * 0.034
+        printed(b, "pad", "pad_print", cushion((wide, deep, tall), 0.034, 0.012, 6), "pad", place, w, tall_in, shade=0.5)
+        for y, thick in ((-deep / 2 + 0.030, 0.0042), (deep / 2 - 0.030, 0.0042)):
+            loop = _seam(wide / 2 + 0.0005, tall / 2 + 0.0005, 0.030, y)
+            b.sweep("pad_seam", [place @ Vector(q) for q in loop], thick, 6, close=True)
+        for k in range(4):
+            x0, x1 = -wide / 2 + 0.05 + k * (wide - 0.1) / 4, -wide / 2 + 0.05 + (k + 1) * (wide - 0.1) / 4
+            y = deep / 2 + 0.010
+            for z0, z1 in ((-tall * 0.28, tall * 0.28), (tall * 0.28, -tall * 0.28)):
+                b.tube("lace", place @ Vector((x0, y, z0)), place @ Vector((x1, y, z1)), 0.0032, 5, ends=False)
 
+
+def _seam(half_w, half_h, corner, y, steps=5):
+    """A rounded rectangle in the plane at depth y."""
+    out = []
+    for sx, sz, a0 in ((1, 1, 0.0), (-1, 1, 0.5), (-1, -1, 1.0), (1, -1, 1.5)):
+        for k in range(steps + 1):
+            a = (a0 + 0.5 * k / steps) * math.pi
+            out.append((sx * (half_w - corner) + corner * math.cos(a), y, sz * (half_h - corner) + corner * math.sin(a)))
+    return out
+
+
+# ------------------------------------------------------------------ ringside
 
 def _steps(s):
-    """Steel steps on two opposite corners: plate treads with dark grip inserts, closed sides
-    with hand slots, standing on a skid frame."""
-    b = _Builder("steps")
-    ch, ph, mh, sw = s["canvas_half"], s["post_half"], s["mat_height"], s["steps_width"]
-    run = 0.36
+    """Welded steel steps on two opposite corners: chequer plate treads between solid sides, on rubber feet."""
+    b = Builder("steps")
+    ch, ph, mh, wide = s["canvas_half"], s["post_half"], s["mat_height"], s["steps_width"]
+    run, rise = 0.36, mh / 3
     for sx in (-1, 1):
-        y = -sx * (ph - 0.75)
-        out = Vector((sx, 0, 0))
-        along = Vector((0, 1, 0))
-        up = Vector((0, 0, 1))
+        # x runs out from the ring, y across the flight
+        out_way, across = Vector((sx, 0, 0)), Vector((0, sx, 0))
+        foot = Vector((sx * ch, -sx * (ph - 0.75), 0))
+        rot = basis(out_way)
+
+        def at(x, y, z):
+            return foot + out_way * x + across * y + UP * z
+
         for i in range(3):
-            h = mh * (i + 1) / 3
-            depth = run * (3 - i)
-            x = sx * (ch + depth / 2)
-            # each tier is a steel box; the tread on top has a grip insert and a rolled front lip
-            b.box("steps", (x, y, h / 2), (depth - 0.004, sw, h), bevel=0.012, segments=2)
-            tread_x = sx * (ch + depth - run / 2)
-            b.box("steps_tread", (tread_x, y, h + 0.003), (run - 0.07, sw - 0.1, 0.008), bevel=0.003, segments=1)
-            for k in range(5):
-                b.box("steps", (tread_x - sx * (run / 2 - 0.07) + sx * k * 0.055, y, h + 0.008), (0.012, sw - 0.14, 0.006))
-            b.tube("steps", Vector((sx * (ch + depth), y - sw / 2 + 0.01, h - 0.012)),
-                   Vector((sx * (ch + depth), y + sw / 2 - 0.01, h - 0.012)), 0.014, segments=8)
-            # riser: a recessed dark panel
-            b.box("steps_tread", (sx * (ch + depth + 0.001), y, h - mh / 6 - 0.01), (0.006, sw - 0.12, mh / 3 - 0.09))
-        for side in (-1, 1):
-            # hand slots in the side plates of the bottom tier, framed, and a skid under each side
-            face = Vector((sx * (ch + run * 1.5), y + side * (sw / 2 + 0.001), mh / 6))
-            basis = Matrix((out, up, along * side)).transposed().to_4x4()
-            b.box("steps_tread", face, (0.3, 0.07, 0.004), basis=basis, bevel=0.0015, segments=1)
-            b.box("steel_dark", (sx * (ch + run * 1.5), y + side * (sw / 2 - 0.02), 0.012), (run * 3 + 0.03, 0.06, 0.024),
-                  bevel=0.006, segments=1)
+            h, out = rise * (i + 1), run * (3 - i)
+            # tread, its rolled nose, and the riser under it
+            b.box("steps_tread", at(out - run / 2 - 0.012, 0, h - 0.010), (run + 0.024, wide - 0.02, 0.020), basis=rot, bevel=0.004, segments=2)
+            b.tube("steps", at(out - 0.006, -wide / 2 + 0.012, h - 0.014), at(out - 0.006, wide / 2 - 0.012, h - 0.014), 0.0155, 12)
+            b.box("steps", at(out - 0.022, 0, h - rise / 2 - 0.014), (0.012, wide - 0.04, rise - 0.028), basis=rot)
+            b.box("steps_side", at(out - 0.0145, 0, h - rise / 2 - 0.012), (0.006, wide - 0.16, rise - 0.11), basis=rot, bevel=0.002, segments=1)
+            for e in (-1, 1):
+                for z in (-1, 1):
+                    b.ball("steps", at(out - 0.013, e * (wide / 2 - 0.055), h - rise / 2 - 0.012 + z * (rise / 2 - 0.045)), 0.0075, 8)
+        # the sides, cut to the flight in one piece, with a grab hole
+        outline = [(0.004, 0.030), (3 * run - 0.012, 0.030)]
+        for i in range(3):
+            h, out = rise * (i + 1), run * (3 - i)
+            outline += [(out - 0.012, h - 0.024), (out - run - 0.012 if i < 2 else 0.004, h - 0.024)]
+        hole = [(x + run * 1.35, z + rise * 0.62) for x, _, z in _seam(0.085, 0.024, 0.022, 0.0, 4)]
+        for e in (-1, 1):
+            face = Matrix((out_way * -e, UP, across * e)).transposed().to_4x4()
+            pts, cut = (outline, hole) if e < 0 else ([(-x, z) for x, z in reversed(outline)], [(-x, z) for x, z in reversed(hole)])
+            b.prism("steps_side", pts, at(0, e * (wide / 2 - 0.010), 0), face, 0.010, 0.002, holes=[cut])
+            b.box("steps", at(run * 1.5, e * (wide / 2 + 0.002), 0.050), (run * 3 - 0.02, 0.006, 0.040), basis=rot, bevel=0.002, segments=1)
+            sign = Matrix.Translation(at(run * 0.98, e * (wide / 2 + 0.0012), rise * 1.52)) @ rot @ Matrix.Rotation(0 if e < 0 else math.pi, 4, "Z")
+            printed(b, "steps_side", "steps_print", rounded_box((0.62, 0.0024, 0.198), 0.0), "steps", sign, 0.62, 0.198)
+            for x in (0.10, run * 3 - 0.10):
+                b.box("rubber", at(x, e * (wide / 2 - 0.05), 0.016), (0.09, 0.07, 0.032), basis=rot, bevel=0.006, segments=2)
     return b.finish()
 
 
 def _floor_mats(b, s):
-    """Padded mats round the ring, laid as tiles with dark seams between them."""
-    ch, fw = s["canvas_half"], s["floor_mat_width"]
-    outer = ch + fw
-    b.box("floor_seam", (0, 0, 0.008), (2 * outer, 2 * outer, 0.016))
+    """Vinyl mats round the ring, laid edge to edge."""
+    ch, outer = s["canvas_half"], s["canvas_half"] + s["floor_mat_width"]
+    b.box("floor_seam", (0, 0, 0.006), (2 * outer - 0.02, 2 * outer - 0.02, 0.012))
     n = 6
     tile = 2 * outer / n
+    rng = np.random.default_rng(9)
     for i in range(n):
         for j in range(n):
             x, y = -outer + (i + 0.5) * tile, -outer + (j + 0.5) * tile
             if max(abs(x), abs(y)) < ch - tile / 2 + 0.01:
                 continue                 # under the ring
-            b.box("floor_mat", (x, y, 0.018), (tile - 0.012, tile - 0.012, 0.03), bevel=0.008, segments=2)
+            tilt = Matrix.Rotation(rng.normal(0, 0.0012), 4, "Z")
+            b.box("floor_mat", (x, y, 0.0165 + rng.uniform(-0.0008, 0.0008)), (tile - 0.007, tile - 0.007, 0.033), basis=tilt, bevel=0.011, segments=4,
+                  cuts=(4, 4, 1))
 
 
 def _barricade(b, s):
-    """Padded crowd barricade round ringside, in sections on steel feet, open at the aisle (+y)."""
-    bh, bhalf, aisle = s["barricade_height"], s["barricade_half"], s["aisle_width"]
-    runs = []    # (start, end) of each straight run of barricade
-    for sx in (-1, 1):
-        runs.append((Vector((sx * bhalf, -bhalf, 0)), Vector((sx * bhalf, bhalf, 0))))
-    runs.append((Vector((-bhalf, -bhalf, 0)), Vector((bhalf, -bhalf, 0))))
-    for sx in (-1, 1):
-        runs.append((Vector((sx * aisle / 2, bhalf, 0)), Vector((sx * bhalf, bhalf, 0))))
+    """Padded crowd barriers round ringside, on steel frames, open at the aisle (+y)."""
+    bh, far, aisle = s["barricade_height"], s["barricade_half"], s["aisle_width"]
+    runs = [(Vector((-far, -far, 0)), Vector((far, -far, 0))), (Vector((far, -far, 0)), Vector((far, far, 0))),
+            (Vector((-far, far, 0)), Vector((-far, -far, 0))), (Vector((far, far, 0)), Vector((aisle / 2, far, 0))),
+            (Vector((-aisle / 2, far, 0)), Vector((-far, far, 0)))]
+    count = 0
     for a, c in runs:
         length = (c - a).length
         d = (c - a) / length
         n = max(1, round(length / 2.0))
         seg = length / n
-        ang = math.atan2(d.y, d.x)
-        normal = Vector((-d.y, d.x, 0))
+        away = Vector((d.y, -d.x, 0))                   # towards the crowd
+        turn = basis(d)
         for i in range(n):
             m = a + d * (i + 0.5) * seg
-            # padded panel between the two faces of a steel frame, a soft rail on top
-            b.box("barricade", m + Vector((0, 0, bh / 2 + 0.03)), (seg - 0.03, 0.1, bh - 0.06), rot_z=ang, bevel=0.018,
-                  segments=2)
-            b.box("barricade_frame", m + Vector((0, 0, 0.04)), (seg - 0.02, 0.07, 0.08), rot_z=ang)
-            b.box("barricade_pad", m + Vector((0, 0, bh + 0.035)), (seg - 0.02, 0.17, 0.09), rot_z=ang, bevel=0.035,
-                  segments=3)
-            for side in (-1, 1):
-                b.box("barricade_pad", m + normal * (side * 0.052) + Vector((0, 0, bh * 0.56)), (seg - 0.2, 0.006, 0.05),
-                      rot_z=ang)
+            count += 1
+            place = Matrix.Translation(m + UP * 0.545) @ turn
+            wide, tall = seg - 0.030, 0.86
+            printed(b, "barricade", "barricade_print", cushion((wide, 0.092, tall), 0.024, 0.010, 10), "barrier_a" if count % 2 else "barrier_b",
+                    place, wide - 0.048, tall - 0.048, back=True, shade=0.5)
+            # a soft roll along the top, stitched every half metre
+            z = bh + 0.012
+            b.box("barricade_pad", m + UP * z, (seg - 0.016, 0.150, 0.105), basis=turn, bevel=0.046, segments=6)
+            for k in range(1, 4):
+                q = m + d * (seg * (k / 4 - 0.5)) + UP * z
+                b.sweep("pad_seam", [q + turn @ Vector((0, y, w)) for y, w in _ring_of(0.0755, 0.053, 0.046)], 0.0022, 5, close=True)
+            # frame: a rail along the floor, uprights and splayed feet
+            b.box("barricade_frame", m + UP * 0.075, (seg - 0.05, 0.045, 0.045), basis=turn, bevel=0.006, segments=2)
             for e in (-1, 1):
-                foot = m + d * (e * (seg / 2 - 0.12))
-                b.box("barricade_frame", foot + Vector((0, 0, 0.012)), (0.08, 0.5, 0.024), rot_z=ang, bevel=0.006,
-                      segments=1)
-        # a post where runs meet or end
+                foot = m + d * (e * (seg / 2 - 0.16))
+                b.pipe("barricade_frame", [foot + away * 0.30 + UP * 0.016, foot + away * 0.24 + UP * 0.020, foot + away * 0.055 + UP * 0.115,
+                                           foot - away * 0.055 + UP * 0.115, foot - away * 0.24 + UP * 0.020, foot - away * 0.30 + UP * 0.016], 0.0165, 8,
+                       bend=0.05, steps=3)
+                for side in (-1, 1):
+                    b.box("rubber", foot + away * (side * 0.29) + UP * 0.010, (0.055, 0.07, 0.020), basis=turn, bevel=0.005, segments=2)
         for p in (a, c):
-            b.cylinder("barricade_frame", p, bh + 0.06, 0.045, segments=10)
+            b.cylinder("barricade_frame", p, bh + 0.02, 0.030, segments=12, rim=0.004)
+
+
+def _ring_of(half_w, half_h, corner, steps=3):
+    return [(p[0], p[2]) for p in _seam(half_w, half_h, corner, 0.0, steps)]
 
 
 def build_ring():
     s = load_spec()
-    ch, mh = s["canvas_half"], s["mat_height"]
-    ct = s["canvas_thickness"]
-    objs = []
-
-    ring = _Builder("ring")
-    ring.box("canvas", (0, 0, mh - ct / 2), (2 * ch, 2 * ch, ct), bevel=0.035)
-    # Keep the bevel and underside rigid. The cloth and both layers of ink
-    # need similar vertex spacing so they flex together on a landing.
-    top = max(ring.bm.faces, key=lambda f: f.calc_center_median().z)
-    bmesh.ops.subdivide_edges(ring.bm, edges=list(top.edges), cuts=95, use_grid_fill=True)
-    _canvas_logo(ring, mh + 0.002)
-    ink = [e for e in ring.bm.edges if e.link_faces[0].material_index != ring.mats.index("canvas")]
-    stars = [e for e in ink if len(e.link_faces[0].verts) == 3]
-    arcs = [e for e in ink if len(e.link_faces[0].verts) == 4]
-    bmesh.ops.subdivide_edges(ring.bm, edges=stars, cuts=15, use_grid_fill=True)
-    bmesh.ops.subdivide_edges(ring.bm, edges=arcs, cuts=2, use_grid_fill=True)
-    _apron(ring, s)
+    ring = Builder("ring")
+    _canvas(ring, s)
+    _skirt(ring, s)
     for sx in (-1, 1):
         for sy in (-1, 1):
             _corner(ring, s, sx, sy)
-    objs.append(ring.finish())
-    objs.append(_steps(s))
-
-    floor = _Builder("ringside")
+    floor = Builder("ringside")
     _floor_mats(floor, s)
     floor.box("arena_floor", (0, 0, -0.05), (60, 60, 0.1))
     _barricade(floor, s)
-    objs.append(floor.finish())
-    return objs
+    return [ring.finish(), _steps(s), floor.finish()]

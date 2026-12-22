@@ -9,9 +9,9 @@ import math
 
 from mathutils import Matrix, Vector
 
-from .ring import _Builder, _MATS, _basis, _star, load_spec
+from .solids import Builder, MATS, basis, star, load_spec
 
-_MATS.update({
+MATS.update({
     "seat_tier": dict(color=(0.07, 0.07, 0.09), rough=0.8),
     "tier_edge": dict(color=(0.12, 0.1, 0.2), rough=0.6),
     "wall": dict(color=(0.02, 0.02, 0.03), rough=0.9),
@@ -114,10 +114,10 @@ def _ribbon(b, a):
             b.tube("rail", (x, y - 1.1, z + 1.62), (x, y + 1.1, z + 1.62), 0.03, segments=8)
             for dy in (-0.9, 0.9):
                 b.tube("rail", (x, y + dy, z + 1.62), (x, y + dy, z + 5.0), 0.008, segments=4)
-            star = _star(0.62, 0.26)
+            points = star(0.62, 0.26)
             front = Vector((x, y, z + 0.45)) + facing * 0.02
-            for k in range(len(star)):
-                (x0, y0), (x1, y1) = star[k], star[(k + 1) % len(star)]
+            for k in range(len(points)):
+                (x0, y0), (x1, y1) = points[k], points[(k + 1) % len(points)]
                 b.polygon("banner_art", [basis @ Vector(p) + front for p in ((0, 0, 0), (x0, y0, 0), (x1, y1, 0))])
             b.box("banner_art", Vector((x, y, z - 0.95)) + facing * 0.02, (1.4, 0.16, 0.01), basis=basis)
 
@@ -240,7 +240,7 @@ def _ramp(b, a, s):
 def _screen(a):
     """The titantron's display surface, its own object so Godot can put a live texture on it."""
     sw, sb, st = a["screen_half_width"], a["screen_bottom"], a["screen_top"]
-    b = _Builder("titantron_screen")
+    b = Builder("titantron_screen")
     b.box("screen", (0, a["stage_back"] - 0.3 - 0.03, (sb + st) / 2), (2 * sw, 0.02, st - sb))
     return b.finish()
 
@@ -284,7 +284,7 @@ def _fixture(b, hang, aim):
     across = Vector((-flat.y, flat.x, 0))
     for e in (-1, 1):
         b.box("fixture", pivot + across * (e * 0.135) + Vector((0, 0, 0.1)), (0.035, 0.1, 0.3),
-              basis=_basis(across, UP), bevel=0.01, segments=1)
+              basis=basis(across, UP), bevel=0.01, segments=1)
     b.tube("fixture", pivot - d * 0.13, pivot + d * 0.12, 0.105, segments=12)
     b.tube("fixture", pivot + d * 0.12, pivot + d * 0.19, 0.105, segments=12, radius2=0.12)
     b.tube("lamp", pivot + d * 0.19, pivot + d * 0.2, 0.108, segments=12)
@@ -361,13 +361,13 @@ def _seat(b, at, turn):
             b.tube("rail", at + rot @ Vector((dx, dy, 0)), at + rot @ Vector((dx, dy, 0.44)), 0.012, segments=5)
 
 
-_MATS["table_wood"] = dict(color=(0.4, 0.26, 0.14), rough=0.6)
+MATS["table_wood"] = dict(color=(0.4, 0.26, 0.14), rough=0.6)
 
 
 def build_arena():
     s = load_spec()
     a = s["arena"]
-    b = _Builder("arena")
+    b = Builder("arena")
     _tiers(b, a)
     _ribbon(b, a)
     _stage(b, a, s)

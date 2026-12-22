@@ -3,9 +3,9 @@ import math
 
 from mathutils import Matrix, Vector
 
-from .ring import _Builder, _MATS
+from .solids import Builder, MATS
 
-_MATS.update({
+MATS.update({
     "chair_metal": dict(color=(0.62, 0.64, 0.68), rough=0.28, metal=1.0),
     "chair_seat": dict(color=(0.42, 0.44, 0.5), rough=0.45, metal=0.5),
     "chair_rubber": dict(color=(0.02, 0.02, 0.02), rough=0.8),
@@ -25,7 +25,7 @@ def build_chair():
     A tubular frame: each front leg runs up through the seat hinge to the top of the back, each
     rear leg crosses it under the seat, and a hoop joins the two sides over the backrest.
     """
-    b = _Builder("chair")
+    b = Builder("chair")
     seat_h, half, tube = 0.46, 0.2, 0.011
     for sx in (-1, 1):
         x = sx * half
@@ -105,7 +105,7 @@ def build_table():
     objs = []
     flat = Matrix.Identity(4)
     z0 = TABLE_H - TOP_T / 2
-    t = _Builder("table")
+    t = Builder("table")
     t.box("table_top", (0, 0, TABLE_H), (TABLE_W - 0.012, TABLE_D - 0.012, TOP_T), bevel=0.006, segments=2)
     # edge banding and the steel rails under the top
     t.box("table_edge", (0, 0, TABLE_H - 0.002), (TABLE_W, TABLE_D, TOP_T - 0.012), bevel=0.008, segments=2)
@@ -118,14 +118,14 @@ def build_table():
     # fragments: the top snaps into six jagged slabs, and the two leg assemblies come away
     n = 0
     for outline in _top_outlines():
-        p = _Builder(f"table_piece_{n}")
+        p = Builder(f"table_piece_{n}")
         p.prism("table_top", outline, (0, 0, z0), flat, TOP_T)
         # pale splintered wood shows on the underside
         p.prism("table_break", [(x * 0.985, y * 0.985) for x, y in outline], (0, 0, z0 - 0.004), flat, 0.004)
         objs.append(p.finish())
         n += 1
     for sx in (-1, 1):
-        p = _Builder(f"table_piece_{n}")
+        p = Builder(f"table_piece_{n}")
         _leg_frame(p, sx)
         objs.append(p.finish())
         n += 1

@@ -14,7 +14,7 @@ var ropes: RingRopes
 # Two simultaneous landings (e.g. tag matches). Keep collision and gameplay
 # roots flat. Only the displayed mat and the bodies resting on it move.
 const SETTLE := 0.56
-var _inks: Array[ShaderMaterial] = []
+var _cloth := ShaderMaterial.new()
 var _pulses: Array[Vector4] = []  # x, z, peak, age
 var canvas_pose := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])
 
@@ -48,8 +48,7 @@ func _physics_process(delta: float) -> void:
 
 func show_canvas(pose: PackedVector4Array) -> void:
 	canvas_pose = pose
-	for mat in _inks:
-		mat.set_shader_parameter("pulses", pose)
+	_cloth.set_shader_parameter("pulses", pose)
 
 
 ## Match canvas.gdshader at the point supporting a wrestler.
@@ -98,17 +97,18 @@ static func corner(i: int) -> Vector3:
 func _ready() -> void:
 	var scene := RING_SCENE.instantiate()
 	add_child(scene)
+	Surfaces.dress(scene)
+	_cloth.shader = preload("res://ring/canvas.gdshader")
+	_cloth.set_shader_parameter("half_width", canvas_half())
+	_cloth.set_shader_parameter("post_half", spec()["post_half"])
+	_cloth.set_shader_parameter("top", canvas_height())
+	_cloth.set_shader_parameter("ink", preload("res://assets/generated/textures/ring_print.png"))
+	_cloth.set_shader_parameter("life", preload("res://assets/generated/textures/ring_canvas.png"))
+	_cloth.set_shader_parameter("weave", Surfaces.WEAVE)
 	var surface := scene.find_child("ring", true, false) as MeshInstance3D
-	var inks := ["canvas", "canvas_logo", "canvas_ring"]
 	for i in surface.mesh.get_surface_count():
-		var layer := inks.find(surface.mesh.surface_get_material(i).resource_name)
-		if layer >= 0:
-			var mat := ShaderMaterial.new()
-			mat.shader = preload("res://ring/canvas.gdshader")
-			mat.set_shader_parameter("half_width", canvas_half())
-			mat.set_shader_parameter("print_layer", layer)
-			_inks.append(mat)
-			surface.set_surface_override_material(i, mat)
+		if surface.mesh.surface_get_material(i).resource_name == "canvas":
+			surface.set_surface_override_material(i, _cloth)
 	show_canvas(canvas_pose)
 	set_physics_process(false)
 	ropes = RingRopes.new()

@@ -83,16 +83,25 @@ func test_press_holds_then_springs_back() -> void:
 
 func test_canvas_and_print_share_the_same_scale() -> void:
 	var mesh := ring.find_child("ring", true, false) as MeshInstance3D
-	var surfaces := {}
+	var cloths := 0
 	for i in mesh.mesh.get_surface_count():
-		var part := mesh.mesh.surface_get_material(i).resource_name
-		if part in ["canvas", "canvas_logo", "canvas_ring"]:
+		if mesh.mesh.surface_get_material(i).resource_name == "canvas":
+			cloths += 1
 			var mat := mesh.get_active_material(i) as ShaderMaterial
-			assert_not_null(mat, part)
-			if mat:
-				assert_eq(mat.get_shader_parameter("half_width"), Ring.canvas_half())
-				surfaces[part] = mat.get_shader_parameter("print_layer")
-	assert_eq(surfaces, {"canvas": 0, "canvas_logo": 1, "canvas_ring": 2})
+			assert_eq(mat.shader.resource_path, "res://ring/canvas.gdshader")
+			assert_eq(mat.get_shader_parameter("half_width"), Ring.canvas_half())
+			assert_not_null(mat.get_shader_parameter("ink"), "the print is dyed into the cloth itself")
+	assert_eq(cloths, 1, "the cloth and its print move as one surface")
+
+
+func test_every_generated_material_has_a_finish() -> void:
+	for path in ["ring"]:
+		var scene: Node = load("res://assets/generated/%s.glb" % path).instantiate()
+		for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh.mesh.get_surface_count():
+				var stuff := mesh.mesh.surface_get_material(i).resource_name
+				assert_true(stuff == "canvas" or Surfaces.MADE_OF.has(stuff), "%s uses the material %s" % [path, stuff])
+		scene.free()
 
 
 func test_mat_pulse_falls_off_up_the_ropes_and_leaves_pressed_ropes_alone() -> void:

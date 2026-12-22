@@ -5,7 +5,7 @@ from math import ceil, cos, pi, sin, tau
 
 import bpy
 
-from .ring import _star
+from .solids import star
 
 LEATHER, WELT, THREAD, GOLD, RECESS, ENAMEL, GEM, GLINT, INK = range(9)
 R = 165
@@ -113,7 +113,7 @@ class Belt:
 
     def star(self, x, y, radius, depth):
         for r, z, finish in [(radius, depth, RECESS), (radius*.86, depth+1, GLINT)]:
-            self.plate([(x+u, y+v) for u, v in _star(r, r*.47)], z, finish, centre=(x, y), peak=r*.17)
+            self.plate([(x+u, y+v) for u, v in star(r, r*.47)], z, finish, centre=(x, y), peak=r*.17)
 
     def lettering(self, text, y, width, depth):
         # Convert Blender's built-in type to faces, including the counters of the letters.

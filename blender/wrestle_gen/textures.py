@@ -659,7 +659,9 @@ def build_strands(size=2048):
 
 def build():
     from concurrent.futures import ThreadPoolExecutor
+
+    from . import artwork, surfaces
     physique.base()         # Blender's own tools only work on the main thread
-    with ThreadPoolExecutor(3) as pool:         # independent of each other, and numpy lets threads run
-        for job in [pool.submit(build_strands), pool.submit(build_tiles), pool.submit(build_body_maps)]:
+    with ThreadPoolExecutor(4) as pool:         # independent of each other, and numpy lets threads run
+        for job in [pool.submit(f) for f in (build_strands, build_tiles, build_body_maps, *surfaces.JOBS, *artwork.JOBS)]:
             job.result()

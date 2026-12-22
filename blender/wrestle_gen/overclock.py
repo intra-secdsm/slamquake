@@ -1,11 +1,10 @@
 """Overclock's right optic, in millimetres in the shared rest pose, and his swept hair."""
 from math import cos, pi, sin
 
-import bpy
 from mathutils import Matrix, Vector
 
 from . import hair as strands
-from .ring import _Builder
+from .solids import Builder
 
 # Vertex colour channels select brushed metal, light strip and lens glass.
 BLACK = (0, 0, 0)
@@ -16,7 +15,7 @@ GLASS = (0, 0, 1)
 
 
 def optic():
-    b = _Builder("optic")
+    b = Builder("optic")
     # Local XY faces out of the eye socket, with the hinge wrapping back to the ear.
     front = Matrix.Rotation(pi / 2, 4, "X")
     side = Matrix.Rotation(-pi / 2, 4, "Z") @ front
@@ -45,22 +44,8 @@ def optic():
             angle = i * pi / 4
             p = centre + radius * .855 * (cos(angle) * u + sin(angle) * v)
             b.tube(BLACK, p + n * 5, p + n * 6.5, 1.4, segments=6)
-    # Pack the material IDs into one surface, recoloured by the wearer's paint palette.
-    mesh = bpy.data.meshes.new(b.name)
-    b.bm.to_mesh(mesh)
-    b.bm.free()
-    colors = mesh.color_attributes.new(name="finish", type="FLOAT_COLOR", domain="CORNER")
-    for f in mesh.polygons:
-        for i in f.loop_indices:
-            colors.data[i].color = (*b.mats[f.material_index], 1)
-        f.material_index = 0
-    return object_from_mesh(mesh)
-
-
-def object_from_mesh(mesh):
-    ob = bpy.data.objects.new(mesh.name, mesh)
-    bpy.context.scene.collection.objects.link(ob)
-    mesh.transform(Matrix.Scale(.001, 4))
+    ob = b.finish(paint=lambda finish: finish)
+    ob.data.transform(Matrix.Scale(.001, 4))
     return ob
 
 
