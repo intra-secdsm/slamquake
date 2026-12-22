@@ -17,7 +17,7 @@ func test_main_scene_loads() -> void:
 ## thread preloads something not yet cached, or when a threaded request is never
 ## collected. Both happen on the way to the main menu if boot code regresses. And it never
 ## comes to an end when many jobs of low priority are still waiting (see Settings).
-func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters(["menu", "boot", "busy"])) -> void:
+func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters(["menu", "boot", "busy", "career"])) -> void:
 	var out := []
 	var command := [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"-s", "res://tests/exit_probe.gd", "--", how]
@@ -27,6 +27,7 @@ func test_starting_the_game_leaves_nothing_behind_at_exit(how = use_parameters([
 	var log := "\n".join(out)
 	assert_eq(code, 0, log)
 	assert_false(log.contains("exit_probe:"), log)
+	assert_false(log.contains("ERROR:"), log)
 	assert_false(log.contains("leaked at exit"), log)
 
 
