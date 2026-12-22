@@ -460,18 +460,32 @@ def _ear(p):
     return ramp((x - 0.0745) / 0.003) * ramp((y + 0.0085) / 0.003) * ramp((0.036 - y) / 0.004) * span(z, 1.738, 1.799, 0.003)
 
 
+@cache
+def _hairline():
+    """The edge of the hair round the head, from the forehead (0 degrees) to the nape (180): angles, heights and slope.
+    A sideburn comes down in front of the ear, which spans 79 to 101 degrees, and the rest follows the ear's outline."""
+    at = np.linspace(0, 180, 361)
+    z = np.interp(at, *zip((0, 1.8650), (14, 1.8655), (26, 1.8690), (36, 1.8670), (44, 1.8560), (50, 1.8400), (56, 1.8240),
+                           (60, 1.8130), (62.5, 1.8000), (64.5, 1.7790), (66, 1.7735), (76, 1.7720), (78, 1.7770), (80, 1.7920),
+                           (84, 1.7960), (89, 1.7980), (93, 1.7960), (96, 1.7920), (99, 1.7850), (101, 1.7780), (103, 1.7660),
+                           (105, 1.7550), (108, 1.7470), (113, 1.7410), (121, 1.7330), (132, 1.7240), (146, 1.7150),
+                           (162, 1.7090), (180, 1.7060)))
+    soft = np.exp(-0.5 * (np.arange(-12, 13) / 3.2) ** 2)               # rounds the corners off
+    z = np.convolve(np.concatenate([z[12:0:-1], z, z[-2:-14:-1]]), soft / soft.sum(), "valid")
+    return at, z, np.gradient(z, at * 0.00139)                          # metres round the head per degree
+
+
 def hairline(p):
-    """1 where hair grows on the scalp, with a natural hairline: temples set back, sideburns in front of
-    the ears, a rounded nape."""
+    """1 where hair grows on the scalp, with a natural hairline: sideburns in front of the ears, a rounded nape."""
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    around = np.degrees(np.arctan2(x, -(y - 0.01)))                     # 0 in front, 180 behind
-    line = np.interp(around, (0, 14, 30, 40, 48, 56, 66, 78, 86, 92, 100, 118, 140, 180),
-                     (1.8660, 1.8670, 1.8740, 1.8700, 1.8500, 1.8280, 1.8160, 1.8100, 1.7760, 1.7740, 1.8060, 1.7700, 1.7240, 1.7060))
-    out = np.zeros(len(p))
-    on = np.nonzero((np.abs(z - line) < 0.012) & (x < 0.13) & (z > 1.69))[0]
-    out[(z >= line + 0.012) & (x < 0.13) & (z > 1.69)] = 1
-    out[on] = ramp((z[on] - line[on] + 0.004 * (cloud(p[on] * 160, 31, 2) - 0.5)) / 0.0075)
-    return out * (1 - _ear(p))
+    around = np.degrees(np.arctan2(x, -(y - 0.01)))
+    at, line, slope = _hairline()
+    far = (z - np.interp(around, at, line)) / np.sqrt(1 + np.interp(around, at, slope) ** 2)
+    head = (x < 0.13) & (z > 1.69)
+    out = np.where(head & (far >= 0.012), 1.0, 0.0)
+    on = np.nonzero(head & (np.abs(far) < 0.012))[0]
+    out[on] = ramp((far[on] + 0.004 * (cloud(p[on] * 160, 31, 2) - 0.5)) / 0.0075)
+    return out
 
 
 def beard(p):

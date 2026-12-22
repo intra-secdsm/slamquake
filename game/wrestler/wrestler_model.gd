@@ -26,7 +26,7 @@ const BELT_SHADER := preload("res://fx/title_belt.gdshader")
 const HEADLINERS := preload("res://assets/generated/headliners.glb")
 const HEADLINER_SHADER := preload("res://fx/headliners.gdshader")
 ## The styles worn over a shorn scalp.
-const UNDERCUTS := ["buzz", "mohawk", "flattop", "spiky", "surge", "dynamo", "riot", "crucible", "glacier"]
+const UNDERCUTS := ["buzz", "mohawk", "flattop", "spiky", "surge", "tempest", "dynamo", "riot", "crucible", "glacier"]
 ## Streaks that don't take the colour of the trim.
 const STREAKS := {"surge": Color(0.29, 0.035, 0.73)}
 const FULL_COVERS := ["quetzal", "eclipse"]
@@ -319,16 +319,20 @@ func _cut_hair(l: WrestlerLook) -> void:
 	var bald := l.hair_style in ["bald", "headguard"] or l.mask in FULL_COVERS
 	_wear(_hair, "" if bald else l.hair_style)
 	_wear(_beard, "" if face_hidden or l.facial_hair == "none" else "facial_" + l.facial_hair)
-	# shorn hair is darker than the bright dyes that grow over it
-	var shorn := l.hair_style in UNDERCUTS and l.hair_style != "buzz"
-	var under := l.hair_color.lerp(Color.BLACK, clampf(1.3 * l.hair_color.get_luminance() + 0.25, 0.25, 0.78) if shorn else 0.25)
+	# cropped hair is as dark as the roots of what grows over it, and shorn sides are darker than bright dyes
+	var darker := 0.40
+	if l.hair_style == "buzz":
+		darker = 0.25
+	elif l.hair_style in UNDERCUTS:
+		darker = clampf(1.3 * l.hair_color.get_luminance() + 0.25, 0.25, 0.78)
+	var under := l.hair_color.lerp(Color.BLACK, darker)
 	_hair_mat.set_shader_parameter("hair_color", l.hair_color)
 	_hair_mat.set_shader_parameter("streak_color", STREAKS.get(l.hair_style, l.trim_color))
 	_hair_mat.set_shader_parameter("band_color", l.trim_color.lerp(Color.BLACK, 0.3))
 	_beard_mat.set_shader_parameter("hair_color", l.facial_hair_dye())
 	_paint("scalp", 0.0 if l.hair_style in ["bald", "headguard"] else (0.98 if l.hair_style in UNDERCUTS else 0.95))
 	_paint("scalp_color", under)
-	_paint("stubble", 0.16 if l.facial_hair == "none" else (0.85 if l.facial_hair == "beard" else 0.45))
+	_paint("stubble", 0.16 if l.facial_hair == "none" else (0.85 if l.facial_hair == "beard" else 0.30))
 	_paint("stubble_color", l.facial_hair_dye().lerp(Color.BLACK, 0.35))
 
 

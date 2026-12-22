@@ -179,8 +179,14 @@ class Part:
         share = np.clip(np.stack([s, t, 1 - s - t], 1), 0, 1)
         mix = lambda v: (v[tri] * share.reshape(-1, 3, *[1] * (v.ndim - 1))).sum(1)                  # noqa: E731
         n = mix(full)
-        return (Part(self.kind, co, faces, mix(self.weights), mix(self.crease), mix(self.face), mix(self.arm)),
-                n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12))
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        # Thin places fold over: turn those faces round again, and keep one where two have become the same.
+        # A face at the end of a sleeve may lean away from its shading a little; hair has no such ends.
+        f = np.array(faces)
+        way, out = np.cross(co[f[:, 1]] - co[f[:, 0]], co[f[:, 2]] - co[f[:, 0]]), n[f].sum(1)
+        over = (way * out).sum(1) < (0 if self.kind == "hair" else -0.3) * np.linalg.norm(way, axis=1) * np.linalg.norm(out, axis=1)
+        faces = list({tuple(sorted(t)): t for t in np.where(over[:, None], f[:, ::-1], f).tolist()}.values())
+        return Part(self.kind, co, faces, mix(self.weights), mix(self.crease), mix(self.face), mix(self.arm)), n
 
 
 # ------------------------------------------------------------------ the body

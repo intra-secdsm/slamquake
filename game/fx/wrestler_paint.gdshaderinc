@@ -438,8 +438,10 @@ void fragment() {
 	float crop = head > 0.0 ? cropped(vec2(hu, z), px) : 0.5;
 	float shadow_m = head * skin_map2.b * stubble * (1.0 - feminine);
 	col = mix(col, stubble_color * 0.8 + col * 0.12, shadow_m * (0.42 + 0.9 * crop));
-	// the hairline is ragged: every hair starts somewhere else
-	float scalp_m = head * clamp((skin_map2.g * 1.5 - 0.45 + 0.7 * (crop - 0.5)) * 1.4, 0.0, 1.0) * step(0.02, skin_map2.g) * scalp;
+	// the hairline is ragged: every hair starts somewhere else. A woman's sideburn is a wisp beside the ear.
+	float wisp = mix(0.110, 0.152, smoothstep(1.815, 1.782, z));
+	float grows = skin_map2.g * (1.0 - feminine * smoothstep(wisp + 0.003, wisp - 0.004, hp.x));
+	float scalp_m = head * clamp((grows * 1.5 - 0.45 + 0.7 * (crop - 0.5)) * 1.4, 0.0, 1.0) * step(0.02, grows) * scalp;
 	col = mix(col, scalp_color * (0.30 + 0.9 * crop), scalp_m * 0.96);
 	height += 0.00022 * crop * scalp_m;
 	rough = mix(rough, 0.66, max(scalp_m, 0.5 * shadow_m));

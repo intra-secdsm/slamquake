@@ -9,7 +9,7 @@ The same scripts draw every texture, sign and logo with numpy. Godot loads the r
 tools/build_assets.sh                 # all targets, one after another
 tools/build_assets.sh wrestler        # the skeleton and every animation (the slowest one)
 tools/build_assets.sh body            # the wrestlers' body, face, boots, pads and shirt, for High and for Low
-tools/build_assets.sh hair            # hairstyles and beards
+tools/build_assets.sh hair crowd      # hairstyles and beards, and the fans who wear them
 tools/build_assets.sh textures        # skin, cloth and the other materials; canvas, signs, shirts and LED messages
 tools/build_assets.sh headliners      # visor, headguard, crown, hair bands and ear studs
 tools/build_assets.sh crest           # Quetzal Neón’s mask crest
@@ -420,6 +420,9 @@ A dozen figures, each in several levels of detail, are drawn a few thousand time
 side of the ring and distance zone. Fans have no skeleton. `crowd_motion.exr` holds the bones of every frame of every
 movement, and the shader bends each fan by it. `crowd.json` lists the clips by group: calm, lively, gasp, roar, title
 and sign. To add a movement, write it in `fans_motion.py` as a function of its phase and add it to a group.
+
+Fans are made from the wrestlers' sculpts, skin weights and hairstyles. Rebuild `crowd` as well after changing
+`human.py`, `physique.py`, `body.py` or `hair.py`.
 
 A sign and its holder use the same seat transform and motion seed, so both do the same. Seeds from 1 upwards hold
 a sign. The fractional part of the seed picks the fan's clothes, colours and movement. Shirts and placards are drawn

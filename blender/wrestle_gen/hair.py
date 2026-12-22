@@ -63,11 +63,16 @@ def keep_off(points, gap, ears=True):
     return np.where(low[..., None], at + n * np.broadcast_to(gap, d.shape)[..., None], points), n
 
 
+def scalp(p):
+    """1 where hair is long enough to comb. The sideburns and the edge over the ears are cropped: the skin paints those."""
+    return hairline(p) * (1 - ramp((1.810 - p[:, 2]) / 0.006) * ramp((0.036 - p[:, 1]) / 0.005))
+
+
 @cache
 def _ground(kind):
     """Plenty of random points where hair grows, with the skin's normals."""
     m, co, n = human.load(), physique.base(), human.normals(physique.base())
-    mask = {"scalp": hairline, "beard": beard}[kind]
+    mask = {"scalp": scalp, "beard": beard}[kind]
     f = m.faces[(co[m.faces].mean(1)[:, 2] > 1.62)]
     tris = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
     a, b, c = (co[tris[:, i]] for i in range(3))
@@ -436,6 +441,12 @@ def _way(x, y, z):
     return np.stack(np.broadcast_arrays(x, y, z), -1).astype(np.float64)
 
 
+def _past_ear(q, down):
+    """How steeply hair that is combed back falls: by `down`, but level until it has passed the top of the ear."""
+    level = ramp((0.038 - q[:, 1]) / 0.012) * ramp((1.824 - q[:, 2]) / 0.018)
+    return down * (1 - level) + 0.12 * level
+
+
 def _slick():
     """Combed straight back, with some height at the front."""
     g = Groom(11)
@@ -447,7 +458,7 @@ def _slick():
     def flow(q, t):
         x, y, z = _axes(q)
         side = ramp((np.abs(x) - 0.045) / 0.03)
-        return _way(-2.6 * x * (1 - side), 1.0, -0.10 - 0.42 * side - 2.2 * ramp((y - 0.045) / 0.05))
+        return _way(-2.6 * x * (1 - side), 1.0, _past_ear(q, -0.10 - 0.42 * side) - 2.2 * ramp((y - 0.045) / 0.05))
     gap = lambda t: 0.0016 + 0.009 * layer * ramp(t / 0.25) + height * np.sin(np.pi * min(1, t / 0.75)) ** 0.8      # noqa: E731
     path, up = grow(p, n, flow, 0.055 + 0.095 * ramp((z - 1.755) / 0.10) + 0.02 * layer, gap)
     g.ribbons(path, up, g.rng.uniform(0.0080, 0.0115, len(p)), THICK + LOOSE[:1], depth=0.45 + 0.55 * layer, loose=0.15)
@@ -537,7 +548,7 @@ def comb_sides(g, count=210, streaks=0.0, top=1.862):
     p, n = roots("scalp", count, lambda q: q[:, 2] < top)
     x, y, z = _axes(p)
     layer = np.clip(ramp((0.09 - y) / 0.17) * 0.7 + ramp((z - 1.74) / 0.12) * 0.3 + g.rng.normal(0, 0.10, len(p)), 0, 1)
-    flow = lambda q, t: _way(0, 1.0, -0.30 - 2.6 * ramp((q[:, 1] - 0.05) / 0.04))         # noqa: E731
+    flow = lambda q, t: _way(0, 1.0, _past_ear(q, -0.30) - 2.6 * ramp((q[:, 1] - 0.05) / 0.04))         # noqa: E731
     path, up = grow(p, n, flow, 0.030 + 0.045 * ramp((z - 1.73) / 0.08), lambda t: 0.0012 + 0.0052 * layer * ramp(t / 0.3), steps=8, hold=0.002)
     g.ribbons(path, up, g.rng.uniform(0.0065, 0.0095, len(p)), THICK, streak=(g.rng.random(len(p)) < streaks).astype(float),
               depth=0.45 + 0.55 * layer, loose=0.0, roll=0.12)
@@ -666,10 +677,11 @@ def _moustache():
 
 
 def _horseshoe():
+    """A moustache whose ends run straight down past the mouth to the jaw, the cheeks and chin clean."""
     g = _moustache()
-    bar = lambda p: (np.abs(np.abs(p[:, 0]) - 0.0375) < 0.0085) & (p[:, 2] < 1.742)       # noqa: E731
-    _whisk(g, 230, bar, lambda p: 0.020 + 0.014 * ramp((1.700 - p[:, 2]) / 0.02), lambda q, t: _way(0.0, -0.05, -1.0), 0.0075, 0.0042,
-           lambda p: ramp((p[:, 2] - 1.67) / 0.06))
+    bar = lambda p: (np.abs(np.abs(p[:, 0]) - 0.0335) < 0.0060) & (p[:, 2] < 1.742) & (p[:, 2] > 1.688)       # noqa: E731
+    _whisk(g, 150, bar, lambda p: np.full(len(p), 0.018), lambda q, t: _way(-14.0 * (q[:, 0] - np.where(q[:, 0] < 0, -0.0335, 0.0335)), -0.05, -1.0),
+           0.0055, 0.0034, lambda p: ramp((p[:, 2] - 1.67) / 0.06))
     return g
 
 
@@ -700,7 +712,7 @@ def _shells(name, kind, layers, rise):
     into curls. `rise(h, points, normals)` says how far each vertex lies out at height h (0..1), which goes
     into COLOR.b; COLOR.r is how thickly hair grows there."""
     m, skin, n = human.load(), physique.base(), human.normals(physique.base())
-    grows = hairline(skin)
+    grows = scalp(skin)
     keep = np.nonzero((grows[m.faces] > 0.02).any(1) & (skin[m.faces][:, :, 2] > 1.66).all(1))[0]
     used, faces = np.unique(m.faces[keep], return_inverse=True)
     faces, count = faces.reshape(-1, 4), len(used)
