@@ -103,7 +103,7 @@ void fragment() {
 	vec2 bump = (thread.rg * 2.0 - 1.0) * mix(0.85, 0.45, max(coated, border));
 	mat3 view = mat3(VIEW_MATRIX * MODEL_MATRIX);
 	vec3 across = view * (below > 0.5 ? (a.x > a.y ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) : vec3(1.0, 0.0, 0.0));
-	vec3 up = view * (below > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, -1.0));
+	vec3 up = view * (below > 0.5 ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 0.0, -1.0));     // the pictures' up
 	NORMAL = normalize(NORMAL + across * (fold.x + bump.x) + up * (fold.y + bump.y));
 	ROUGHNESS = mix(0.90, 0.62, max(coated * 0.8, border)) - 0.10 * (1.0 - clean);
 	SPECULAR = mix(0.22, 0.40, max(coated, border));

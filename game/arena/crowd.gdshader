@@ -235,11 +235,11 @@ void fragment() {
 	}
 
 	if (crease > 0.0) {
-		vec2 at = abs(rest_normal.x) > abs(rest_normal.z) ? local.zy : local.xy;
-		vec4 fold = texture(folds, at / 0.6 + r * 7.0);
-		vec2 n = (fold.rg * 2.0 - 1.0) * crease * 0.55;
-		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), rest_normal) + vec3(1e-4));
-		// the texture lies on the body at rest; the camera sees it turned by about as much as the normal
+		bool flank = abs(rest_normal.x) > abs(rest_normal.z);
+		vec4 fold = texture(folds, (flank ? local.zy : local.xy) / 0.6 + r * 7.0);
+		// the picture hangs upside down, and mirrored on the back and one flank
+		vec2 n = (fold.rg * 2.0 - 1.0) * vec2(flank ? -sign(rest_normal.x) : sign(rest_normal.z), -1.0) * crease * 0.55;
+		// it lies on the body at rest; the camera sees it turned by about as much as the normal
 		vec3 right = normalize(cross((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, NORMAL));
 		vec3 up = cross(NORMAL, right);
 		NORMAL = normalize(NORMAL + right * n.x + up * n.y);
