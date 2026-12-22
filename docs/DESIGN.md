@@ -32,12 +32,12 @@ slamquake/
     arena/                  arena, crowd, titantron
     data/                   moves (grapples.gd, strikes.gd, movesets.gd), roster, stats, career, stories, unlocks
     ui/                     boot/loading, menus, HUD, CAW, career, credits
-    fx/                     shaders (wrestler toon, CRT, VHS), hit effects, pyro
+    fx/                     shaders (skin, garments, hair, eyes, CRT, VHS), hit effects, pyro
     assets/generated/       .glb from Blender (LFS, committed)
     assets/audio/           synthesized CC0 audio (LFS) + licenses.json
     dev/                    soak runner, screenshot/lineup scenes, license printer
     tests/                  GUT unit tests (+ pre-run hook that redirects saves)
-  blender/                  bpy generators: rig, SDF bodies, attire, ring, arena, props, poses/animations
+  blender/                  bpy generators: rig, bodies, garments, hair, ring, arenas, crowd, props, textures, animations
   tools/                    setup.sh, test.sh, build_assets.sh, export.sh, screenshot.sh, synth_*.py
   docs/                     DESIGN.md, ART_PIPELINE.md, CREDITS.md, THIRD_PARTY_NOTICES.md, art/
   .github/workflows/        CI: tests + a soak on every push to main and every pull request
@@ -102,9 +102,9 @@ The generated `.glb` files are committed through LFS. That way the game opens in
 - Controls can be remapped and are saved.
 
 **Presentation and audio:**
-- Arena: a procedural venue with stands, an entrance ramp, a stage, and a "titantron" that shows procedural visuals rendered in a `SubViewport`.
-- Lighting: spotlights with volumetric fog, glow, SSAO, and baked lightmaps or SDFGI.
-- Crowd: low-poly fans drawn with `MultiMesh` and a GPU vertex-animation shader, waving signs and holding camera-flash particles. Their excitement follows the match's momentum.
+- Arena: five generated venues with stands, an entrance ramp, a stage, LED boards, and a "titantron" that shows procedural visuals rendered in a `SubViewport`.
+- Lighting: a bright ring in a dark house, on separate render layers. Spotlights with volumetric fog, glow, SSAO and screen-space reflections.
+- Crowd: a dozen dressed figures drawn thousands of times with `MultiMesh`. The shader bends them by a texture of bone movements. They wave signs and set off camera flashes. Their excitement follows the match's momentum.
 - Entrances: walk-out animation, pyro, lights and theme music.
 - `AudioDirector`:
   - layered impact SFX by type (strike, slam, table break, chair hit, ropes)
@@ -232,3 +232,10 @@ M3 is the key gate: the core grapple and animation approach must feel good there
     - Music: front-end music starts at a fixed menu level (`AudioDirector.MENU_DB`, −9 dB), from the loading screen on.
     - Menus: clicking a "◀ value ▶" row steps toward the arrow you clicked (`ArrowClick`).
     - Referee: picks a spot a few paces from everyone, wherever the action is, rather than always behind it.
+- **Visual overhaul (after v1.09):** heroic, semi-real wrestlers in place of the smooth clay-like ones. The look aims for the box art. Everyone keeps their colours and costume design.
+  - **Bodies:** built from two CC0 sculpts (`blender/sources/`), refitted to the game's rig and builds by script. Boots, pads, wristbands and shirts are garments of their own, and hair is made of strands.
+  - **Ring, props and arenas:** real materials laid over every object in metres, printed artwork from one lettering, and lamps with visible beams.
+  - **Crowd:** dressed people with a skeleton's movements, stored in a texture.
+  - **Lighting:** the lamps over the ring leave the house dark, so the wrestlers stand out from the stands.
+  - **Graphics option:** Low also loads wrestlers with a quarter of the triangles and simpler fans.
+  - **Cost:** measured in a tag match at 1080p on an RTX 4090, the GPU averages 4.5–4.9 ms per frame on High (1.09: 5.0–5.2 ms) and 3.2–3.3 ms on Low. The exported game grew from 110 MB to 255 MB.

@@ -16,6 +16,16 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 ![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
 ![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
 
+### Coming next: rebuilt visuals
+
+The wrestlers, the ring, the crowd, the props and all five arenas have been rebuilt from scratch. Every
+wrestler keeps their costume and colours, the controls are the same, and saved files carry over.
+
+![The sixteen wrestlers in 1.09 and now](docs/img/overhaul-wrestlers.jpg)
+![The five arenas in 1.09 and now](docs/img/overhaul-arenas.jpg)
+
+More comparisons: [faces](docs/img/overhaul-faces.jpg) and [the ring, crowd, chair and table](docs/img/overhaul-ringside.jpg).
+
 ### New in 1.09
 
 Six new wrestlers: Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Flint and Lucien Frost,

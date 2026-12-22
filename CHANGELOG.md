@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+Everything on screen is rebuilt: the wrestlers, the ring, the crowd, the props and all five arenas.
+Characters, costumes and controls are the same, and 1.09 career, Create-a-Wrestler and settings files
+carry over as they are.
+
+### Wrestlers
+- **New bodies.** Believable anatomy with the same larger-than-life builds, skin with pores, veins and
+  creases, and hands that close into real fists.
+- **Real gear.** Laced boots, padded knees and elbows, wristbands and shirts are separate garments now.
+  Costume designs run on from the tights to the boots and pads.
+- **Hair and beards are made of strands** that catch the light, in every style.
+- **New faces** with lashes, teeth and deeper eyes. Wrestlers blink, wince, frown and shout.
+
+### Ring and props
+- The ring has a printed canvas, a skirt with the game's logo, taped ropes and steel posts.
+- **New steel chair and table.** The table breaks into splintered pieces that stay in sight, and its legs
+  tip over. The mats at ringside are thinner.
+
+### Arenas and crowd
+- **All five arenas are rebuilt** with real materials, moving lamps and beams, boards with running
+  messages, and torches and drums that burn.
+- **The crowd is made of people.** Men, women and children in shirts, jackets and caps clap, cheer, pump
+  their fists and hold up hand-lettered signs.
+- **The ring is bright and the house is dark,** so the wrestlers stand out.
+
+### Performance
+- **Graphics: Low** also uses lighter wrestlers and simpler fans.
+- The game is a bigger download: about 255 MB in place of 110 MB.
+
+### For developers
+- `tools/build_assets.sh` has the new targets `body`, `hair`, `textures` and `crowd`. It refuses names it doesn't
+  know, and `--quick` is gone.
+- `--low` starts any scene with Low graphics. `look_lineup.tscn` takes `--arena` and `--labels=0`, and
+  `env_shots.tscn` takes `--from`, `--to` and `--fov` in every setup.
+- 13 more tests cover the garments, materials, lighting, broken table and Low graphics.
+- `docs/ART_PIPELINE.md` describes how all of it is made.
+
 ## 1.09 (2026-12-18)
 
 Six new wrestlers join the roster, each with a finisher, entrance theme and victory pose of their
