@@ -7,10 +7,12 @@ Characters, costumes and controls are the same, and 1.09 career, Create-a-Wrestl
 carry over as they are.
 
 ### Wrestlers
-- **New bodies.** Believable anatomy with the same larger-than-life builds, skin with pores, veins and
-  creases, and hands that close into real fists.
+- **New bodies.** Larger than life, with believable anatomy: big arms, shoulders and legs on the heavy
+  wrestlers too, and carved muscles on the lean ones. Skin has pores, veins and creases, and hands close
+  into real fists.
 - **Real gear.** Laced boots, padded knees and elbows, wristbands and shirts are separate garments now.
   Costume designs run on from the tights to the boots and pads.
+- **Championship belts fit every waist,** also over a shirt.
 - **Hair and beards are made of strands** that catch the light, in every style.
 - **New faces** with lashes, teeth and deeper eyes. Wrestlers blink, wince, frown and shout.
 
@@ -24,7 +26,7 @@ carry over as they are.
   messages, and torches and drums that burn.
 - **The crowd is made of people.** Men, women and children in shirts, jackets and caps clap, cheer, pump
   their fists and hold up hand-lettered signs.
-- **The ring is bright and the house is dark,** so the wrestlers stand out.
+- **The ring is bright and the house is dark,** so the wrestlers stand out. Ring lamps cast softer shadows.
 
 ### Performance
 - **Graphics: Low** also uses lighter wrestlers and simpler fans.
@@ -33,9 +35,9 @@ carry over as they are.
 ### For developers
 - `tools/build_assets.sh` has the new targets `body`, `hair`, `textures` and `crowd`. It refuses names it doesn't
   know, and `--quick` is gone.
-- `--low` starts any scene with Low graphics. `look_lineup.tscn` takes `--arena` and `--labels=0`, and
-  `env_shots.tscn` takes `--from`, `--to` and `--fov` in every setup.
-- 13 more tests cover the garments, materials, lighting, broken table and Low graphics.
+- `--low` starts any scene with Low graphics. `look_lineup.tscn` takes `--arena`, `--labels=0` and `--anim=rest`,
+  and like `env_shots.tscn` in every setup, `--from`, `--to` and `--fov`.
+- 15 more tests cover the garments, belts, materials, lighting, broken table and Low graphics.
 - `docs/ART_PIPELINE.md` describes how all of it is made.
 
 ## 1.09 (2026-12-18)

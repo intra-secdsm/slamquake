@@ -144,16 +144,20 @@ For the first group, run
 
 [Champion entrance](img/belt-entrance.png) · [Title defence](img/belt-victory.png)
 
-Build each belt as a flat pattern in millimetres. `Belt.point` wraps it around the waist
-ellipse. Keep the seam at the back under the fastening. Each title exports as one surface.
+Build each belt as a flat pattern in millimetres. `belts._wrap` lays it round the neutral waist.
+Keep the seam at the back under the fastening. Each title exports as one surface.
 Red and green store strap coordinates. Blue selects the finish in `game/fx/title_belt.gdshader`.
 Keep the finish values in sync with `belts.py`.
 
+The strap is stiff, so it lies on whatever sticks out furthest. `belts._cone` measures that on the skin of every
+build, and once more over a shirt. `belts.json` holds what each build adds to the neutral waist, and the shader moves
+the strap out by the sum for the wrestler who wears it. Rebuild `belts` after changing a torso in `physique.py`.
+
 `WrestlerModel.set_belt` creates the spine attachment on first use. Both titles share one
-material per wrestler. The shader adjusts the fit for mass, gut and body type. Height comes
-from the rig. Check the fit with `look_lineup.tscn` using `--cam=torso --belt=1` for the
-World belt or `--belt=2` for tag. Use `--turn=55` to check the hip plates and
-`--turn=180` for the fastening.
+material per wrestler. Height comes from the rig. Check the fit with `look_lineup.tscn` using
+`--cam=torso --belt=1` for the World belt or `--belt=2` for tag. Use `--turn=55` to check the hip
+plates and `--turn=180` for the fastening. Look at a victory pose too (`--anim=victory_<id>@1.4`):
+a straight back pushes the stomach out further than the guard stance does.
 
 ### Shared body
 
@@ -163,12 +167,15 @@ vertex numbering:
 1. **Fitting** (`human.py`): each bone's part of the sculpt is turned and stretched until its joints land on
    the rig's, and smooth weights blend the parts together. The mesh is the sculpt divided once, about 85,000
    triangles. What it is too coarse for goes into the normal maps of the skin atlas.
-2. **Skin weights** come from the same fit. A vertex follows at most four bones. The animations curl two bones
-   per hand, `fingers` and `thumb`. `HandPose` bends the outer finger joints along with them in the game, so a
+2. **Skin weights** come from the same fit. A vertex follows at most four bones. A fifth fades out before it is
+   dropped, or the skin would show a step there. The animations curl two bones per hand, `fingers` and `thumb`. `HandPose` bends the outer finger joints along with them in the game, so a
    curled hand closes into a fist.
 3. **Blend shapes** (`physique.py`) are moves of the same vertices, so create-a-wrestler can mix them freely:
    - Builds: `heavy`, `slim`, `muscle`, `abdominal_definition`, `gut`, `fem` and `belted`. They refit the
-     sculpt with other girths, so muscle and fat sit where the sculpt has them.
+     sculpt with other girths, so muscle and fat sit where the sculpt has them. The wrestlers are heroes, the heavy
+     ones too: `_bellies` swells the limbs between the joints, and `_shoulders` adds to the caps, traps and lats.
+   - The sculpts have hardly any stomach or leg muscles. `abdomen` and `legs` draw those: `ROWS` and `LEGS` list
+     where each one lies.
    - Face shapes (`face_jaw`, `face_chin`, `face_nose`, `face_brow`, `face_cheeks`, `face_eyes`,
      `face_lips`) are built at +1 and driven from -1 to +1 by the matching `WrestlerLook.face_*` property.
      They move nothing below `FACE_FLOOR`.
@@ -183,10 +190,22 @@ vertex numbering:
    Because of this, colours, lengths and patterns are just `WrestlerLook` parameters. Paint for the face is
    placed in the same coordinates, so if you move a feature in `physique.py`, move its constant in the shader too.
 
+**Muscle lines** are finer than the mesh, so it only carries the soft forms. The sharp ones are slopes in
+`body_definition_m.png` and `body_definition_f.png`, drawn by `textures.py` from the same tables. The shader shows
+them by how muscular the look is and how little gut it has. The skin atlas has seams, and slopes next to one must be
+taken from its own side only (`textures._tilt`), or a scratch shows along it.
+
 **Garments** (`gear.py`, `shirt.py`) are meshes of their own: boots with laces and a welted sole, knee and elbow
 pads, wristbands, cuffs, guards and a shirt. Rings of rays find the skin, the hollows are bridged the way leather
 would, and thickness is added on top. The same rings measured on every build give the garment's blend shapes, so
 it always fits. They carry the body's shader data, so a pattern runs from the skin onto the gear.
+
+- Boots are modelled 0.40 m tall and have a shape for every other height in `gear.TOPS`. The calf is a different size
+  at each height, so there are also shapes for the heavy and muscular builds at every height (`gear.CROSSED`).
+  `WrestlerModel.BOOT_TOPS` blends between them.
+- The shader draws covered skin in, so it can't come through when a joint bends.
+- `test_assets.gd` checks that boots and elbow pads go round every wrestler in the roster, and that their
+  stomachs stay behind the title plates.
 
 **Low graphics** load `wrestler_body_low.glb` in place of `wrestler_body.glb`. It has a quarter of the triangles
 and the same blend shapes, because it keeps the sculpt's own vertices and leaves out the ones in between. Start any
