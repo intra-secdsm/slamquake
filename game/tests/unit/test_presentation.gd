@@ -114,13 +114,45 @@ func test_each_sign_has_a_fan_with_matching_motion() -> void:
 func test_low_graphics_drops_haze_and_ssao() -> void:
 	await _start_match()
 	var env: Environment = (m.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
-	assert_true(env.volumetric_fog_enabled and env.ssao_enabled)
+	assert_true(env.volumetric_fog_enabled and env.ssao_enabled and env.ssr_enabled)
 	Settings.high_quality = false
 	Settings.apply()
-	assert_false(env.volumetric_fog_enabled or env.ssao_enabled, "low quality turns them off at once")
+	assert_false(env.volumetric_fog_enabled or env.ssao_enabled or env.ssr_enabled, "low quality turns them off at once")
 	Settings.high_quality = true
 	Settings.apply()
-	assert_true(env.volumetric_fog_enabled and env.ssao_enabled)
+	assert_true(env.volumetric_fog_enabled and env.ssao_enabled and env.ssr_enabled)
+
+
+func test_the_lights_over_the_ring_leave_the_house_dark() -> void:
+	await _start_match()
+	var lights := m.lighting
+	for light: Light3D in [lights._key, lights._kick] + lights._rims:
+		assert_eq(light.light_cull_mask & Arena.HOUSE_LAYER, 0)
+		assert_ne(light.light_cull_mask & 1, 0)
+	assert_eq(lights._spill.light_cull_mask, Arena.HOUSE_LAYER)
+	for mesh: VisualInstance3D in m.arena.crowd.find_children("*", "MultiMeshInstance3D", true, false):
+		assert_eq(mesh.layers, Arena.HOUSE_LAYER, mesh.name)
+	for venue in Venues.NAMES:
+		var arena := Arena.new(venue)
+		add_child_autofree(arena)
+		assert_eq((arena.find_child("arena", true, false) as VisualInstance3D).layers, Arena.HOUSE_LAYER, venue)
+		assert_eq((arena.find_child("floor", true, false) as VisualInstance3D).layers, 1, venue)
+	for w in m.wrestlers:
+		for mesh: VisualInstance3D in w.find_children("*", "MeshInstance3D", true, false):
+			assert_eq(mesh.layers & 1, 1, mesh.name)
+
+
+func test_the_boards_turn_gold_for_the_winner_and_back() -> void:
+	var arena := Arena.new("tv")
+	add_child_autofree(arena)
+	var board: ShaderMaterial = arena._live.filter(func(mat: ShaderMaterial) -> bool: return mat.resource_name == "led_board")[0]
+	assert_eq(board.get_shader_parameter("colour_a"), Venues.COLORS.tv[0])
+	arena.gold = 1.0
+	assert_true((board.get_shader_parameter("colour_a") as Color).is_equal_approx(Arena.GOLD))
+	assert_true((board.get_shader_parameter("colour_b") as Color).is_equal_approx(Arena.GOLD))
+	arena.gold = 0.0
+	assert_true((board.get_shader_parameter("colour_a") as Color).is_equal_approx(Venues.COLORS.tv[0]))
+	assert_true((board.get_shader_parameter("colour_b") as Color).is_equal_approx(Venues.COLORS.tv[1]))
 
 
 func test_hit_effects_share_their_meshes() -> void:

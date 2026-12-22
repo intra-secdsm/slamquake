@@ -151,18 +151,18 @@ def _hoop(b):
             b.sweep("net", pts, 0.0045, 4)
 
 
-def _gym(b, over, a):
+def _gym(b, over, ground, a):
     far = 16.0
-    b.panel("court", (-far, -far, 0.003), X * 2 * far, Y * 2 * far, nu=8, nv=8)
+    ground.panel("court", (-far, -far, 0.003), X * 2 * far, Y * 2 * far, nu=8, nv=8)
     z = 0.006
     for e in (-1, 1):
-        b.box("court_line", (0, e * 8.0, z), (16.05, 0.05, 0.002))
-        b.box("court_line", (e * 8.0, 0, z), (0.05, 16.05, 0.002))
+        ground.box("court_line", (0, e * 8.0, z), (16.05, 0.05, 0.002))
+        ground.box("court_line", (e * 8.0, 0, z), (0.05, 16.05, 0.002))
         for f in (-1, 1):
-            b.box("varsity", (e * 6.6, f * 2.45, z), (2.8, 0.05, 0.002))
-        _arc(b, "court_line", (e * 7.6, 0), 6.7, (math.pi if e > 0 else 0) - 1.35, (math.pi if e > 0 else 0) + 1.35, 0.05, z + 0.001)
-        b.box("varsity", (0, e * 8.25, z - 0.001), (16.6, 0.42, 0.002))
-        b.box("varsity", (e * 8.25, 0, z - 0.001), (0.42, 16.6, 0.002))
+            ground.box("varsity", (e * 6.6, f * 2.45, z), (2.8, 0.05, 0.002))
+        _arc(ground, "court_line", (e * 7.6, 0), 6.7, (math.pi if e > 0 else 0) - 1.35, (math.pi if e > 0 else 0) + 1.35, 0.05, z + 0.001)
+        ground.box("varsity", (0, e * 8.25, z - 0.001), (16.6, 0.42, 0.002))
+        ground.box("varsity", (e * 8.25, 0, z - 0.001), (0.42, 16.6, 0.002))
     names = ("gym_a", "gym_c", "gym_b")
     for side in range(4):
         with b.moved(turned_to(side)):
@@ -275,9 +275,9 @@ def _blades(name, x, z, r):
     return ob
 
 
-def _foundry(b, a):
+def _foundry(b, ground, a):
     far = 16.0
-    arena.floor(b, a, "floor_wet")
+    arena.floor(ground, a, "floor_wet")
     for side in range(4):
         with b.moved(turned_to(side)):
             facing(b, "brick", -far, far, -far, 0, 12, nv=4, open_=shaded(0.4, 1.0))
@@ -335,11 +335,11 @@ def _foundry(b, a):
             if side % 2:
                 arena.banners(b, [("rules", (0.0 if side == 1 else 1.5, -13.6, 7.2), (0, 1, 0), 2.9, 1.2)])
     for x, y in ((-7.4, 5.6), (7.7, -5.2), (7.3, 6.9)):
-        with b.moved(Matrix.Translation((x, y, 0))):
-            _drum(b, (0, 0, 0.0))
-            _drum(b, (0.62, 0.1, 0.0), "oxide")
+        with ground.moved(Matrix.Translation((x, y, 0))):
+            _drum(ground, (0, 0, 0.0))
+            _drum(ground, (0.62, 0.1, 0.0), "oxide")
             if x < 0:
-                _drum(b, (0.30, 0.52, 0.0), "hazard")
+                _drum(ground, (0.30, 0.52, 0.0), "hazard")
     for sx in (-1, 1):
         _burner(b, (sx * 2.05, a["stage_front"] - 0.75, 0))
     for sx in (-1, 1):
@@ -438,7 +438,7 @@ def _parasol(b, at, tilt, turn):
                 b.sheet("canopy" if k % 2 else "canopy_pale", p if f > 0 else p[:, ::-1])
 
 
-def _coast(b, a):
+def _coast(b, ground, a):
     r = 60.0
     # sand all round, falling away to the sea behind the stage and far off on the other sides
     s, t = np.meshgrid(np.linspace(-1, 1, 41), np.linspace(-1, 1, 41), indexing="ij")
@@ -447,7 +447,7 @@ def _coast(b, a):
     z = 0.35 * np.sin(x * 0.23 + 1) * np.sin(y * 0.19) * np.clip((away - 14) / 10, 0, 1) - 1.6 * np.clip((y - 24) / 14, 0, 1) - 0.004
     z -= 1.6 * np.clip((np.maximum(np.abs(x), -y) - 42) / 14, 0, 1)
     b.sheet("sand", np.stack([x, y, z], -1), uv=np.stack([x, y], -1))
-    arena.floor(b, a, "boardwalk")
+    arena.floor(ground, a, "boardwalk")
     b.panel("water", (-600, -600, -0.75), X * 1200, Y * 1500)
     colours = ("led_pink", "led_gold", "led_cyan")
     for side in range(4):
@@ -575,25 +575,25 @@ def build(venue):
     """The objects of a venue, and its lamps."""
     s = load_spec()
     a = dict(s["arena"], rows=s["arena"]["venue_rows"][venue])
-    b, over = Builder("arena"), Builder("overhead")
+    b, over, ground = Builder("arena"), Builder("overhead"), Builder("floor")
     more = []
     top, far = a["rows"] * a["row_rise"], a["stands_inner"] + a["rows"] * a["row_depth"]
     if venue == "gym":
         arena.tiers(b, a, "gym_wood", "varsity", "trim", board=False, side_wall="varsity", neon=False)
         _school_stage(b, a, s)
-        _gym(b, over, a)
+        _gym(b, over, ground, a)
     elif venue == "underground":
         arena.tiers(b, a, "concrete", "concrete", "oxide", board=False, side_wall="oxide")
         arena.stage(b, a, s)
         arena.rig(over, a)
-        _foundry(b, a)
+        _foundry(b, ground, a)
         more = [_blades(f"fan_blades_{i}", x, 8.0, 1.55) for i, x in enumerate((-11.4, 11.4))]
     elif venue == "beach":
         arena.tiers(b, a, "beach_wood", "beach_blue", "beach_wood", side_wall="beach_blue")
         arena.stage(b, a, s, outdoor=True)
-        _coast(b, a)
+        _coast(b, ground, a)
     else:
-        arena.floor(b, a, "floor_gloss")
+        arena.floor(ground, a, "floor_gloss")
         arena.tiers(b, a)
         arena.concourse(b, a)
         arena.hall(b, a, top + 9.5)
@@ -603,7 +603,7 @@ def build(venue):
         _gala(b, a, s)
         names = ("gala", "banner_gold")
         arena.banners(b, [(names[(i + (sx > 0)) % 2], (sx * (far - 7.0), -10.0 + i * 5.0, top + 6.4), (-sx, 0, 0), 2.0, 3.2) for sx in (-1, 1) for i in range(5)])
-    pictures = arena.monitors(arena.ringside(b, s, a))
+    pictures = arena.monitors(arena.ringside(ground, s, a))
     if over.parts:
         more.append(over.finish())
-    return [b.finish(), arena.screen(a), pictures, *more], b.lamps + over.lamps
+    return [b.finish(), ground.finish(), arena.screen(a), pictures, *more], b.lamps + over.lamps

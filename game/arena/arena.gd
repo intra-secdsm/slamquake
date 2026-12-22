@@ -7,10 +7,15 @@ extends Node3D
 ## Lights in the building that brighten and dim with the show.
 const TRIM: Array[String] = ["led_pink", "led_cyan", "led_gold", "neon_pink", "neon_cyan", "logo_side", "logo_rim", "lens", "bulb"]
 const FAN_SPEED := 1.4
+## The render layer of the house: the stands, the set, the rig and the fans. The lights over the ring leave it dark
+## (ArenaLighting); the floor round the ring is on layer 1 with the ring and the wrestlers.
+const HOUSE_LAYER := 2
+const GOLD := Color("ffc14a")
 
 var venue: String
 var _trim := {}                        # material: how brightly it glows by itself
 var _live: Array[ShaderMaterial] = []  # LED boards, flames and water, which follow the clock
+var _tints: Array[Array] = []          # [material, parameter, colour] of everything in the venue's colours
 var _blades: Array[Node3D] = []
 var _overhead: Node3D                  # the rig over the ring
 var _picture: ShaderMaterial           # what the monitors show; kept as in Surfaces.dress()
@@ -25,6 +30,14 @@ var heat := 0.3:
 		heat = clampf(v, 0.0, 1.0)
 		if crowd:
 			crowd.excitement = heat
+## 0..1: the neon and the boards turn gold for the winner.
+var gold := 0.0:
+	set(v):
+		if is_equal_approx(v, gold):
+			return
+		gold = v
+		for tint in _tints:
+			(tint[0] as ShaderMaterial).set_shader_parameter(tint[1], (tint[2] as Color).lerp(GOLD, gold))
 var _sweeps: Array[SpotLight3D] = []
 var _t := 0.0
 
@@ -42,6 +55,8 @@ func _ready() -> void:
 	# cast a lattice across the canvas. Only the ring and wrestlers cast shadows.
 	for mesh in house.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not mesh.name in ["floor", "monitors"]:
+			mesh.layers = HOUSE_LAYER
 		if mesh.name.begins_with("fan_blades"):
 			_blades.append(mesh)
 	_overhead = house.find_child("overhead", true, false)
@@ -108,19 +123,18 @@ func _colour(made: Dictionary) -> void:
 	for stuff: String in made:
 		var mat: ShaderMaterial = made[stuff]
 		if stuff.ends_with("_pink") or stuff == "logo_side":
-			mat.set_shader_parameter("emission", colours[0])
-			mat.set_shader_parameter("albedo", colours[0])
+			_tints.append_array([[mat, "emission", colours[0]], [mat, "albedo", colours[0]]])
 		elif stuff.ends_with("_cyan"):
-			mat.set_shader_parameter("emission", colours[1])
-			mat.set_shader_parameter("albedo", colours[1])
+			_tints.append_array([[mat, "emission", colours[1]], [mat, "albedo", colours[1]]])
 		if stuff in TRIM:
 			_trim[mat] = mat.get_shader_parameter("glow")
 		if Surfaces.LIVE.has(stuff):
-			mat.set_shader_parameter("colour_a", colours[0])
-			mat.set_shader_parameter("colour_b", colours[1])
+			_tints.append_array([[mat, "colour_a", colours[0]], [mat, "colour_b", colours[1]]])
 			_live.append(mat)
 		mat.set_shader_parameter("uplight_left", colours[0])
 		mat.set_shader_parameter("uplight_right", colours[1])
+	for tint in _tints:
+		(tint[0] as ShaderMaterial).set_shader_parameter(tint[1], tint[2])
 
 
 func _build_lights() -> void:

@@ -871,18 +871,19 @@ void fragment() {
 	vec4 knit = texture(cloth_detail, skin_uv * 32.0);
 	float fabric = max(cloth, max(plate, 0.0));
 	float hug = max(max(tight_m, upper_m), max(top_m, gear)) * (1.0 - mask_m);
+	float woven = tights * max(tight_m, upper_m) * max(shirt, button_up ? 1.0 : 0.0);     // under a shirt they are trousers, not spandex
 	tilt = form * mix(mix(0.8, 1.1, muscle), 0.55, fabric);
 	tilt += slopes(pores) * close * 0.9 * (1.0 - fabric) * (1.0 - 0.6 * scalp_m);
 	tilt += slopes(knit) * fine * 0.8 * fabric * (1.0 - plate);
-	tilt += slopes(texture(cloth_folds, skin_uv)) * hug;
+	tilt += slopes(texture(cloth_folds, skin_uv)) * hug * (1.0 + 0.9 * woven);
 	open_ = skin_map.r;
 	open_ *= 1.0 - 0.42 * clamp(relief, 0.0, 1.0) * (1.0 - 0.6 * fabric);
 	col *= mix(1.0, 0.80 + 0.30 * knit.b, fine * fabric);
 	rough = mix(rough, 0.55, paint);                       // matte greasepaint
 	rough = mix(rough, 0.30, plate);
-	rough = mix(rough, 0.47, hug);                         // spandex
+	rough = mix(rough, mix(0.47, 0.86, woven), hug);       // spandex
 	rough = mix(rough, 0.42, mask_m);                      // satin
-	spec = mix(spec, 0.45, cloth);
+	spec = mix(spec, mix(0.45, 0.16, woven), cloth);
 	// Every edge is turned over and stitched, and shades the skin next to it.
 	float hem = hug * (1.0 - smoothstep(0.009, 0.0105, hem_d)) * smoothstep(0.0, 0.0012, hem_d);
 	height += 0.0010 * hem;

@@ -55,6 +55,9 @@ func before_each() -> void:
 		ref_tracks[name] = _root_track_of(ref.get_node("AnimationPlayer").get_animation(name))
 	assert_gte(ref_tracks["exit_ring"], 0, "reference has resolvable root tracks")
 	await wait_physics_frames(3)
+	# Loading takes longer than a frame. The engine then runs the physics steps it missed in one go, during which no
+	# animation advances. Start after that.
+	await wait_process_frames(2)
 
 
 func _place(w: Wrestler, at: Vector3, face: Vector3) -> void:

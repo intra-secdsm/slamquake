@@ -166,6 +166,7 @@ func _multimesh(title: String, buffer: PackedFloat32Array, mat: Material) -> Mul
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.layers = Arena.HOUSE_LAYER
 	add_child(node)
 	return node
 

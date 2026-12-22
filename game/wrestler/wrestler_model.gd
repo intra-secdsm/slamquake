@@ -30,6 +30,9 @@ const UNDERCUTS := ["buzz", "mohawk", "flattop", "spiky", "surge", "dynamo", "ri
 const STREAKS := {"surge": Color(0.29, 0.035, 0.73)}
 const FULL_COVERS := ["quetzal", "eclipse"]
 ## Garments with a mesh of their own (blender/wrestle_gen/gear.py).
+## Godot's own coarser levels of a mesh weld it across the seams of its textures, which draws a thin line along every
+## seam. This bias keeps the full mesh for as long as anyone is in the ring.
+const FULL_MESH := 8.0
 const GARMENTS := ["boots", "kneepads", "elbowpads", "wristbands", "guards", "cuffs", "shirt"]
 ## Shared by every wrestler's skin and clothes (blender/wrestle_gen/textures.py).
 const TEXTURES := {
@@ -115,9 +118,11 @@ func _ready() -> void:
 		if n == "body":
 			body = mi
 			mi.material_override = _body_mat
+			mi.lod_bias = FULL_MESH
 		elif n in GARMENTS:
 			_garments[n] = mi
 			mi.material_override = _gear_mat
+			mi.lod_bias = FULL_MESH
 		elif n == "eyes":
 			mi.material_override = _eyes_mat
 			mi.lod_bias = 16.0

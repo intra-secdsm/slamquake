@@ -5,13 +5,17 @@ all. Dimensions come from ring_spec.json ("arena"). venues.py builds the other t
 Blender +Y is Godot -Z: the stage is at +Y here, behind the ring from the hard camera. The crowd
 is instanced in Godot (game/arena/crowd.gd) on the same steps. Every lamp is listed in arena.json, from which
 game/arena/lamps.gd makes the flares and the beams.
+
+A venue is a few objects, which the game treats differently: "arena" is the house, which the lights over the ring
+don't reach; "floor" is what lies and stands round the ring, which they do; "overhead" hangs over the ring;
+"titantron_screen" and "monitors" show live pictures.
 """
 import math
 
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .artwork import spot
+from .artwork import spot, suite
 from .solids import Builder, MATS, basis, load_spec
 
 MATS.update({
@@ -26,7 +30,7 @@ MATS.update({
     "wall": dict(color=(0.050, 0.046, 0.070), rough=0.85),
     "ceiling": dict(color=(0.012, 0.012, 0.018), rough=0.95),
     "doorway": dict(color=(0.004, 0.004, 0.006), rough=1.0),
-    "window": dict(color=(0.02, 0.02, 0.02), rough=0.15, emit=(1.0, 0.66, 0.34), emit_strength=0.85),
+    "window": dict(color=(0.05, 0.05, 0.05), rough=0.10),
     "drape": dict(color=(0.115, 0.075, 0.215), rough=0.9),
     "girder": dict(color=(0.13, 0.13, 0.155), rough=0.45, metal=0.8),
     "banner": dict(color=(1.0, 1.0, 1.0), rough=0.8),
@@ -39,8 +43,8 @@ MATS.update({
     "logo": dict(color=(0.86, 0.88, 0.94), rough=0.12, metal=1.0),
     "logo_side": dict(color=(0.95, 0.06, 0.48), rough=0.35, emit=(1.0, 0.05, 0.50), emit_strength=0.55),
     "logo_rim": dict(color=(1.0, 0.76, 0.05), rough=0.4, emit=(1.0, 0.70, 0.05), emit_strength=1.7),
-    "neon_pink": dict(color=(1.0, 0.17, 0.84), rough=0.4, emit=(1.0, 0.17, 0.84), emit_strength=4.0),
-    "neon_cyan": dict(color=(0.0, 0.9, 1.0), rough=0.4, emit=(0.0, 0.9, 1.0), emit_strength=4.0),
+    "neon_pink": dict(color=(1.0, 0.17, 0.84), rough=0.4, emit=(1.0, 0.17, 0.84), emit_strength=1.8),
+    "neon_cyan": dict(color=(0.0, 0.9, 1.0), rough=0.4, emit=(0.0, 0.9, 1.0), emit_strength=1.8),
     "led_pink": dict(color=(1.0, 0.17, 0.84), rough=0.5, emit=(1.0, 0.17, 0.84), emit_strength=1.6),
     "led_cyan": dict(color=(0.0, 0.9, 1.0), rough=0.5, emit=(0.0, 0.9, 1.0), emit_strength=1.6),
     "led_gold": dict(color=(1.0, 0.8, 0.1), rough=0.5, emit=(1.0, 0.72, 0.08), emit_strength=1.6),
@@ -280,7 +284,7 @@ def concourse(b, a, colours=("led_pink", "led_cyan")):
             n = int((2 * far - 3) / 2.1)
             for i in range(n):
                 x = (i - (n - 1) / 2) * 2.1
-                facing(b, "window", x - 0.88, x + 0.88, -far, z + 0.35, 1.05)
+                facing(b, "window", x - 0.88, x + 0.88, -far, z + 0.35, 1.05, art=suite((i * 5 + side * 3 + i // 8) % 8))
                 b.box("trim", (x, -far + 0.03, z + 0.33), (1.90, 0.06, 0.05), bevel=0.008, segments=1)
                 for dx in (-0.93, 0.0):
                     b.box("tier_edge", (x + dx, -far + 0.02, z + 0.88), (0.05, 0.05, 1.12), bevel=0.008, segments=1)
@@ -645,9 +649,9 @@ def build_arena():
     """The television arena: the objects, and its lamps."""
     s = load_spec()
     a = s["arena"]
-    b, over = Builder("arena"), Builder("overhead")
+    b, over, ground = Builder("arena"), Builder("overhead"), Builder("floor")
     top = a["rows"] * a["row_rise"]
-    floor(b, a, "floor_gloss")
+    floor(ground, a, "floor_gloss")
     tiers(b, a)
     concourse(b, a)
     hall(b, a, top + 10.5)
@@ -659,5 +663,5 @@ def build_arena():
     places = [(names[(i + (sx > 0)) % 3], (sx * (far - 5.6), -9.0 + i * 6.0, top + 6.6), (-sx, 0, 0), 2.0, 3.2) for sx in (-1, 1) for i in range(4)]
     places += [(names[(i + (sx > 0)) % 3], (sx * (8.0 + 3.1 * i), far - 5.0, top + 6.4), (0, -1, 0), 2.0, 3.2) for sx in (-1, 1) for i in range(3)]
     banners(b, places)
-    pictures = monitors(ringside(b, s, a))
-    return [b.finish(), over.finish(), screen(a), pictures], b.lamps + over.lamps
+    pictures = monitors(ringside(ground, s, a))
+    return [b.finish(), over.finish(), ground.finish(), screen(a), pictures], b.lamps + over.lamps

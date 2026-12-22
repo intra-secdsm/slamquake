@@ -17,6 +17,7 @@ const LEATHER := preload("res://assets/generated/textures/leather_detail.png")
 const GRILLE := preload("res://assets/generated/textures/grille_detail.png")
 const BRICK := preload("res://assets/generated/textures/brick_detail.png")
 const SAND := preload("res://assets/generated/textures/sand_detail.png")
+const SUITES := preload("res://assets/generated/textures/suites.png")
 
 ## Shader parameters of each kind of stuff. `tile` is how many metres one repeat of its picture covers.
 const STUFF := {
@@ -49,7 +50,7 @@ const MADE_OF := {
 	"barricade_pad": "vinyl", "barricade_frame": "painted", "arena_floor": "concrete",
 	# the stands and the hall
 	"seat_tier": "concrete", "seat_riser": "concrete", "tier_edge": "steel", "tier_side": "enamel", "step_edge": "painted", "rail": "steel",
-	"wall": "concrete", "ceiling": "concrete", "doorway": "light", "window": "pane", "drape": "footlit", "girder": "painted",
+	"wall": "concrete", "ceiling": "concrete", "doorway": "light", "window": "light", "drape": "footlit", "girder": "painted",
 	"banner": "cloth", "exit_sign": "light",
 	# the set
 	"stage": "enamel", "stage_floor": "polished", "trim": "steel", "truss": "steel", "logo": "steel", "logo_side": "light", "logo_rim": "light",
@@ -72,9 +73,9 @@ const MADE_OF := {
 	"gilt": "steel", "velvet": "footlit", "carpet": "velvet", "crystal": "light",
 }
 const PRINTED := {"apron": APRON, "pad_print": SIGNS, "steps_print": SIGNS, "barricade_print": SIGNS, "banner": SIGNS, "exit_sign": SIGNS,
-	"desk_print": SIGNS, "case_print": SIGNS, "sign": SIGNS, "sign_lit": SIGNS}
+	"desk_print": SIGNS, "case_print": SIGNS, "sign": SIGNS, "sign_lit": SIGNS, "window": SUITES}
 ## How brightly the pictures with a lamp behind them shine.
-const LIT := {"exit_sign": 2.2, "sign_lit": 1.3, "sign": 0.12, "banner": 0.10}
+const LIT := {"exit_sign": 2.2, "sign_lit": 1.3, "sign": 0.12, "banner": 0.10, "window": 1.5}
 ## Materials that move, each with a shader of its own. Arena keeps their clocks.
 const LIVE := {
 	"led_board": preload("res://arena/led_board.gdshader"), "led_meter": preload("res://arena/led_meter.gdshader"),

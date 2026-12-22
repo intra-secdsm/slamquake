@@ -904,4 +904,85 @@ def boards():
     raster.write_png(FOLDER / "boards.png", s.rgb)
 
 
-JOBS = (ring_print, apron_print, signs, shirt_prints, placards, boards)
+# ------------------------------------------------------------------ behind the windows above the stands
+
+SUITES = (4, 2)             # rooms across and down
+SUITE = (1.76, 1.05)        # metres that each window shows
+
+
+def _guest(s, x, tall, wide, seed):
+    """Someone at the glass, dark against the light of the room."""
+    rng = np.random.default_rng(seed)
+    round_ = np.linspace(0, 2 * math.pi, 24, endpoint=False)
+    turn = rng.uniform(-0.02, 0.02)
+    dark = np.array((0.050, 0.026, 0.040)) * rng.uniform(0.7, 1.5) + rng.uniform(0, 0.03, 3)
+    shoulders = [(-0.20, 0.0), (-0.175, 0.055), (-0.075, 0.085), (-0.045, 0.14), (0.045, 0.14), (0.075, 0.085), (0.175, 0.055), (0.20, 0.0),
+                 (0.185, -0.9), (-0.185, -0.9)]
+    s.shape([np.array(shoulders) * (wide, 1.0) + (x, tall - 0.29)], dark, grow=0.012)
+    head = np.stack([np.cos(round_) * 0.074, np.sin(round_) * 0.096], -1) + (x + turn, tall - 0.10)
+    s.shape([head], dark)
+    hair = rng.random()
+    if hair < 0.4:                      # long hair
+        s.shape([np.stack([np.cos(round_) * 0.098, np.sin(round_) * 0.135], -1) + (x + turn, tall - 0.125)], dark)
+    elif hair < 0.6:                    # a cap
+        s.shape([np.array([(-0.08, 0.0), (0.12, 0.0), (0.12, 0.022), (0.07, 0.07), (-0.05, 0.075)]) * (rng.choice([-1, 1]), 1) + (x + turn, tall - 0.075)], dark)
+    if rng.random() < 0.45:             # an arm up, cheering or with a drink
+        e = rng.choice([-1, 1])
+        s.shape([np.array([(0.16, -0.06), (0.24, 0.02), (0.22, 0.27), (0.165, 0.27), (0.17, 0.06), (0.10, 0.03)][::e]) * (e * wide, 1.0) + (x, tall - 0.25)], dark, grow=0.008)
+
+
+def _suite(k, columns, rows):
+    rng = np.random.default_rng(70 + k)
+    wide, tall = SUITE
+    if k in (2, 5):                     # nobody bought this one: dark glass with the hall's glow on it
+        s = Sheet(wide, tall, columns, rows, (0.010, 0.009, 0.022))
+        s.rgb += (np.array((0.035, 0.020, 0.075)) * np.exp(-np.abs(s.x + 0.5 * s.y - 0.1) * 3.0)[..., None])
+        return s
+    wall = np.array([(0.80, 0.40, 0.15), (0.66, 0.36, 0.20), (0.74, 0.33, 0.17), (0.50, 0.38, 0.42)][k % 4])
+    s = Sheet(wide, tall, columns, rows, wall * 0.42)
+    # light runs down the back wall from lamps in the ceiling
+    for x in np.linspace(-0.66, 0.66, 4) + rng.uniform(-0.05, 0.05):
+        down = np.clip((0.40 - s.y) / 0.9, 0, 1)
+        s.rgb += (wall * 1.15)[None, None] * (np.exp(-((s.x - x) / (0.07 + 0.20 * down)) ** 2) * np.exp(-down * 2.0) * (s.y < 0.40))[..., None]
+    s.paint(np.s_[:, :], s.cover(0.40 - s.y), wall * 0.16)
+    round_ = np.linspace(0, 2 * math.pi, 16, endpoint=False)
+    for x in np.linspace(-0.66, 0.66, 4):
+        s.shape([np.stack([np.cos(round_) * 0.05, np.sin(round_) * 0.016], -1) + (x, 0.425)], (1.0, 0.86, 0.62))
+    side = rng.choice([-1, 1])
+    if k % 2:                           # the match on a set of their own
+        at = np.array((side * 0.52, 0.16))
+        s.shape([np.array([(-0.21, -0.13), (0.21, -0.13), (0.21, 0.13), (-0.21, 0.13)]) + at], (0.02, 0.02, 0.03), grow=0.014)
+        s.shape([np.array([(-0.21, -0.13), (0.21, -0.13), (0.21, 0.13), (-0.21, 0.13)]) + at], (0.22, 0.50, 0.85))
+        s.shape([np.array([(-0.21, -0.13), (0.21, -0.13), (0.12, -0.02), (-0.12, -0.02)]) + at], (0.75, 0.80, 0.92))
+    else:                               # a bar with bottles
+        s.shape([np.array([(-0.30, -0.012), (0.30, -0.012), (0.30, 0.012), (-0.30, 0.012)]) + (side * 0.46, 0.05)], (0.10, 0.04, 0.02))
+        for x in np.linspace(-0.26, 0.26, 9):
+            glass = [(0.10, 0.32, 0.10), (0.55, 0.22, 0.03), (0.70, 0.62, 0.45), (0.45, 0.04, 0.05)][rng.integers(4)]
+            h = rng.uniform(0.09, 0.14)
+            s.shape([np.array([(-0.018, 0), (0.018, 0), (0.018, h * 0.65), (0.007, h * 0.8), (0.007, h), (-0.007, h), (-0.007, h * 0.8), (-0.018, h * 0.65)]) + (side * 0.46 + x, 0.062)], glass)
+    n = rng.integers(3, 6)
+    for i in rng.permutation(n):
+        _guest(s, (i - (n - 1) / 2) * 1.5 / n + rng.uniform(-0.07, 0.07), rng.uniform(-0.02, 0.24), rng.uniform(0.9, 1.2), 900 + 10 * k + int(i))
+    s.paint(np.s_[:, :], s.cover(s.y + 0.44), (0.05, 0.022, 0.018))      # the counter they lean on
+    s.paint(np.s_[:, :], s.cover(np.abs(s.y + 0.435) - 0.006), (0.62, 0.34, 0.16))
+    return s
+
+
+def suites(columns=256, rows=152):
+    """What goes on behind the windows above the stands: guests, a bar, and rooms that are not let."""
+    across, down = SUITES
+    sheet = np.zeros((down * rows, across * columns, 3))
+    for k in range(across * down):
+        i, j = k % across, k // across
+        sheet[j * rows:(j + 1) * rows, i * columns:(i + 1) * columns] = np.clip(_suite(k, columns, rows).rgb, 0, 1)
+    raster.write_png(FOLDER / "suites.png", sheet)
+
+
+def suite(k):
+    """Where window `k` is on that sheet, as `art` of a panel."""
+    across, down = SUITES
+    i, j = k % across, k // across % down
+    return ((i + 0.01) / across, 1 - (j + 0.99) / down, (i + 0.99) / across, 1 - (j + 0.01) / down)
+
+
+JOBS = (ring_print, apron_print, signs, shirt_prints, placards, boards, suites)
