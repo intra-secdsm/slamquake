@@ -48,7 +48,7 @@ MATS.update({
     "leaf": dict(color=(0.050, 0.185, 0.050), rough=0.5),
     "leaf_tip": dict(color=(0.135, 0.260, 0.055), rough=0.5),
     "bamboo": dict(color=(0.50, 0.34, 0.14), rough=0.5),
-    "flame": dict(color=(1.0, 0.45, 0.08), rough=0.6, emit=(1.0, 0.36, 0.05), emit_strength=6.0),
+    "flame": dict(color=(1.0, 0.45, 0.08), rough=0.6, emit=(1.0, 0.22, 0.02), emit_strength=1.6),
     "bulb": dict(color=(1.0, 0.85, 0.6), rough=0.2, emit=(1.0, 0.72, 0.36), emit_strength=4.0),
     "water": dict(color=(0.010, 0.085, 0.120), rough=0.10),
     "canopy": dict(color=(0.86, 0.10, 0.12), rough=0.75),
@@ -238,8 +238,8 @@ def _burner(b, at):
     b.cylinder("furnace", at + UP * 0.62, 0.02, 0.262, segments=16)
     for k in range(7):
         a, r = k * 2.4, 0.05 + 0.024 * k
-        tall = 0.42 - 0.035 * k
-        b.turn("flame", [(0.0, 0.0), (0.050, 0.05), (0.058, 0.12), (0.034, 0.24), (0.0, tall)], base=at + Vector((r * math.cos(a), r * math.sin(a), 0.62)), segments=8)
+        tall = 0.80 - 0.055 * k
+        b.turn("flame", [(0.0, 0.0), (0.075, 0.08), (0.092, 0.20), (0.060, 0.42 * tall / 0.8 + 0.06), (0.0, tall)], base=at + Vector((r * math.cos(a), r * math.sin(a), 0.62)), segments=8)
     lamp(b, at + UP * 0.95, at + UP * 5, colour=3, size=1.6, power=1.0)
 
 
@@ -410,7 +410,7 @@ def _torch(b, at):
     for z in (0.5, 1.0, 1.5):
         b.tube("bamboo", at + UP * z, at + UP * (z + 0.02), 0.031, segments=10)
     b.turn("bamboo", [(0.02, 1.85), (0.05, 1.95), (0.085, 2.15), (0.092, 2.18), (0.075, 2.17), (0, 2.12)], base=at, segments=12)
-    b.turn("flame", [(0.0, 2.13), (0.045, 2.17), (0.058, 2.24), (0.036, 2.38), (0.0, 2.56)], base=at, segments=10)
+    b.turn("flame", [(0.0, 2.10), (0.066, 2.16), (0.086, 2.26), (0.056, 2.44), (0.0, 2.72)], base=at, segments=12)
     lamp(b, at + UP * 2.32, at + UP * 9, colour=3, size=0.9, power=1.0)
 
 
@@ -483,9 +483,9 @@ def _coast(b, ground, a):
         _surfboard(b, "surf_b", (sx * 3.9, a["stage_front"] - 0.70, 0), -0.18 * sx, -0.07 * sx)
         _surfboard(b, "surf_a" if sx < 0 else "surf_b", (sx * 4.75, a["stage_front"] - 0.55, 0), 0.05, 0.04 * sx)
         with b.moved(turned_to(2)):
-            board(b, "bash", (sx * 8.05, -13.2, 4.55), 2.4, 1.6, "beach_wood")
+            board(b, "bash", (sx * 8.05, -13.2, 5.45), 2.4, 1.6, "beach_wood", "sign_lit")       # over the fans' heads
             for e in (-0.9, 0.9):
-                b.tube("beach_wood", (sx * 8.05 + e, -13.3, 0), (sx * 8.05 + e, -13.3, 5.4), 0.06, segments=8)
+                b.tube("beach_wood", (sx * 8.05 + e, -13.3, 0), (sx * 8.05 + e, -13.3, 6.3), 0.06, segments=8)
     # a lifeguard's hut
     with b.moved(Matrix.Translation((-14.5, 17.5, 0)) @ Matrix.Rotation(0.5, 4, "Z")):
         for ex in (-1, 1):

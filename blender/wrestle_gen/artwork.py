@@ -679,7 +679,8 @@ def _bash():
     bars = np.clip((np.abs((s.y * 9) % 1 - 0.5) - 0.5 * np.clip((0.15 - s.y) / 0.9, 0, 0.6)) / (9 * s.px) + 0.5, 0, 1)
     s.paint(np.s_[:, :], s.cover(r - 0.62) * np.where(s.y < 0.15, bars, 1), (1.0, 0.90, 0.32))
     for text, y, size, wide in (("BEACH", 0.27, 0.46, 1.70), ("BASH!", -0.28, 0.52, 1.85)):
-        logo(s, lettering(text, size, (0.02, y), slant=0.12, width=wide), size, depth=0.14, rim=PAPER, side=(0.02, 0.30, 0.52))
+        logo(s, lettering(text, size, (0.02, y), slant=0.12, width=wide), size, depth=0.14, rim=(0.10, 0.75, 0.85), side=(0.01, 0.22, 0.42),
+             face=lambda level: np.array([0.86, 0.94, 1.0]) + np.array([0.14, 0.06, -0.06]) * level[..., None])
     s.paint(np.s_[:, :], s.cover(np.abs(np.minimum(1.2 - np.abs(s.x), 0.8 - np.abs(s.y)) - 0.045) - 0.014), PAPER)
     return s
 
