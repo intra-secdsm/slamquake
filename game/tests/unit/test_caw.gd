@@ -302,3 +302,16 @@ func test_older_looks_match_the_current_hair_colour() -> void:
 	assert_eq(look.facial_hair_dye(), Color("00e5ff"))
 	look.hair_color = Color("ff2bd6")
 	assert_eq(look.facial_hair_dye(), look.hair_color)
+
+
+## A window of any shape shows at least the 1080 lines that the menus are laid out for.
+func test_the_title_on_the_big_screen_stays_in_the_picture() -> void:
+	var screen := stage.arena.find_child("titantron_screen", true, false) as MeshInstance3D
+	var box := screen.global_transform * screen.get_aabb()
+	var letters := box.get_center() + Vector3(0, box.size.y * 0.15, 0)      # their upper edge, see Titantron
+	var cam := stage.get_viewport().get_camera_3d()
+	for n: int in [1, 2, 4]:
+		stage.match_card(Roster.all().slice(0, n))
+		stage._process(0.0)
+		var y := cam.unproject_position(letters).y - cam.get_viewport().get_visible_rect().size.y * 0.5 + 540.0
+		assert_between(y, 12.0, 200.0, "the first line of the title with %d wrestlers on the card" % n)

@@ -12,6 +12,7 @@ var _models: Array[WrestlerModel] = []
 var _lineup := 0      # how many of them the current lineup uses; the rest stay hidden
 var _cam: Camera3D
 var _card_distance := 0.0
+var _card_aim := 1.08
 var _t := 0.0
 var arena: Arena
 ## Set this before the stage joins the tree to put everything in step by step, with light(), open(), put_up_ring() and
@@ -127,6 +128,7 @@ func match_card(entries: Array, belts: Array = [], result := false) -> void:
 	_focus = "card"
 	var tag := looks.size() == 4
 	_card_distance = 5.13 if tag else 3.83
+	_card_aim = 1.0 if tag else 1.08      # two stand closer; this keeps the title on the big screen in the picture
 	for i in looks.size():
 		var m := _models[i]
 		var slot := float(i) - (looks.size() - 1) * 0.5
@@ -266,7 +268,7 @@ func _process(delta: float) -> void:
 			_cam.look_at_from_position(Vector3(2.8, 4.6, 10.5), Vector3(0, 3.9, -2))
 			return
 		var eye := Vector3(0, y + 1.75, 2.88)
-		_cam.look_at_from_position(eye, Vector3(0, y + 1.0, 2.88 - _card_distance))
+		_cam.look_at_from_position(eye, Vector3(0, y + _card_aim, 2.88 - _card_distance))
 		return
 	if _cam.projection == Camera3D.PROJECTION_FRUSTUM:
 		_cam.set_perspective(45, _cam.near, _cam.far)
