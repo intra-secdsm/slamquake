@@ -247,6 +247,24 @@ float tights_on(float z, float w) {
 	return tights * band(z, tights_end(), trunks_bottom + 0.02, w);
 }
 
+// How far p is above the lower edge of the trunks or singlet, in metres. The legs join at 0.856 m, which is as low as short
+// trunks reach. On bare legs their edge runs down to 0.815 m on a slant, so that the cloth closes between them.
+float above_hem(vec3 p) {
+	float level = p.z - trunks_bottom;
+	if (tights > 0.5) {
+		return level;
+	}
+	float slant = (p.z - 0.815 - max(abs(p.x) - 0.02, 0.0)) * 0.71;
+	float k = clamp(0.5 + (level - slant) / 0.024, 0.0, 1.0);
+	return mix(slant, level, k) + 0.012 * k * (1.0 - k);      // the two edges meet in a curve
+}
+
+// What trunks and tights cover below the waist.
+float legwear(vec3 p, float w) {
+	float up = tights > 0.5 ? p.z - tights_end() : above_hem(p);
+	return smoothstep(-w, w, up) * (1.0 - smoothstep(waist - w, waist + w, p.z));
+}
+
 #include "res://fx/quetzal.gdshaderinc"
 #include "res://fx/overclock.gdshaderinc"
 #include "res://fx/headliner_gear.gdshaderinc"
@@ -371,9 +389,9 @@ void vertex() {
 	under = max(under, smoothstep(0.0, 0.01, hidden));
 	// Stretch fabric is a thin layer over the skin.
 	float cloth_v = (1.0 - arm_v) * (1.0 - smoothstep(0.4, 0.6, region.b));
-	float low = tights > 0.5 ? boot_top : trunks_bottom;
+	float up = tights > 0.5 ? rest.z - boot_top : above_hem(rest);
 	float high = singlet > 0.5 ? 1.52 : waist;
-	cloth_v *= smoothstep(low - 0.004, low + 0.006, rest.z) * (1.0 - smoothstep(high - 0.006, high + 0.004, rest.z));
+	cloth_v *= smoothstep(-0.004, 0.006, up) * (1.0 - smoothstep(high - 0.006, high + 0.004, rest.z));
 	VERTEX += NORMAL * cloth_v * 0.0016 * (1.0 - under);
 	if (pattern_style == 7 && rest.x < 0.0 && shirt < 0.5 && !button_up) {
 		// Lift the deltoid shell clear of the biceps and give the forearm
@@ -607,7 +625,8 @@ void fragment() {
 #endif
 
 	// pattern on the trunks/singlet (upper) and tights
-	float upper = step(trunks_bottom, z);
+	float rise = above_hem(p);
+	float upper = step(0.0, rise);
 	float pat = 0.0;
 	if (pattern_style == 1 || pattern_style == 4) {
 		// stripe / lightning bolt down the outside of each hip and leg
@@ -631,7 +650,7 @@ void fragment() {
 		vec2 c = vec2(ax - mix(0.135, 0.118, smoothstep(0.3, 0.8, z)), p.y - 0.005);
 		float u = atan(c.y, c.x) / TAU * 10.0;
 		float cw = TAU * length(c) / 10.0;
-		float v = z - mix(boot_top, trunks_bottom, upper);
+		float v = mix(z - boot_top, rise, upper);
 		float h = mix(0.14, 0.1, upper);
 		float f = min(licks(u, v, cw, h, 0.45, 10.0), licks(u + 0.5, v, cw, 0.55 * h, 0.45, 10.0));
 		pat = fill(f, px);
@@ -678,19 +697,19 @@ void fragment() {
 	col = mix(col, mix(tights_color, pattern_color, pat), tight_m);
 
 	// trunks, or a singlet: trunks colour up over the chest with straps, trimmed at the edges
-	float trunks_m = lower * band(z, trunks_bottom, waist, w);
+	float trunks_m = lower * smoothstep(-w, w, rise) * (1.0 - smoothstep(waist - w, waist + w, z));
 	float tank_d = tank(p, 1.395, 1.33);
-	float singlet_m = singlet * lower * fill(trunks_bottom - z, px) * fill(tank_d, px);
+	float singlet_m = singlet * lower * fill(-rise, px) * fill(tank_d, px);
 	float upper_m = max(trunks_m, singlet_m);
 	if (lower > 0.5) {
-		edge_d = singlet > 0.5 ? max(trunks_bottom - z, tank_d) : max(trunks_bottom - z, z - waist);
+		edge_d = singlet > 0.5 ? max(-rise, tank_d) : max(-rise, z - waist);
 	}
 	if (upper_m > 0.0) {
-		hem_d = singlet > 0.5 ? min(z - trunks_bottom, -tank_d) : min(z - trunks_bottom, waist - z);
+		hem_d = singlet > 0.5 ? min(rise, -tank_d) : min(rise, waist - z);
 	}
 	col = mix(col, mix(trunks_color, pattern_color, pat), upper_m);
 	float trim_m = lower * band(z, waist - 0.028, waist, w) * (1.0 - singlet);
-	trim_m = max(trim_m, singlet_m * max(stroke(tank_d + 0.0045, 0.0045, px), band(z, trunks_bottom, trunks_bottom + 0.009, w)));
+	trim_m = max(trim_m, singlet_m * max(stroke(tank_d + 0.0045, 0.0045, px), band(rise, 0.0, 0.009, w)));
 	col = mix(col, trim_color, trim_m);
 
 	// sports top: a chest band with straps and a trim-coloured elastic hem, cut generously
@@ -728,7 +747,7 @@ void fragment() {
 		float gold;
 		vec3 fabric;
 		if (z <= waist + w && lower > 0.0) {
-			gear = lower * band(z, tights > 0.5 ? tights_end() : trunks_bottom, waist, w);
+			gear = lower * legwear(p, w);
 			fabric = plumage_tights(p, px, gold);
 			col = mix(col, fabric, gear);
 			foil = gold * gear;

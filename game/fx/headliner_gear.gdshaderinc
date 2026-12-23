@@ -60,7 +60,7 @@ void storm_gear(vec3 p, float px, inout vec3 base, out float foil) {
 	float bolt = lightning(vec2(x - 0.13, 0.103 - y));
 	patch(bolt, 0.004, px, pattern_color, base, foil);
 	// Stitched hems finish the shorts below the flashes.
-	foil = max(foil, stroke(y - (waist - trunks_bottom) + 0.008, 0.003, px));
+	foil = max(foil, stroke(above_hem(p) - 0.008, 0.003, px));
 	patch(monogram(vec2(x, 0.09 - y)), 0.004, px, pattern_color, base, foil);
 	float band_edge = y - 0.024;
 	base = mix(base, MIDNIGHT, fill(band_edge, px));

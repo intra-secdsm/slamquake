@@ -70,7 +70,7 @@ void iron_gear(vec3 p, float px, inout vec3 base, out float foil) {
 		foil = max(stroke(plate, 0.005, px), stroke(belt_d + 0.006, 0.002, px));
 		foil = max(foil, rivets(vec2(x, abs(y + 0.062) - 0.019), px));
 	}
-	foil = max(foil, stroke(p.z - trunks_bottom - 0.016, 0.004, px));
+	foil = max(foil, stroke(above_hem(p) - 0.016, 0.004, px));
 }
 
 void checkmate_gear(vec3 p, float px, inout vec3 base, out float foil) {
@@ -89,7 +89,7 @@ void checkmate_gear(vec3 p, float px, inout vec3 base, out float foil) {
 	float shield = max(x + 0.38 * abs(q.y) - 0.093, abs(q.y) - 0.092);
 	patch(shield, 0.004, px, MIDNIGHT, base, foil);
 	patch(rook(q * 0.68) / 0.68, 0.003, px, pattern_color, base, foil);
-	float hem = z - trunks_bottom;
+	float hem = above_hem(p);
 	base = mix(base, MIDNIGHT, fill(hem - 0.036, px));
 	foil = max(foil, stroke(hem - 0.027, 0.004, px));
 }
@@ -109,7 +109,7 @@ void surf_gear(vec3 p, float px, inout vec3 base, out float foil) {
 	foil = mix(foil, stroke(edge, 0.006, px), fill(edge - 0.01, px));
 	float swell = y - 0.074 + 0.034 * sin(x * 22.0);
 	base = mix(base, pads_color, fill(swell, px));
-	foil = max(foil, max(stroke(swell, 0.003, px), stroke(y - 0.012, 0.004, px)));
+	foil = max(foil, max(stroke(swell, 0.003, px), stroke(above_hem(p) - 0.012, 0.004, px)));
 	float belt_d = waist - p.z - 0.039;
 	base = mix(base, pads_color, fill(belt_d, px));
 	foil = mix(foil, stroke(belt_d, 0.004, px), fill(belt_d - 0.006, px));
