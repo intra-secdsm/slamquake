@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.10 (2026-12-23)
 
 Everything on screen is rebuilt: the wrestlers, the ring, the crowd, the props and all five arenas.
 Characters, costumes and controls are the same, and 1.09 career, Create-a-Wrestler and settings files
 carry over as they are.
+
+**You need a GPU:** this version is made for a graphics card with Vulkan. Built-in graphics start on Low.
 
 ### Wrestlers
 - **New bodies.** Larger than life, with believable anatomy: big arms, shoulders and legs on the heavy

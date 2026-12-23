@@ -12,21 +12,42 @@ turnbuckle slams, folding chairs and tables. Includes 1v1 arcade/practice, 2v2 t
 - **Assets:** generated procedurally by Blender 5.2 Python scripts in [`blender/`](blender/)
 - **Design:** [`docs/DESIGN.md`](docs/DESIGN.md) · **Art pipeline:** [`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md) · **Credits/licenses:** [`docs/CREDITS.md`](docs/CREDITS.md)
 
-![Thunder Mack lifts Bruno Kessler into a vertical suplex](docs/img/match.png)
+> **You need a GPU.** Version 1.10 has rebuilt visuals and is made for a PC with a graphics card and Vulkan. :D
+> On built-in (laptop) graphics it starts on **Low** by itself, which newer chips can handle. If it is still too slow,
+> [1.09.1](https://github.com/intra-secdsm/slamquake/releases/tag/v1.09.1) has the old, much lighter visuals.
+
+![Quetzal Neón flies over the ropes at the Beachfront Stadium](docs/img/hero-1.10.jpg)
 ![Thunder Mack, Zip Volta, Bruno Kessler, Quetzal Neón and Silas Wren in the ring](docs/img/roster.png)
 ![Kai Breakwater, Overclock, Nova Reyes, Roxy Ravage and Mister Midnight in the ring](docs/img/roster2.png)
 
-### Coming next: rebuilt visuals
+### New in 1.10: rebuilt visuals
 
 The wrestlers, the ring, the crowd, the props and all five arenas have been rebuilt from scratch. Every
-wrestler keeps their costume and colours, the controls are the same, and saved files carry over.
+wrestler keeps their costume and colours, the controls are the same, and saved files carry over. A loading
+screen with a progress meter now shows what the game is doing.
 
-![The sixteen wrestlers in 1.09 and now](docs/img/overhaul-wrestlers.jpg)
-![The five arenas in 1.09 and now](docs/img/overhaul-arenas.jpg)
+The same moves in 1.09 and 1.10:
 
-More comparisons: [faces](docs/img/overhaul-faces.jpg) and [the ring, crowd, chair and table](docs/img/overhaul-ringside.jpg).
+![Four finishers, with a line sweeping from the 1.09 visuals to those of 1.10](docs/img/overhaul-in-motion.webp)
 
-### New in 1.09
+All sixteen wrestlers up close, before and after:
+
+![Eight wrestlers up close in 1.09 and 1.10](docs/img/overhaul-portraits-1.jpg)
+![The other eight wrestlers up close in 1.09 and 1.10](docs/img/overhaul-portraits-2.jpg)
+
+The five arenas, before and after:
+
+![The five arenas in 1.09 and 1.10](docs/img/overhaul-arenas.jpg)
+
+More comparisons: [in action](docs/img/overhaul-action.jpg), [details](docs/img/overhaul-details.jpg),
+[head to toe](docs/img/overhaul-wrestlers.jpg), [faces](docs/img/overhaul-faces.jpg) and
+[the crowd, chair and table](docs/img/overhaul-ringside.jpg). Everything that changed is in the
+[changelog](CHANGELOG.md).
+
+The pictures of older versions below show the visuals of their time.
+
+<details>
+<summary>New in 1.09</summary>
 
 Six new wrestlers: Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Flint and Lucien Frost,
 each with their own finisher, entrance and victory pose. Created wrestlers can use their new
@@ -38,7 +59,7 @@ you quit soon after the first start, and analog sticks that jumped several choic
 ![Otis Graves, Vesper Crow, Marisol Vega, Rex Redline, Amara Flint and Lucien Frost](docs/img/wrestlers-1.09.png)
 ![The six new finishers: Clock Out, Death Knell, Full Bloom, Overdrive, Hammer Fall and Cold Front](docs/img/finishers-1.09.png)
 
-Everything else that changed is in the [changelog](CHANGELOG.md).
+</details>
 
 <details>
 <summary>New in 1.08</summary>

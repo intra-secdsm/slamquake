@@ -232,7 +232,7 @@ M3 is the key gate: the core grapple and animation approach must feel good there
     - Music: front-end music starts at a fixed menu level (`AudioDirector.MENU_DB`, −9 dB), from the loading screen on.
     - Menus: clicking a "◀ value ▶" row steps toward the arrow you clicked (`ArrowClick`).
     - Referee: picks a spot a few paces from everyone, wherever the action is, rather than always behind it.
-- **Visual overhaul (after v1.09):** heroic, semi-real wrestlers in place of the smooth clay-like ones. The look aims for the box art. Everyone keeps their colours and costume design.
+- **Visual overhaul (v1.10):** heroic, semi-real wrestlers in place of the smooth clay-like ones. The look aims for the box art. Everyone keeps their colours and costume design.
   - **Bodies:** built from two CC0 sculpts (`blender/sources/`), refitted to the game's rig and builds by script. Boots, pads, wristbands and shirts are garments of their own, and hair is made of strands.
   - **Ring, props and arenas:** real materials laid over every object in metres, printed artwork from one lettering, and lamps with visible beams.
   - **Crowd:** dressed people with a skeleton's movements, stored in a texture.

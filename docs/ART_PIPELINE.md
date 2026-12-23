@@ -83,7 +83,8 @@ count and impacts. **Music** controls the entrances and victory cues.
 
 Before and after the overhaul that replaced the first generation of models:
 [faces](img/overhaul-faces.jpg) · [wrestlers](img/overhaul-wrestlers.jpg) · [arenas](img/overhaul-arenas.jpg) ·
-[ringside](img/overhaul-ringside.jpg)
+[ringside](img/overhaul-ringside.jpg) · [portraits](img/overhaul-portraits-1.jpg) ([2](img/overhaul-portraits-2.jpg)) ·
+[details](img/overhaul-details.jpg) · [action](img/overhaul-action.jpg) · [in motion](img/overhaul-in-motion.webp)
 
 ## Characters
 
@@ -473,7 +474,7 @@ frame. Collision stays at the nominal mat height.
 
 ### Crowd
 
-[Crowd](img/crowd.png) · [crowd reactions, filmed before the overhaul](img/crowd-reactions.webm)
+[Crowd](img/crowd.png) · [crowd reactions](img/crowd-reactions.webm)
 
 A dozen figures, each in several levels of detail, are drawn a few thousand times with `MultiMesh`: one per figure,
 side of the ring and distance zone. Fans have no skeleton. `crowd_motion.exr` holds the bones of every frame of every
